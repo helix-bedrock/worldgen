@@ -73,7 +73,7 @@ func (o *Overworld) placePortals(cx, cz int32, c *Chunk, raw func(cx, cz int32) 
 				c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
 			}
 			if w.Data != nil {
-				c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: w.X, Y: w.Y, Z: w.Z, Data: w.Data})
+				c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: w.X, Y: w.Y, Z: w.Z, Data: w.Data, LootTable: structure.LootTableOf(w.Data)})
 			}
 		}
 	})

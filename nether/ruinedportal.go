@@ -36,7 +36,7 @@ func (n *Nether) placePortals(cx, cz int32, c *Chunk) {
 			c.set(int(b.X&15), int(b.Y), int(b.Z&15), b.ID)
 			c.dropEntity(b.X, b.Y, b.Z)
 			if b.Data != nil {
-				c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: b.X, Y: b.Y, Z: b.Z, Data: b.Data})
+				c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: b.X, Y: b.Y, Z: b.Z, Data: b.Data, LootTable: structure.LootTableOf(b.Data)})
 			}
 		}
 	})

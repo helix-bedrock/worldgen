@@ -927,14 +927,25 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 				be.LootTable = loot
 				d["LootTable"] = loot
 				d["LootTableSeed"] = int32(PositionSeed(l.seed, x, y, z))
-			} else if lt, ok := b.NBT["LootTable"].(string); ok && lt != "" {
-				be.LootTable = "loot_tables/" + strings.TrimPrefix(lt, "minecraft:") + ".json"
-				d["LootTable"] = be.LootTable
+			} else if lt := TemplateLootTable(b.NBT); lt != "" {
+				be.LootTable = lt
+				d["LootTable"] = lt
 				d["LootTableSeed"] = int32(PositionSeed(l.seed, x, y, z))
 			}
 			w.Entity(be)
 		}
 	}
+}
+
+// TemplateLootTable is the loot table a template block's NBT names, as a
+// Bedrock path: Java's "minecraft:chests/ruined_portal" is
+// "loot_tables/chests/ruined_portal.json". Empty when it names none.
+func TemplateLootTable(nbt map[string]any) string {
+	lt, _ := nbt["LootTable"].(string)
+	if lt == "" {
+		return ""
+	}
+	return "loot_tables/" + strings.TrimPrefix(lt, "minecraft:") + ".json"
 }
 
 // TemplateStates returns a template's palette turned rot quarter turns and

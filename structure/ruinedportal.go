@@ -431,8 +431,9 @@ func (l *Lib) RuinedPortal(cx, cz int32, w PortalWorld) *RuinedPortal {
 
 // portalTemplate places the template at the origin, mirrored along z then
 // turned. Air is skipped unless keepAir; wet waterlogs below sea level.
-// Like every legacy template placement, a chest without a loot seed draws
-// one from r.
+// Like every legacy template placement, a chest keeps the loot table its
+// template NBT names (every portal chest names chests/ruined_portal) and,
+// without a loot seed, draws one from r.
 func (l *Lib) portalTemplate(s *portalSim, r *rand.MT, jt *JigsawTemplate, ox, oy, oz int32, rot int, mirror, keepAir, wet bool) {
 	m := MirrorNone
 	if mirror {
@@ -463,6 +464,9 @@ func (l *Lib) portalTemplate(s *portalSim, r *rand.MT, jt *JigsawTemplate, ox, o
 		water := l.holdsLiquid[name] && (below || cs.Water)
 		be := l.BlockEntityFor(id, st.Name, x, y, z)
 		if be != nil && be["id"] == "Chest" {
+			if lt := TemplateLootTable(tb.NBT); lt != "" {
+				be["LootTable"] = lt
+			}
 			be["LootTableSeed"] = int32(r.Uint32() >> 1)
 		}
 		s.put(x, y, z, id, water, be)

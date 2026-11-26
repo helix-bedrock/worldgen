@@ -137,3 +137,10 @@ func (l *Lib) state(name string, props map[string]any) uint32 {
 	}
 	return id
 }
+
+// LootTableOf is the loot table a block entity's data names, empty when it
+// names none.
+func LootTableOf(d map[string]any) string {
+	lt, _ := d["LootTable"].(string)
+	return lt
+}
