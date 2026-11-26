@@ -2,9 +2,11 @@ package structure
 
 import (
 	"bytes"
+	"cmp"
 	"compress/zlib"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 
 	"github.com/helix-bedrock/worldgen/blocks"
@@ -19,6 +21,22 @@ type MCStructure struct {
 	// then z (index z + sizeZ*(y + sizeY*x)); voidCell marks a cell the
 	// template leaves alone.
 	Blocks []uint32
+	// wet has a bit per cell whose layer 1 is water: a block that holds
+	// water (the sulfur springs' spikes) placed waterlogged.
+	wet []uint64
+	// Extras lists the cells with a block entity or pending block ticks
+	// (the springs' potent sulfur), by cell index.
+	Extras []CellExtra
+}
+
+// CellExtra is what a template cell carries besides its block: its block
+// entity, if any, and the delays of its pending block ticks.
+type CellExtra struct {
+	X, Y, Z int32
+	// Entity is the block_entity_data compound; its x, y, z are the
+	// template's own and must be replaced by the placed position.
+	Entity map[string]any
+	Ticks  []int32
 }
 
 // VoidCell marks a template cell that places no block.
@@ -30,6 +48,15 @@ func (t *MCStructure) Cell(x, y, z int32) uint32 {
 		return VoidCell
 	}
 	return t.Blocks[z+t.Size[2]*(y+t.Size[1]*x)]
+}
+
+// Wet reports whether a template cell's layer 1 is water.
+func (t *MCStructure) Wet(x, y, z int32) bool {
+	if x < 0 || y < 0 || z < 0 || x >= t.Size[0] || y >= t.Size[1] || z >= t.Size[2] || t.wet == nil {
+		return false
+	}
+	i := z + t.Size[2]*(y+t.Size[1]*x)
+	return t.wet[i>>6]&(1<<(i&63)) != 0
 }
 
 // LoadMCStructure reads an .mcstructure file from the embedded data. Palette
@@ -86,7 +113,69 @@ func (l *Lib) LoadMCStructure(path string) (*MCStructure, error) {
 			t.Blocks[i] = states[k]
 		}
 	}
+	if len(layers) > 1 {
+		t.wet = wetCells(layers[1], list, n)
+	}
+	pos, _ := def["block_position_data"].(map[string]any)
+	t.Extras = cellExtras(pos, t.Size, n)
 	return t, nil
+}
+
+// wetCells returns a bit per cell whose layer 1 index names water (still or
+// flowing), or nil when none does. Bedrock keeps a waterlogged block's water
+// there.
+func wetCells(layer any, palette []any, n int) []uint64 {
+	idx, _ := layer.([]any)
+	if len(idx) != n {
+		return nil
+	}
+	water := make([]bool, len(palette))
+	for i, e := range palette {
+		m, _ := e.(map[string]any)
+		name, _ := m["name"].(string)
+		water[i] = name == "minecraft:water" || name == "minecraft:flowing_water"
+	}
+	var wet []uint64
+	for i, v := range idx {
+		k, ok := v.(int32)
+		if !ok || k < 0 || int(k) >= len(water) || !water[k] {
+			continue
+		}
+		if wet == nil {
+			wet = make([]uint64, (n+63)/64)
+		}
+		wet[i>>6] |= 1 << (i & 63)
+	}
+	return wet
+}
+
+// cellExtras reads block_position_data: each cell's block_entity_data and
+// the tick_delay of each tick_queue_data entry.
+func cellExtras(pos map[string]any, size [3]int32, n int) []CellExtra {
+	var out []CellExtra
+	for key, v := range pos {
+		i, err := strconv.Atoi(key)
+		d, ok := v.(map[string]any)
+		if err != nil || !ok || i < 0 || i >= n {
+			continue
+		}
+		e := CellExtra{X: int32(i) / (size[1] * size[2]), Y: int32(i) / size[2] % size[1], Z: int32(i) % size[2]}
+		e.Entity, _ = d["block_entity_data"].(map[string]any)
+		ticks, _ := d["tick_queue_data"].([]any)
+		for _, tv := range ticks {
+			if tm, ok := tv.(map[string]any); ok {
+				e.Ticks = append(e.Ticks, NBTInt(tm["tick_delay"]))
+			}
+		}
+		if e.Entity != nil || len(e.Ticks) > 0 {
+			out = append(out, e)
+		}
+	}
+	// Map order is random; keep placement reproducible.
+	slices.SortFunc(out, func(a, b CellExtra) int {
+		return cmp.Or(cmp.Compare(a.X, b.X), cmp.Compare(a.Y, b.Y), cmp.Compare(a.Z, b.Z))
+	})
+	return out
 }
 
 // maxMCStructure caps an inflated structure, so a small file cannot expand

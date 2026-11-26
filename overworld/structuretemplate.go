@@ -2,6 +2,7 @@ package overworld
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 	"sync"
 
@@ -232,7 +233,25 @@ func (f *structureTemplateFeature) build(w *featureWorld, x, y, z int32, rot int
 				}
 				wx, wy, wz := at([3]int32{tx, ty - g, tz}, x, y, z, rot, px, pz)
 				w.set(wx, wy, wz, b)
+				if t.Wet(tx, ty, tz) {
+					w.setWet(wx, wy, wz)
+				}
 			}
+		}
+	}
+	for _, e := range t.Extras {
+		b := t.Cell(e.X, e.Y, e.Z)
+		if b == structure.VoidCell {
+			continue
+		}
+		wx, wy, wz := at([3]int32{e.X, e.Y - g, e.Z}, x, y, z, rot, px, pz)
+		if e.Entity != nil {
+			d := maps.Clone(e.Entity)
+			d["x"], d["y"], d["z"] = wx, wy, wz
+			w.setEntity(structure.BlockEntity{X: wx, Y: wy, Z: wz, Data: d})
+		}
+		for _, delay := range e.Ticks {
+			w.scheduleTick(wx, wy, wz, b, delay)
 		}
 	}
 }

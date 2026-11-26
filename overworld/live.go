@@ -25,6 +25,9 @@ type LiveWorld interface {
 type PlacedBlock struct {
 	X, Y, Z int32
 	Block   uint32
+	// Waterlogged is set when the block also holds source water in its
+	// liquid layer.
+	Waterlogged bool
 }
 
 // Placed is what a feature placed into a live world, in placement order: blocks (a position

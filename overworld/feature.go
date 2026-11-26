@@ -455,6 +455,7 @@ type featureWorld struct {
 	slots     [16]writeList
 	entities  [16][]structure.BlockEntity // block entities placed, by slot as slots
 	ticks     [16][]Tick                  // pending block ticks, by slot as slots
+	wet       [16][]uint32                // Chunk indices made waterlogged, by slot as slots
 	neighbour func(cx, cz int32) *PackedChunk
 	lastX     int32
 	lastZ     int32
@@ -609,6 +610,26 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 	}
 }
 
+// setWet makes the block just placed at (x, y, z) waterlogged: it keeps
+// source water in its liquid layer, as a template's layer 1 does. It must
+// follow the set of that block.
+func (w *featureWorld) setWet(x, y, z int32) {
+	if y < MinY || y >= MaxY {
+		return
+	}
+	if w.live != nil {
+		if n := len(w.placed.Blocks); n > 0 {
+			if p := &w.placed.Blocks[n-1]; p.X == x && p.Y == y && p.Z == z {
+				p.Waterlogged = true
+			}
+		}
+		return
+	}
+	if sx, sz := x>>4-w.ox+1, z>>4-w.oz+1; uint32(sx) < 4 && uint32(sz) < 4 {
+		w.wet[sx*4+sz] = append(w.wet[sx*4+sz], uint32(int(y-MinY)<<8|int(z&15)<<4|int(x&15)))
+	}
+}
+
 // setEntity records the block entity of a block the current origin placed
 // at (x, y, z), for the chunk it is in.
 func (w *featureWorld) setEntity(be structure.BlockEntity) {
@@ -650,6 +671,7 @@ type featureWrites struct {
 	blk      []uint16
 	entities [16][]structure.BlockEntity // by slot; nil for most origins
 	ticks    [16][]Tick                  // by slot; nil for most origins
+	wet      [16][]uint32                // by slot; nil for most origins
 }
 
 // originPhases is how many phases origin chunks are decorated in.
@@ -693,7 +715,7 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 		fw.blk = append(fw.blk, w.slots[i].blk...)
 	}
 	fw.off[16] = int32(n)
-	fw.entities, fw.ticks = w.entities, w.ticks
+	fw.entities, fw.ticks, fw.wet = w.entities, w.ticks, w.wet
 	return fw
 }
 
@@ -731,6 +753,16 @@ func (o *Overworld) applyWrites(c *Chunk, base *PackedChunk, fw *featureWrites, 
 			continue
 		}
 		c.Blocks[i] = b
+		if c.Water[i>>6]&(1<<(i&63)) != 0 && !o.holdsWater(uint32(b)) {
+			// A block that cannot hold water drops the water a
+			// template left in the cell.
+			c.Water[i>>6] &^= 1 << (i & 63)
+		}
+	}
+	for _, i := range fw.wet[slot] {
+		if o.holdsWater(uint32(c.Blocks[i])) {
+			c.Water[i>>6] |= 1 << (i & 63)
+		}
 	}
 	// A later origin may replace the block; dropOverwrittenBlockEntities
 	// then removes its entity.
