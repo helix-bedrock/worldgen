@@ -33,14 +33,16 @@ func facingCardinal(f uint8) string {
 }
 
 // flowerBedFeature places one flower bed block (leaf litter, wildflowers)
-// with a random amount (growth 0-3) and direction, into air on a block that
-// holds it.
+// with a random amount (growth 0-3) and direction, into air where the block
+// may be placed: leaf litter on a block that holds it, wildflowers and pink
+// petals on a dirt-tagged block (never sand).
 type flowerBedFeature struct {
 	states [4][4]uint32 // [growth][cardinal direction]
+	soil   bool         // needs a dirt-tagged block below
 }
 
 func (o *Overworld) newFlowerBed(name string) *flowerBedFeature {
-	f := &flowerBedFeature{}
+	f := &flowerBedFeature{soil: name != "minecraft:leaf_litter"}
 	def, _ := o.reg.Default(name)
 	for g := range 4 {
 		for d := range 4 {
@@ -60,7 +62,11 @@ func (f *flowerBedFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 	if b, ok := w.block(x, y, z); !ok || b != w.o.ids.air {
 		return blockPos{}, false
 	}
-	if below, ok := w.block(x, y-1, z); !ok || !w.o.holdsPlant(below) {
+	if f.soil {
+		if !w.o.onSoil(w, x, y, z) {
+			return blockPos{}, false
+		}
+	} else if below, ok := w.block(x, y-1, z); !ok || !w.o.holdsPlant(below) {
 		return blockPos{}, false
 	}
 	w.set(x, y, z, f.states[g][d])
