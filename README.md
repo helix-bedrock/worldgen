@@ -17,7 +17,7 @@
 
 ## Status
 
-Status as of 2026-10-27: **all three dimensions are generated**, built from BDS 1.26.52 and brought to 1.26.60. Only the newest game version is kept, at the repo root; it reads its vanilla data from `helix-bedrock/helix-data`'s `data/files`.
+Status as of 2026-12-02: **all three dimensions are generated**, built from BDS 1.26.52 and brought to 1.26.60. Only the newest game version is kept, at the repo root; it reads its vanilla data from `helix-bedrock/helix-data`'s `data/files`.
 
 1.26.60 changes, read from BDS 1.26.60.6 and the 1.26.60 changelog:
 
@@ -48,8 +48,8 @@ Most parts match BDS block for block; the rest are close. What is left:
 - **A refinement pass** over all three dimensions for the small differences that remain (stair
   corner shapes, some cross-chunk decoration order, a few structures not yet compared).
   [STATUS.md](STATUS.md) lists every part and how well it matches.
-- **Mobs in structures:** worldgen hands them to the engine as spawn records; only the End crystals
-  so far.
+- **Mobs in structures:** worldgen hands them to the engine as spawn records; spawning them is up to the
+  server.
 - **Loot:** chests get their loot table and seed; filling them is up to the server.
 - **The API is not stable yet.** Names and behaviour may still change between commits. The world
   `Config`s (see below) are the newest part.
