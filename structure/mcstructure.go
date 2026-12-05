@@ -154,12 +154,13 @@ func wetCells(layer any, palette []any, n int) []uint64 {
 func cellExtras(pos map[string]any, size [3]int32, n int) []CellExtra {
 	var out []CellExtra
 	for key, v := range pos {
-		i, err := strconv.Atoi(key)
+		i64, err := strconv.ParseInt(key, 10, 32)
 		d, ok := v.(map[string]any)
-		if err != nil || !ok || i < 0 || i >= n {
+		if err != nil || !ok || i64 < 0 || i64 >= int64(n) {
 			continue
 		}
-		e := CellExtra{X: int32(i) / (size[1] * size[2]), Y: int32(i) / size[2] % size[1], Z: int32(i) % size[2]}
+		i := int32(i64)
+		e := CellExtra{X: i / (size[1] * size[2]), Y: i / size[2] % size[1], Z: i % size[2]}
 		e.Entity, _ = d["block_entity_data"].(map[string]any)
 		ticks, _ := d["tick_queue_data"].([]any)
 		for _, tv := range ticks {
