@@ -632,7 +632,7 @@ type layerBlock struct {
 func (b *scBuild) desertCellar() {
 	o := b.o
 	sand, sandstone, cut, chis, orange, blue := b.sand, b.sandstone, b.cut, b.chiseled, b.orange, b.blue
-	// nextBoolean is bit 27 of the output (Random vfunc).
+	// nextBoolean is bit 27 of the output.
 	flip := b.r.Uint32()&0x8000000 != 0
 	s1 := b.stairs("sandstone_stairs", 1)
 	b.put(s1, 13, -1, 17)

@@ -13,14 +13,14 @@ import (
 
 // Bastion remnants, written from BDS 1.26.52:
 //   placement the fortress grid: a start not in a basalt delta
-//                           (the feature's biomes,: nether
+//                           (the feature's biomes: nether
 //                           wastes, soul sand valley, crimson and warped
 //                           forest) whose draw from six is not a fortress's
 //   start from the placement random: a turn
 //                           (nextInt(4)), one of the four start pools
 //                           (nextInt(4)) and one of its elements, at the
 //                           start chunk's corner with no start anchor
-//   height     BastionPiece's slot 14: the sea level plus one; the start
+//   height     the piece's fixed height: the sea level plus one; the start
 //                           piece's bottom goes one below it
 //   assembly the assembler ancient cities use, 15 deep,
 //                           within 80 blocks of the start piece's centre

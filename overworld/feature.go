@@ -387,7 +387,7 @@ func parseAxis(raw json.RawMessage) (axis, bool) {
 	return axis{kind: kind, min: lo, max: hi}, true
 }
 
-// populationSeed is BDS's per-chunk feature seed (postProcess): a Mersenne
+// populationSeed is BDS's per-chunk feature seed: a Mersenne
 // Twister seeded with the level seed gives two odd multipliers, combined
 // with the chunk position and XORed with the seed again. nextInt() is the
 // raw output shifted right by one.
@@ -851,8 +851,8 @@ func isHalfSlab(name string) bool {
 }
 
 // aboveTopSolid is query.above_top_solid: the y above the highest block of
-// a column whose material is solid, looking through leaves (BDS's
-// BDS's code,, as the query calls it).
+// a column whose material is solid, looking through leaves (BDS's above-top-solid
+// height, as the query calls it).
 func (w *featureWorld) aboveTopSolid(x, z int32) int32 {
 	for y := int32(MaxY - 1); y >= MinY; y-- {
 		b, ok := w.block(x, y, z)

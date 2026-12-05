@@ -148,8 +148,8 @@ func (f *seaAnemoneFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 	for y > limit && !w.solidMaterialAt(x, y-1, z) {
 		y--
 	}
-	// VERIFY: BDS also asks whether tube coral may go here (BlockSource
-	// vfunc); taken to be yes in water.
+	// VERIFY: BDS also asks whether tube coral may go here; taken to be yes
+	// in water.
 	if b, _ := w.block(x, y, z); !o.waterMaterial(b) || !w.solidMaterialAt(x, y-1, z) || y <= limit {
 		return blockPos{}, false
 	}

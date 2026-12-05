@@ -462,8 +462,8 @@ func (o *Overworld) parseTree(raw json.RawMessage, set *featureSet) (placer, err
 		}
 		return t, nil
 	}
-	// Defaults are those of BDS's trunk constructors ()
-	// for fields the JSON leaves out.
+	// Defaults are those of BDS's trunk constructors, for fields the JSON
+	// leaves out.
 	var trunkBlock biome.Block
 	var trunkDeco *rawDecoration
 	logDeco := ""

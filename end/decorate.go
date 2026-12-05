@@ -545,8 +545,7 @@ func chorusSides() [6][3]int32 {
 }
 
 // joinChorus sets the connection states of the chorus plants the origin
-// placed, as BDS's chorus plant does (also run by
-// BDS's code): a side joins a chorus plant
+// placed, as BDS's chorus plant does: a side joins a chorus plant
 // or flower, and the bottom also joins end stone. Plants are grown with no
 // connections, so the growth checks compare one state; the states are set
 // once the origin is done. Neighbours another origin placed are not seen.

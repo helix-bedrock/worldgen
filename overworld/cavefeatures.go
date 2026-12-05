@@ -44,7 +44,7 @@ func jsonOK(raw json.RawMessage, v any) bool {
 }
 
 // sturdyFace reports whether a block can hold something on a face
-// (with the center rule, vfunc).
+// (with the center rule).
 // VERIFY: BDS asks each block type; the shape table was not read, so full
 // cubes are told apart from thin and partial blocks by name here.
 func (o *Overworld) sturdyFace(b uint32, face int) bool {
@@ -633,13 +633,13 @@ func (f *growingPlantFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) 
 }
 
 // vinesSingleFaceFeature hangs one vine on the first solid side of an air
-// block, trying north, east, south, west (VinesSingleFaceFeature,).
+// block, trying north, east, south, west.
 type vinesSingleFaceFeature struct {
 	vine, invisibleBedrock uint32
 }
 
 // singleFaceVines are the vine_direction_bits of a vine held by a block to the
-// north, east, south and west (with the table set at).
+// north, east, south and west.
 type vineSupport struct {
 	dx, dz int32
 	bits   float64
@@ -667,8 +667,7 @@ func (f *vinesSingleFaceFeature) place(w *featureWorld, x, y, z int32, r *rand.M
 	return blockPos{}, false
 }
 
-// mossVegetationFeature puts one weighted plant on a sturdy floor
-// (VegetationFeature,, with the moss list built at):
+// mossVegetationFeature puts one weighted plant on a sturdy floor:
 // flowering azalea 4, azalea 7, moss carpet 25, short grass
 // 50, tall grass 10. Double plants get their upper half.
 type mossVegetationFeature struct {
@@ -684,7 +683,7 @@ func (o *Overworld) newMossVegetation(id func(string) uint32) *mossVegetationFea
 	return f
 }
 
-// newPaleMossVegetation is the pale garden's VegetationFeature (list built at):
+// newPaleMossVegetation is the pale garden's vegetation feature:
 // pale moss carpet 25, short grass 25, tall grass 10.
 func (o *Overworld) newPaleMossVegetation(id func(string) uint32) *mossVegetationFeature {
 	f := &mossVegetationFeature{double: map[uint32]bool{id(blockTallGrass): true}}
@@ -709,8 +708,7 @@ func (f *mossVegetationFeature) place(w *featureWorld, x, y, z int32, r *rand.MT
 	return blockPos{x, y, z}, true
 }
 
-// plantSurvives is the plant's mayPlace on the block below (BlockLegacy
-// vfunc).
+// plantSurvives is the plant's placement rule on the block below.
 // VERIFY: written from the blocks' vanilla rules, not read from BDS.
 func (o *Overworld) plantSurvives(plant, below uint32) bool {
 	switch o.blockName(plant) {

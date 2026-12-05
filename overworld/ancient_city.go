@@ -28,7 +28,7 @@ const (
 	cityMaxDepth   = 7
 	cityMaxDist    = 128
 	// cityAnchorY is where the start piece's anchor jigsaw goes; the
-	// pieces' fixed height (vfunc 112 of AncientCityPiece) is one above.
+	// pieces' fixed height is one above.
 	cityAnchorY = -28
 	// cityReach is how many chunks a city reaches from its start chunk:
 	// the free space is 128 blocks around the start piece's centre.

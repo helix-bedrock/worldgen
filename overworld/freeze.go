@@ -1,6 +1,6 @@
 package overworld
 
-// The freeze pass BDS runs at the end of decoration (postProcess,):
+// The freeze pass BDS runs at the end of decoration:
 // per column, water at the top freezes to ice and a snow layer
 // falls on the top block where the biome is cold enough.
 
@@ -41,8 +41,7 @@ func (o *Overworld) temperature(b uint32, x, y, z int32) float32 {
 	return t + float32(float64(((float32(y)+col*columnNoiseScale)-limit)*coolingRate)/coolingDivisor)
 }
 
-// Temperature is BDS's biome temperature at a block (BDS's code, in
-// 1.26.60): the biome's own, frozen ocean patches, and cooling above sea level + 17 that
+// Temperature is BDS 1.26.60's biome temperature at a block: the biome's own, frozen ocean patches, and cooling above sea level + 17 that
 // varies per column. biome is a biome ID as the chunk holds it. Snow falls and water freezes
 // at freezeTemperature (0.15) and below. Runs: any goroutine.
 func (o *Overworld) Temperature(biome uint32, x, y, z int32) float32 {

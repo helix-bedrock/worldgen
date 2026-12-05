@@ -94,7 +94,7 @@ func (cv *caveCarver) nodes(seed uint32, a, b int32, sx, sz int32) []carveNode {
 	return out
 }
 
-// start lays out the tunnels starting in source chunk (sx, sz) (slot 8).
+// start lays out the tunnels starting in source chunk (sx, sz).
 func (cv *caveCarver) start(r *rand.MT, sx, sz int32, out *[]carveNode) {
 	n := r.IntN(r.IntN(r.IntN(caveStartBound)+1) + 1)
 	skip := r.IntN(int32(cv.skipChance))
@@ -139,7 +139,7 @@ func caveThickness(r *rand.MT) float32 {
 	return t * ((c*b)*3 + 1)
 }
 
-// room is the large round room some starts open with (slot 5).
+// room is the large round room some starts open with.
 func (cv *caveCarver) room(r *rand.MT, x, y, z float32, p [6]float32, out *[]carveNode) {
 	f := r.Float()
 	m := rand.NewMT(r.Uint32() >> 1)
@@ -164,7 +164,7 @@ func cos32(v float32) float32 { return float32(math.Cos(float64(v))) }
 // u is a raw Mersenne Twister draw scaled to [0, 1), via double as in BDS.
 func u(m *rand.MT) float32 { return float32(float64(m.Uint32()) * 2.3283064365386963e-10) }
 
-// tunnel walks a tunnel and records its nodes (slot 6).
+// tunnel walks a tunnel and records its nodes.
 func (cv *caveCarver) tunnel(parent *rand.MT, x, y, z, thickness, yaw, pitch, yScale float32, startStep, length int32, p [6]float32, out *[]carveNode) {
 	m := rand.NewMT(parent.Uint32() >> 1)
 	var split int32
@@ -225,7 +225,7 @@ func (o *Overworld) caveCarvable(b uint32) bool {
 	return ok
 }
 
-// carve runs the carver over target chunk (cx, cz) (slot 2): every node of
+// carve runs the carver over target chunk (cx, cz): every node of
 // the source chunks within 8 chunks whose ellipsoid can reach the chunk.
 func (cv *caveCarver) carve(o *Overworld, c *Chunk, aq *aquifer, cx, cz int32) {
 	r := rand.NewMT(uint32(o.seed))
@@ -260,7 +260,7 @@ func (cv *caveCarver) carve(o *Overworld, c *Chunk, aq *aquifer, cx, cz int32) {
 
 func floorI(v float32) int32 { return int32(math.Floor(float64(v))) }
 
-// carveNode carves one node's ellipsoid inside the chunk (slot 7, new-world
+// carveNode carves one node's ellipsoid inside the chunk (new-world
 // path: the aquifer decides what fills the space).
 func (cv *caveCarver) carveNode(o *Overworld, c *Chunk, aq *aquifer, cx, cz int32, n *carveNode) {
 	bx, bz := 16*cx, 16*cz

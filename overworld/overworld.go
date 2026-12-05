@@ -646,7 +646,7 @@ func carvableBlocks() []string {
 	}
 }
 
-// canyonCarvableBlocks are the blocks BDS's canyons may cut (list at).
+// canyonCarvableBlocks are the blocks BDS's canyons may cut.
 func canyonCarvableBlocks() []string {
 	return []string{
 		"stone", "granite", "diorite", "andesite", "tuff", "deepslate", "calcite", "dirt", "coarse_dirt", "mud",

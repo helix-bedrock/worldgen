@@ -34,7 +34,7 @@ type structureTemplateFeature struct {
 	once sync.Once
 	t    *structure.MCStructure
 	// The constraint cells, in template coordinates, built from the
-	// template once (the constraint constructors,).
+	// template once.
 	level, open, solidCells, otherCells [][3]int32
 }
 

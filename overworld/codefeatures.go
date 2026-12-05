@@ -33,8 +33,8 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	set.addBuiltin("minecraft:red_mushroom_feature", &mushroomFeature{block: o.blockID("minecraft:red_mushroom"), count: 1, soil: soil})
 	set.addBuiltin("minecraft:moss_vegetation_feature", o.newMossVegetation(o.blockID))
 	set.addBuiltin("minecraft:pale_moss_vegetation_feature", o.newPaleMossVegetation(o.blockID))
-	// Large speleothems build over every pointed block (;
-	// the icicle joined it in 1.26.60).
+	// Large speleothems build over every pointed block (the icicle joined
+	// it in 1.26.60).
 	tips := []uint32{o.blockID("minecraft:pointed_dripstone"), o.blockID("minecraft:sulfur_spike"), o.blockID(blockIcicle)}
 	clusterStone := []uint32{o.ids.stone, o.ids.deepslate, o.blockID("minecraft:tuff")}
 	drip := speleothemBlocks{base: o.blockID("minecraft:dripstone_block"), tip: o.blockID("minecraft:pointed_dripstone"),
@@ -308,7 +308,7 @@ func (f *reedsFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 	return blockPos{x, y, z}, true
 }
 
-// mayPlace is sugar cane's placement rule (BDS's code,):
+// mayPlace is sugar cane's placement rule, as BDS's:
 // on sugar cane, or on a dirt or sand block (or farmland)
 // with water or frosted ice beside it.
 func (f *reedsFeature) mayPlace(w *featureWorld, x, y, z int32) bool {
@@ -571,7 +571,7 @@ func (f *pickleFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 }
 
 // drawDiff is two raw draws masked with mask, the first minus the second:
-// the spread offsets BDS's code features use.
+// the spread offsets BDS's code-defined features use.
 func drawDiff(r *rand.MT, mask uint32) int32 {
 	a := int32(r.Uint32() & mask)
 	return a - int32(r.Uint32()&mask)

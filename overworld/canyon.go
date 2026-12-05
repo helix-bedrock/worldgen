@@ -4,8 +4,8 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
-// Canyons (ravines), copied from BDS's CanyonFeature (and slot 0,
-// new-world config). They run after the cave carvers. Unlike the
+// Canyons (ravines), copied from BDS's canyon carver (new-world config).
+// They run after the cave carvers. Unlike the
 // caves, each target chunk replays the canyons of every source chunk within 8
 // chunks from scratch.
 const (
@@ -109,7 +109,7 @@ func (o *Overworld) canyon(c *Chunk, aq *aquifer, cx, cz int32, centreX, centreZ
 	}
 }
 
-// carveCanyon carves one canyon step (slot 0, new-world path).
+// carveCanyon carves one canyon step (new-world path).
 func (o *Overworld) carveCanyon(c *Chunk, aq *aquifer, cx, cz int32, x, y, z, hr, vr float32, rs *[canyonTable]float32) {
 	bx, bz := 16*cx, 16*cz
 	minX := max(int32(float32(floorI(x-hr))-float32(bx)+-1), 0)

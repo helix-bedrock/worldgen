@@ -10,7 +10,7 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
-// Strongholds, written from BDS 1.26.52: the placement (the first three,,
+// Strongholds, written from BDS 1.26.52: the placement (the first three
 // and the grid test), the start,
 // the child picker, the piece factory, the
 // portal room fallback, the small door and the

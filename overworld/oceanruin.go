@@ -141,8 +141,7 @@ const (
 )
 
 // Rotated offsets by rotation 0..3: the main piece's corner inside the start
-// chunk, its box ()
-// and a cluster piece's box.
+// chunk, its box and a cluster piece's box.
 func ruinCornerX() [structRotations]int32 { return [...]int32{0, ruinMainSize, ruinMainSize, 0} }
 
 func ruinCornerZ() [structRotations]int32 { return [...]int32{0, 0, ruinMainSize, ruinMainSize} }

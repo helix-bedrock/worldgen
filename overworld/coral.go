@@ -140,7 +140,7 @@ func (f *coralFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 			continue
 		}
 		// VERIFY: BDS also asks whether the wall fan may be placed in the
-		// water there (BlockSource vfunc); taken to be always yes.
+		// water there; taken to be always yes.
 		c := r.IntN(2) + 2*r.IntN(3)
 		c = min(max(c, 0), 4)
 		w.set(tx, ty, tz, f.wallFans[c][wallFanDirection()[nd-2]])
@@ -180,7 +180,7 @@ func (b *coralBuild) canOverwrite(p blockPos) bool {
 func (b *coralBuild) put(p blockPos) { b.w.set(p[0], p[1], p[2], b.block) }
 
 // underwater is BDS's "may this coral block go here in water" check
-// (BlockSource vfunc) as it works for a solid block: water at the
+// as it works for a solid block: water at the
 // position or right above it.
 func (b *coralBuild) underwater(p blockPos) bool {
 	o := b.w.o
@@ -623,7 +623,7 @@ func (f *coralHangFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 		return blockPos{}, false
 	}
 	// VERIFY: BDS asks whether a wall fan may go at the rule's position
-	// plus the direction (BlockSource vfunc); taken to be always yes.
+	// plus the direction; taken to be always yes.
 	color := 0
 	if r.IntN(2) > 0 {
 		color = 1

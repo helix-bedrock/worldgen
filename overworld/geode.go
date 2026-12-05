@@ -157,9 +157,8 @@ type geodeOp struct {
 
 // insideStructure reports whether a block is inside a structure piece BDS
 // knows when placing a geode.
-// VERIFY: BDS asks the dimension for the structure at the position
-// (vfunc of the structure source); taken here as ancient city and
-// mineshaft piece boxes.
+// VERIFY: BDS asks the dimension for the structure at the position;
+// taken here as ancient city and mineshaft piece boxes.
 func (o *Overworld) insideStructure(x, y, z int32) bool {
 	p := [3]int32{x, y, z}
 	in := false

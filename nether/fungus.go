@@ -21,7 +21,7 @@ type fungusIDs struct {
 	// weepingVines and twistingVines hold the vines by age.
 	weepingVines, twistingVines [26]uint32
 	netherWart, warpedWart      uint32
-	// dirt are the other blocks a fungus may grow on (BDS's list at).
+	// dirt are the other blocks a fungus may grow on (BDS's list).
 	dirt []uint32
 	// solid is BDS's Block flag, replaceable its can-be-replaced
 	// test, by state.

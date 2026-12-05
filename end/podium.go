@@ -54,10 +54,10 @@ type PodiumBlock struct {
 	ID uint32
 }
 
-// ExitPortal returns the blocks of the exit portal on the main island
-// (EndPodiumFeature), open (with end portal blocks) or not.
-// BDS builds it in the dragon fight (EndDragonFight's spawnExitPortal,),
-// not in generation: closed when the fight starts, open
+// ExitPortal returns the blocks of the exit portal on the main island,
+// open (with end portal blocks) or not.
+// BDS builds it in the dragon fight, not in generation: closed when the
+// fight starts, open
 // once the dragon dies. It stands on the terrain at the origin: a bedrock
 // bowl with an end stone rim below, a bedrock ring around the portal, air
 // up to four blocks above, and a bedrock pillar with four torches in the

@@ -126,7 +126,7 @@ const (
 	stairsUpChance = 0.5
 )
 
-// portalSmall and portalGiant are BDS's template tables ().
+// portalSmall and portalGiant are BDS's template tables.
 func portalSmall() [10]string {
 	return [10]string{"portal_1", "portal_2", "portal_3", "portal_4", "portal_5", "portal_6", "portal_7",
 		"portal_8", "portal_9", "portal_10"}

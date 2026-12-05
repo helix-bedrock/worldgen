@@ -7,7 +7,7 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
-// The terrain fill, copied from BDS (OverworldGeneratorMultinoise slot 64 and
+// The terrain fill, copied from BDS (the overworld generator and
 // its density grid): 5 x 41 x 5 corner samples per chunk, cells 4 blocks wide
 // and 8 tall, interpolated per block. The grid covers the bottom 320 blocks
 // of the overworld (y -64 to 255); everything above is air.

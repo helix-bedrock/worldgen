@@ -91,12 +91,10 @@ func (o *Overworld) column(qx, qz int32) column {
 // uses, truncated toward zero like BDS.
 func quantize(v float32) int64 { return int64(float64(v) * 10000) }
 
-// Biome zoom, after BDS 1.26.52 (BDS's code, slot 4,):
-// biomes are searched on a grid every 8 blocks starting 8
+// Biome zoom, after BDS 1.26.52: biomes are searched on a grid every 8 blocks starting 8
 // blocks before the chunk, each grid point is moved by a
 // random offset, and every block takes the biome of the nearest moved point
-// among the 8 around it (BiomeChunkVolume,, with the offsets of
-// and the search).
+// among the 8 around it.
 const (
 	zoomXZ = 4
 	zoomY  = Height/8 + 2

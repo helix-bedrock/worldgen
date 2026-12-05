@@ -848,7 +848,7 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 	}
 	// Built-in block rules draw from a random of their own, made afresh for
 	// every placement from the seed of the random the piece is placed with:
-	// the population seed of the chunk being decorated ().
+	// the population seed of the chunk being decorated.
 	var rr *rand.MT
 	ruleSeed := l.populationSeed(chunkBox.X0>>4, chunkBox.Z0>>4)
 	if p.Element.Legacy && len(p.Element.Rules) > 0 {

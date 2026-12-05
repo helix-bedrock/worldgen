@@ -254,8 +254,8 @@ func (t *treeFeature) mangroveTrunk(w *featureWorld, x, y, z, h int32, r *rand.M
 		ly := y + i
 		if t.acaciaFree(w, x, ly, z) {
 			w.set(x, ly, z, t.log)
-			// VERIFY: BDS decides each branch with a coin flip (Random
-			// vfunc) and does not read branch_chance.
+			// VERIFY: BDS decides each branch with a coin flip and does not
+			// read branch_chance.
 			if i < h-1 && r.Uint32()&0x8000000 != 0 {
 				dir := r.IntN(4)
 				k := m.branchLen.drawIncl(r)

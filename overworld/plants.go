@@ -481,8 +481,7 @@ func azaleaSpace(o *Overworld, b uint32) bool {
 }
 
 // sulfurSpringSpace is the sulfur spring trail's space test:
-// a block that can be built over (BlockType vfunc) and is not a
-// liquid.
+// a block that can be built over and is not a liquid.
 func sulfurSpringSpace(o *Overworld, b uint32) bool {
 	return o.builtOver(b) && !o.liquidMaterial(b)
 }

@@ -55,8 +55,8 @@ func shuffledFaces(r *rand.MT) [6]int {
 type multifaceBlock struct {
 	states [64]uint32
 	bits   map[uint32]uint8
-	// vein selects the sculk vein spread config (SculkVeinSpreaderConfig,);
-	// otherwise the default config.
+	// vein selects the sculk vein spread config; otherwise the default
+	// config.
 	vein bool
 }
 
@@ -137,8 +137,8 @@ func (o *Overworld) fireOrLava(b uint32) bool {
 // regrowable is: a water-material block only when it is a
 // source; any other block when it can be built over and is not lava or
 // fire.
-// VERIFY: "can be built over" is IBlockWorldGenAPI vfunc, read here as
-// BDS's code through treeFree's list.
+// VERIFY: "can be built over" is BDS's world generation check, read here
+// through treeFree's list.
 func (o *Overworld) regrowable(b uint32) bool {
 	if o.waterMaterial(b) {
 		return b == o.ids.water
@@ -815,8 +815,7 @@ func (f *multifaceFeature) placeIfValid(w *featureWorld, x, y, z int32, r *rand.
 	}
 	w.set(x, y, z, ns)
 	if f.chance > r.Float() {
-		// BDS's code,
-		// with the thread-local random.
+		// BDS shuffles the faces with the thread-local random.
 		for _, dir := range shuffledFaces(w.shuffleRandom()) {
 			if p, ok := o.spreadTarget(w, f.sb, f.m, ns, x, y, z, face, dir, false); ok && o.spreadTo(w, f.m, p) {
 				break

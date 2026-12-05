@@ -32,7 +32,7 @@ func sinIndex(v float32) float32 { return sinTable[uint16(int32(v))] }
 
 type oreSphere struct{ x, y, z, r2, r float32 }
 
-// OreVein draws the vein of minecraft:ore_feature (BDS BDS's code,):
+// OreVein draws the vein of minecraft:ore_feature, as BDS does:
 // count spheres along a short line through (x+8, y, z+8). It
 // calls visit for every block inside a sphere, in BDS's order, x outer, then
 // z, then y. Draw order: angle, start y, end y, then one radius per sphere;

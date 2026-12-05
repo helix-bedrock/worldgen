@@ -7,9 +7,8 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
-// Ocean monuments, written from BDS 1.26.52: the start (),
-// MonumentBuilding (constructor, postProcess,
-// wing) and its rooms (entry, simple,
+// Ocean monuments, written from BDS 1.26.52: the start, the building
+// (constructor, placement, wing) and its rooms (entry, simple,
 // simple top, double Y, double X,
 // double Z, double XY, double YZ,
 // core, wing, penthouse).

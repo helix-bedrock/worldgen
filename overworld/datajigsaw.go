@@ -19,7 +19,7 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
-// Data-driven jigsaw structures (br::worldgen::JigsawStructure), written
+// Data-driven jigsaw structures, written
 // from BDS 1.26.52: trail ruins and abandoned camps from the vanilla
 // worldgen JSON files, and trial chambers, which BDS defines in code with pools built
 // (bds/trial_chambers.json).
@@ -787,8 +787,8 @@ func (a *djAssembly) fit(q djState, j structure.JigsawBlock, target [3]int32, re
 }
 
 // featureTemplate stands in for every feature pool element: size 0, so its
-// box is empty and blocks no other piece (BDS's FeaturePoolElement getSize,,
-// returns 0), with one jigsaw at its origin facing down, named
+// box is empty and blocks no other piece (BDS's feature pool element is
+// size 0), with one jigsaw at its origin facing down, named
 // minecraft:bottom and joining nothing, so the assembly's
 // draws run as they should. The features are placed during decoration.
 var featureTemplate = &structure.JigsawTemplate{Template: &structure.Template{},
