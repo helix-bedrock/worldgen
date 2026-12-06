@@ -915,6 +915,11 @@ func (b *scBuild) swampHut() {
 	for _, p := range [][2]int32{{1, 2}, {5, 2}, {1, 7}, {5, 7}} {
 		b.fillDown(log, p[0], -1, p[1])
 	}
+	// The hut's witch and her black cat stand on the floor, in the middle of the same
+	// block (BDS 1.26.60).
+	at := [3]int32{b.x0 + 2, b.y0 + 2, b.z0 + 5}
+	b.mobMid(at, structureMob{mobWitch, ""})
+	b.mobMid(at, structureMob{mobCat, eventMidnightCat})
 }
 
 // igloo builds an igloo at height y: its top, and half the
@@ -979,9 +984,14 @@ const (
 	mobEvoker           = "minecraft:evocation_illager"
 	mobVillagerV1       = "minecraft:villager"
 	mobZombieVillagerV1 = "minecraft:zombie_villager"
+	mobWitch            = "minecraft:witch"
+	mobCat              = "minecraft:cat"
+	mobGuardian         = "minecraft:guardian"
+	mobElderGuardian    = "minecraft:elder_guardian"
 
 	eventEntitySpawned = "minecraft:entity_spawned"
 	eventCaptain       = "minecraft:spawn_as_illager_captain"
+	eventMidnightCat   = "minecraft:spawn_midnight_cat"
 )
 
 // outpostMob is the mob an outpost marker places: the cage holds an iron
@@ -1004,6 +1014,16 @@ func (b *scBuild) mob(pos [3]int32, m structureMob) {
 		return
 	}
 	b.c.Entities = append(b.c.Entities, structure.MobAt(pos[0], pos[1], pos[2], m.identifier, m.event, "structure"))
+}
+
+// mobMid is mob with the mob in the middle of the block rather than at its corner.
+func (b *scBuild) mobMid(pos [3]int32, m structureMob) {
+	if !b.cbox.Contains(pos) {
+		return
+	}
+	e := structure.MobAt(pos[0], pos[1], pos[2], m.identifier, m.event, "structure")
+	e.X, e.Z = e.X+0.5, e.Z+0.5
+	b.c.Entities = append(b.c.Entities, e)
 }
 
 // templateMarker is a data structure block of a placed template.

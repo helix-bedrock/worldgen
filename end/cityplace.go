@@ -86,7 +86,7 @@ var elytraFacing = [4]int32{3, 4, 2, 5}
 // placeCityPiece places the part of one piece inside box, then handles its
 // markers: a chest below a Chest marker gets the End city
 // loot table, an Elytra marker becomes an item frame holding an elytra.
-// Sentry markers spawn shulkers, which worldgen does not place.
+// A Sentry marker places a shulker at its block's corner (BDS 1.26.60).
 func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.MT) {
 	jt := e.st.Template("endcity/" + p.name)
 	if jt == nil {
@@ -154,6 +154,10 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 				be.LootTable = "loot_tables/chests/end_city_treasure.json"
 				be.Data["LootTable"] = be.LootTable
 				be.Data["LootTableSeed"] = int32(r.Uint32() >> 1)
+			}
+		case "Sentry":
+			if box.Contains(m.pos) {
+				c.Entities = append(c.Entities, structure.MobAt(m.pos[0], m.pos[1], m.pos[2], "minecraft:shulker", "", "structure"))
 			}
 		case "Elytra":
 			if !box.Contains(m.pos) {

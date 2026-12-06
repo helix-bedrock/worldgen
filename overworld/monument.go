@@ -1,6 +1,7 @@
 package overworld
 
 import (
+	"math"
 	"slices"
 
 	"github.com/helix-bedrock/worldgen/rand"
@@ -363,11 +364,19 @@ func (o *Overworld) placeMonuments(cx, cz int32, c *Chunk) {
 		b.r.Seed(populationSeed(o.seed, cx, cz))
 		b.bb = m.pieces[0].bb
 		b.building()
+		b.guardians(m)
+		wings := 0
 		for _, p := range m.pieces[1:] {
+			right := false
+			if p.kind == monWing {
+				right = wings > 0
+				wings++
+			}
+			b.bb = p.bb
+			b.elder(p.kind, right)
 			if !p.bb.Intersects(b.cbox) {
 				continue
 			}
-			b.bb = p.bb
 			switch p.kind {
 			case monEntry:
 				b.entry(p.room)
@@ -394,6 +403,57 @@ func (o *Overworld) placeMonuments(cx, cz int32, c *Chunk) {
 			}
 		}
 	})
+}
+
+// elder places the elder guardian of a wing or of the penthouse (BDS 1.26.60): in the
+// middle of a fixed block of the piece, spawned from the chunk holding the middle of the
+// piece's box. The second wing's stands mirrored.
+func (b *monBuild) elder(kind int, right bool) {
+	var x, z int32
+	switch kind {
+	case monPenthouse:
+		x, z = 6, 3
+	case monWing:
+		x, z = 6, 6
+		if right {
+			x = 16
+		}
+	default:
+		return
+	}
+	mid := [3]int32{b.bb.X0 + (b.bb.X1-b.bb.X0+1)/2, b.bb.Y0 + (b.bb.Y1-b.bb.Y0+1)/2, b.bb.Z0 + (b.bb.Z1-b.bb.Z0+1)/2}
+	if !b.cbox.Contains(mid) {
+		return
+	}
+	e := structure.MobAt(b.wx(x, z), b.wy(1), b.wz(x, z), mobElderGuardian, "", "structure")
+	e.X, e.Z = e.X+0.5, e.Z+0.5
+	b.c.Entities = append(b.c.Entities, e)
+}
+
+// guardians places the monument's first guardians. BDS (1.26.60) spawns one for every
+// chunk of the monument as the chunk is finished, anywhere inside a random piece (never
+// the last one), so each chunk's guardian is drawn from that chunk's own seed and placed
+// by whichever chunk it lands in. Unlike the elders these may despawn.
+func (b *monBuild) guardians(m *monument) {
+	n := len(m.pieces) - 2
+	if n <= 0 {
+		return
+	}
+	bb := m.pieces[0].bb
+	var r rand.MT
+	for cx := bb.X0 >> 4; cx <= bb.X1>>4; cx++ {
+		for cz := bb.Z0 >> 4; cz <= bb.Z1>>4; cz++ {
+			r.Seed(populationSeed(b.o.seed, cx, cz) ^ 0x67756172)
+			p := m.pieces[1+int(r.IntN(int32(n)))].bb
+			x := float64(p.X0) + r.Float64()*float64(p.X1-p.X0)
+			y := float64(p.Y0) + r.Float64()*float64(p.Y1-p.Y0)
+			z := float64(p.Z0) + r.Float64()*float64(p.Z1-p.Z0)
+			if !b.cbox.Contains([3]int32{int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))}) {
+				continue
+			}
+			b.c.Entities = append(b.c.Entities, structure.EntitySpawn{X: x, Y: y, Z: z, Identifier: mobGuardian, Source: "structure"})
+		}
+	}
 }
 
 // monBuild builds monument pieces into one chunk, turning piece positions
