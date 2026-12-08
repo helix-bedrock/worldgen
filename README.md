@@ -7,7 +7,7 @@
   Fast, low memory, standard library only
 </p>
 
-[![Minecraft](https://img.shields.io/badge/minecraft-v1.26.60_(Bedrock)-black)](https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs)
+[![Minecraft](https://img.shields.io/badge/minecraft-v1.26.70_(Bedrock)-black)](https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs)
 [![Go](https://img.shields.io/badge/go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![License](https://img.shields.io/badge/license-noncommercial-orange)](LICENSE)
 [![Status](https://img.shields.io/badge/status-refinement_pass-yellow)](#status)
@@ -17,7 +17,7 @@
 
 ## Status
 
-Status as of 2026-12-02: **all three dimensions are generated**, built from BDS 1.26.52 and brought to 1.26.60. Only the newest game version is kept, at the repo root; it reads its vanilla data from `helix-bedrock/helix-data`'s `data/files`.
+Status as of 2026-12-08: **all three dimensions are generated**, built from BDS 1.26.52 and brought to 1.26.70. Only the newest game version is kept, at the repo root; it reads its vanilla data from `helix-bedrock/helix-data`'s `data/files`.
 
 1.26.60 changes, read from BDS 1.26.60.6 and the 1.26.60 changelog:
 
@@ -27,11 +27,17 @@ Status as of 2026-12-02: **all three dimensions are generated**, built from BDS 
 - Abandoned camps lose their single coarse dirt and the swamp camp's mycelium (new templates).
 - Cave biome blocks (sulfur caves, ice caves) leave the top block of each stretch of the biome in a
   column as it was, as BDS worlds show.
-- **Drop 4 of 2026 experiment** (`Config.Experiments.Drop4Of2026`, JSON `"experiments": ["drop_4_of_2026"]`):
-  ice caves under cold regions, of packed ice and calcite, with icicles, large icicles, ice crystals
-  and snow, and overworld ores set in pockets of stone or deepslate there. The experiment's files come
-  from helix-data's `data/files/experiments/y_2026_drop_4`.
+- Ice caves (then behind the Drop 4 of 2026 experiment): under cold regions, of packed ice and
+  calcite, with icicles, large icicles, ice crystals and snow, and overworld ores set in pockets of
+  stone or deepslate there.
 - `.mcstructure` templates may be zlib-compressed (`compression: 1`), as the game now exports them.
+
+1.26.70 changes, read from BDS 1.26.70.3:
+
+- Ice caves are vanilla: always generated, with their files in helix-data's `data/files`. There are
+  no experiments left, so `Config.Experiments` is empty and any experiment name in JSON is an error.
+- `BiomeAt` uses the block's own y for depth, as BDS's single-position biome lookup does (the climate
+  is still sampled per 4 blocks across). Checked with 13 ice caves BDS 1.26.70.3 located.
 
 - **Overworld:** terrain, every biome, surfaces, caves and canyons, aquifers, ores, every tree and
   plant, oceans and reefs, and every structure (villages, mineshafts, dungeons, ancient cities,

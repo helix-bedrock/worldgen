@@ -17,7 +17,8 @@ type jsonConfig struct {
 	Structures *jsonStructures `json:"structures,omitempty"`
 	Skip       *jsonSkip       `json:"skip,omitempty"`
 	Terrain    *jsonTerrain    `json:"terrain,omitempty"`
-	// Experiments lists experiment toggles by BDS's name ("drop_4_of_2026").
+	// Experiments lists experiment toggles by BDS's name. BDS 1.26.70 has
+	// none that change world generation, so any name is an error.
 	Experiments []string `json:"experiments,omitempty"`
 }
 
@@ -168,9 +169,6 @@ type jsonSkip struct {
 	Decoration   bool `json:"decoration,omitempty"`
 	Freeze       bool `json:"freeze,omitempty"`
 }
-
-// experimentDrop4Of2026 is the JSON name of Experiments.Drop4Of2026.
-const experimentDrop4Of2026 = "drop_4_of_2026"
 
 type jsonTerrain struct {
 	SeaLevel    int32  `json:"sea_level,omitempty"`
@@ -335,13 +333,8 @@ func ParseConfig(data []byte, root fs.FS) (*Config, error) {
 	if t := j.Terrain; t != nil {
 		c.Terrain = Terrain{SeaLevel: t.SeaLevel, SeaBlock: t.SeaBlock, NoDeepslate: t.NoDeepslate, NoOreVeins: t.NoOreVeins}
 	}
-	for _, e := range j.Experiments {
-		switch e {
-		case experimentDrop4Of2026:
-			c.Experiments.Drop4Of2026 = true
-		default:
-			return nil, fmt.Errorf("worldgen: unknown experiment %q (known: %s)", e, experimentDrop4Of2026)
-		}
+	if len(j.Experiments) > 0 {
+		return nil, fmt.Errorf("worldgen: unknown experiment %q (there are none)", j.Experiments[0])
 	}
 	return c, nil
 }
@@ -504,9 +497,6 @@ func (c *Config) MarshalJSON() ([]byte, error) {
 	if c.Terrain != (Terrain{}) {
 		t := c.Terrain
 		j.Terrain = &jsonTerrain{SeaLevel: t.SeaLevel, SeaBlock: t.SeaBlock, NoDeepslate: t.NoDeepslate, NoOreVeins: t.NoOreVeins}
-	}
-	if c.Experiments.Drop4Of2026 {
-		j.Experiments = append(j.Experiments, experimentDrop4Of2026)
 	}
 	return json.MarshalIndent(j, "", "  ")
 }

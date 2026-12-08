@@ -19,10 +19,6 @@ import (
 // under bds/. All come from helix-bedrock/helix-data. It is read only.
 var Data = files.Files()
 
-// ExperimentDrop4Of2026 is the helix-data folder of the "Drop 4 of 2026"
-// experiment (ice caves).
-const ExperimentDrop4Of2026 = "y_2026_drop_4"
-
 // WithExperiments returns Data with the files of the named experiments put
 // over vanilla/, later names winning, as BDS loads an enabled experiment's
 // pack above the vanilla packs. With no names it returns Data.

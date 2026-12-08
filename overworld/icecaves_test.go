@@ -10,20 +10,27 @@ import (
 	worldgen "github.com/helix-bedrock/worldgen"
 )
 
-// TestDrop4Loads checks that every feature and feature rule of the Drop 4
-// of 2026 experiment is built: vanilla features of a type the generator
-// does not know are left out without an error.
-func TestDrop4Loads(t *testing.T) {
+// TestIceCavesLoads checks that every feature and feature rule of the ice
+// caves and the hosted ores (the Drop 4 of 2026 experiment until 1.26.70,
+// vanilla since) is built: vanilla features of a type the generator does
+// not know are left out without an error.
+func TestIceCavesLoads(t *testing.T) {
 	reg, ids := testRegistry(t)
-	o, err := NewOverworld(1, reg, ids, WithConfig(&Config{Experiments: Experiments{Drop4Of2026: true}}))
+	o, err := NewOverworld(1, reg, ids)
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := path.Join("experiments", worldgen.ExperimentDrop4Of2026)
 	for _, dir := range []string{"features", "feature_rules"} {
-		files, err := fs.Glob(worldgen.Data, path.Join(root, dir, "*.json"))
-		if err != nil || len(files) == 0 {
-			t.Fatalf("%s: %d files, %v", dir, len(files), err)
+		var files []string
+		for _, pat := range []string{"ice_caves_*.json", "*icicle*.json", "*ice_crystal*.json", "*hosted*.json"} {
+			m, err := fs.Glob(worldgen.Data, path.Join("vanilla", dir, pat))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files = append(files, m...)
+		}
+		if len(files) == 0 {
+			t.Fatalf("%s: no ice cave files", dir)
 		}
 		for _, f := range files {
 			raw, err := fs.ReadFile(worldgen.Data, f)
@@ -59,17 +66,15 @@ func TestDrop4Loads(t *testing.T) {
 	}
 }
 
-// TestIceCaves finds an ice cave with the experiment on and checks that the
-// chunks around it have packed ice, calcite and attached icicles after
-// decoration, and that the same
-// place is no ice cave without the experiment.
+// TestIceCaves finds an ice cave and checks that the chunks around it have
+// packed ice, calcite and attached icicles after decoration.
 func TestIceCaves(t *testing.T) {
 	if testing.Short() {
 		t.Skip("searches for an ice cave")
 	}
 	reg, ids := testRegistry(t)
 	const seed = 12345
-	o, err := NewOverworld(seed, reg, ids, WithConfig(&Config{Experiments: Experiments{Drop4Of2026: true}}))
+	o, err := NewOverworld(seed, reg, ids)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,12 +132,5 @@ func TestIceCaves(t *testing.T) {
 	}
 	if attached == 0 {
 		t.Error("no icicle with attached_bit")
-	}
-	vanilla, err := NewOverworld(seed, reg, ids)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if vanilla.CaveBiomeAt(cx<<4, cz<<4) == ice {
-		t.Error("ice caves without the experiment")
 	}
 }

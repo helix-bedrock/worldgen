@@ -1,10 +1,12 @@
 package overworld
 
-// BiomeAt returns the biome ID at a block position, as GenerateChunk would
-// place it. It may be called from many goroutines at once.
+// BiomeAt returns the biome ID the climate picks at a block position, the
+// lookup BDS uses for single positions (locate, structure checks): the
+// climate is sampled per 4 blocks across, but depth uses the block's own y.
+// It may be called from many goroutines at once.
 func (o *Overworld) BiomeAt(x, y, z int32) uint32 {
 	col := o.column(x>>2, z>>2)
-	return o.biomeIn(col, float32(y&^3))
+	return o.biomeIn(col, float32(y))
 }
 
 func (o *Overworld) biomeIn(col column, y float32) uint32 {

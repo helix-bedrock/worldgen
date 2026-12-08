@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"strings"
 
-	worldgen "github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
@@ -71,20 +70,13 @@ func (c *Config) AddPack(fsys fs.FS) { c.packs = append(c.packs, fsys) }
 // generation. The zero value is a world without experiments, as BDS makes
 // by default.
 type Experiments struct {
-	// Drop4Of2026 is "Drop 4 of 2026": ice caves under cold regions (packed
-	// ice and calcite, icicles, ice crystals, snow), and overworld ores set
-	// in pockets of stone or deepslate in biomes tagged hosted_ores. The
-	// biome ID map must then have ice_caves.
-	Drop4Of2026 bool
+	// None yet: BDS 1.26.70 has no experiment that changes world
+	// generation (Drop 4 of 2026's ice caves are vanilla now).
 }
 
 // names returns the helix-data experiment folders the toggles turn on.
 func (e Experiments) names() []string {
-	var out []string
-	if e.Drop4Of2026 {
-		out = append(out, worldgen.ExperimentDrop4Of2026)
-	}
-	return out
+	return nil
 }
 
 // Steps are generation steps that can be turned off. The zero value runs

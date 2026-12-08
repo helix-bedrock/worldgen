@@ -48,3 +48,28 @@ func TestBiomesMatchBDS(t *testing.T) {
 	}
 	t.Logf("%d of %d spots match BDS", len(bdsSpots)-bad, len(bdsSpots))
 }
+
+// bdsIceCaves are the ice caves BDS 1.26.70.3 reported for seed
+// 236621124415672384, from "execute positioned <x> 0 <z> run locate biome
+// minecraft:ice_caves" in the server console, one per start spot.
+var bdsIceCaves = [][3]int32{
+	{-1376, 5, 16}, {-528, 5, 608}, {-1968, -11, 32}, {-224, -11, 1840}, {-2464, -11, 16},
+	{2624, 5, 4800}, {-6592, 5, -128}, {3776, 5, -5248}, {-5312, 5, 2112}, {7328, 5, -672},
+	{-9056, 5, -32}, {-96, 5, 8160}, {2656, 5, -11104},
+}
+
+// TestIceCavesMatchBDS checks that every ice cave BDS 1.26.70.3 located is
+// ice caves here too.
+func TestIceCavesMatchBDS(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(236621124415672384, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ice := ids["ice_caves"]
+	for _, p := range bdsIceCaves {
+		if got := o.BiomeAt(p[0], p[1], p[2]); got != ice {
+			t.Errorf("(%d, %d, %d): BDS has ice_caves, we have biome %d", p[0], p[1], p[2], got)
+		}
+	}
+}

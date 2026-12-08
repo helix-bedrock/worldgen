@@ -85,13 +85,12 @@ var (
 	}
 )
 
-// Entries builds the full overworld parameter list. iceCaves adds the ice
-// caves of the Drop 4 of 2026 experiment.
-func Entries(iceCaves bool) []Entry {
+// Entries builds the full overworld parameter list.
+func Entries() []Entry {
 	b := &builder{}
 	b.offCoast()
 	b.inland()
-	b.underground(iceCaves)
+	b.underground()
 	return b.out
 }
 
@@ -290,9 +289,9 @@ func (b *builder) valleys(w Param) {
 
 // underground adds the cave biomes in BDS 1.26.60's order. Since 1.26.60
 // dripstone and sulfur caves stop below humidity 0.7, so lush caves win in
-// very humid regions. Ice caves come from the Drop 4 of 2026 experiment;
-// BDS leaves out a cave biome that is not registered.
-func (b *builder) underground(iceCaves bool) {
+// very humid regions. Ice caves are vanilla since 1.26.70 (they were the
+// Drop 4 of 2026 experiment before).
+func (b *builder) underground() {
 	cave := span(0.2, 0.9)
 	notHumid := span(-1, 0.7)
 	b.add(full, notHumid, span(0.8, 1), full, cave, full, "dripstone_caves")
@@ -300,9 +299,7 @@ func (b *builder) underground(iceCaves bool) {
 	// Bedrock only.
 	b.add(full, notHumid, join(coastCont, inlandCont), join(erosions[5], erosions[6]), cave, span(-1.1, -0.85), "sulfur_caves")
 	b.add(full, full, full, join(erosions[0], erosions[1]), point(1.1), full, "deep_dark")
-	if iceCaves {
-		b.add(span(-1, -0.8), notHumid, join(deepOceanCont, oceanCont), full, cave, span(0.5, 1.1), "ice_caves")
-	}
+	b.add(span(-1, -0.8), notHumid, join(deepOceanCont, oceanCont), full, cave, span(0.5, 1.1), "ice_caves")
 }
 
 func pickMiddle(i, j int, w Param) string {

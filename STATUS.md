@@ -5,8 +5,8 @@ missing, so you know what to expect in a world. The **Overworld**, the **Nether*
 generated; a refinement pass over all three comes next.
 
 Every part is built from the Bedrock Dedicated Server (BDS 1.26.52, carried to 1.26.60) and compared with chunks that BDS 1.26.52 generated from the same seed. The 1.26.60
-ice caves are compared with 100 chunks BDS 1.26.60 generated with the Drop 4 of 2026 experiment on;
-the other 1.26.60 changes are not compared with BDS 1.26.60 chunks yet. The marks mean:
+ice caves are compared with 100 chunks BDS 1.26.60 generated with the Drop 4 of 2026 experiment on,
+and with 13 ice caves BDS 1.26.70.3 located (vanilla since 1.26.70); the other 1.26.60 changes are not compared with BDS 1.26.60 chunks yet. The marks mean:
 
 - **Exact**: compared block for block with BDS and matches.
 - **Close**: in place and looks right, but not block for block yet. It is fixed in the final
@@ -21,8 +21,8 @@ the other 1.26.60 changes are not compared with BDS 1.26.60 chunks yet. The mark
 | All Overworld biomes, stored per block with BDS's jagged edges | Exact |
 | Surface layers (grass, sand, sandstone, snow, terracotta bands in badlands, mud, podzol...) | Exact |
 | Caves (cheese, spaghetti and noodle caves), cave carvers and canyons | Exact |
-| Ice caves: the biome and its packed ice and calcite (Drop 4 of 2026 experiment, 1.26.60) | Exact (biome map the same; packed ice and calcite within 0.02% of BDS over 100 chunks, the rest is ore placement) |
-| Icicles, large icicles, ice crystals, hosted ores (Drop 4 of 2026 experiment, 1.26.60) | Close (every BDS icicle in the compare area is placed, plus some more; BDS itself places different icicles in two worlds of the same seed, so its icicles depend on the order chunks load) |
+| Ice caves: the biome and its packed ice and calcite (vanilla since 1.26.70) | Exact (biome map the same; packed ice and calcite within 0.02% of BDS over 100 chunks, the rest is ore placement) |
+| Icicles, large icicles, ice crystals, hosted ores (vanilla since 1.26.70) | Close (every BDS icicle in the compare area is placed, plus some more; BDS itself places different icicles in two worlds of the same seed, so its icicles depend on the order chunks load) |
 | Underground water and lava (aquifers), and lava below y -55 | Exact |
 | Bedrock floor (never replaced by anything generated later) | Exact |
 | Freezing: ice on water and snow layers in cold biomes | Close |

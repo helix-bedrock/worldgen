@@ -318,8 +318,7 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 		return nil, err
 	}
 	o.place = vanillaPlacements()
-	iceCaves := cfg.Experiments.Drop4Of2026
-	entries, err := cfg.biomeEntries(biome.Entries(iceCaves), biomeIDs)
+	entries, err := cfg.biomeEntries(biome.Entries(), biomeIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +327,7 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 			return nil, fmt.Errorf("worldgen: biome %s has ID %d, over the 16 bits PackedChunk stores", name, id)
 		}
 	}
-	if miss := biome.Missing(biome.Entries(iceCaves), biomeIDs); len(miss) > 0 {
+	if miss := biome.Missing(biome.Entries(), biomeIDs); len(miss) > 0 {
 		return nil, fmt.Errorf("worldgen: biomes missing from the biome list: %v", miss)
 	}
 	o.biomes = biome.NewTree(entries, biomeIDs)
