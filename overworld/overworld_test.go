@@ -12,11 +12,12 @@ import (
 // testRegistry loads the block list from WORLDGEN_DATA (a folder holding
 // block_palette.nbt and block_types.json). The test is skipped without it.
 func testRegistry(t testing.TB) (*blocks.Registry, map[string]uint32) {
-	// testdata holds the BDS 1.26.60 block and biome lists in the Endstone
-	// export's layout: the block list is helix-data's 1.26.60 states (read
-	// from the running server) with the 1.26.52 export's tags, light and
-	// translucency, and the biome list is 1.26.52's plus ice_caves (196, from
-	// BDS 1.26.60's biome table). WORLDGEN_DATA points at another export.
+	// testdata holds the BDS block and biome lists in the Endstone export's
+	// layout: the block list is helix-data's 1.26.70 states (read from the
+	// running server) with the 1.26.52 export's tags, light and translucency
+	// (blocks new since then have none), and the biome list is 1.26.52's plus
+	// ice_caves (196, from BDS's biome table). WORLDGEN_DATA points at another
+	// export.
 	dir := os.Getenv("WORLDGEN_DATA")
 	if dir == "" {
 		dir = "testdata"

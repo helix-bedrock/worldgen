@@ -38,6 +38,9 @@ Status as of 2026-12-08: **all three dimensions are generated**, built from BDS 
   no experiments left, so `Config.Experiments` is empty and any experiment name in JSON is an error.
 - `BiomeAt` uses the block's own y for depth, as BDS's single-position biome lookup does (the climate
   is still sampled per 4 blocks across). Checked with 13 ice caves BDS 1.26.70.3 located.
+- Ice crevasses (`minecraft:crevasse_feature`): winding trenches in the ice caves' ground, water at
+  the bottom and brittle ice over the opening. Compared block for block with BDS 1.26.70.3 chunks
+  of the same seed.
 
 - **Overworld:** terrain, every biome, surfaces, caves and canyons, aquifers, ores, every tree and
   plant, oceans and reefs, and every structure (villages, mineshafts, dungeons, ancient cities,

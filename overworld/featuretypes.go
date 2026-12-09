@@ -247,6 +247,8 @@ func (o *Overworld) parseFeature(typ string, raw json.RawMessage, set *featureSe
 		return o.parseGrowingPlant(raw)
 	case "minecraft:sculk_patch_feature":
 		return o.parseSculkPatch(raw)
+	case "minecraft:crevasse_feature":
+		return o.parseCrevasse(raw)
 	case "minecraft:geode_feature":
 		return o.parseGeode(raw)
 	case "minecraft:multiface_feature":

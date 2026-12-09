@@ -23,6 +23,7 @@ and with 13 ice caves BDS 1.26.70.3 located (vanilla since 1.26.70); the other 1
 | Caves (cheese, spaghetti and noodle caves), cave carvers and canyons | Exact |
 | Ice caves: the biome and its packed ice and calcite (vanilla since 1.26.70) | Exact (biome map the same; packed ice and calcite within 0.02% of BDS over 100 chunks, the rest is ore placement) |
 | Icicles, large icicles, ice crystals, hosted ores (vanilla since 1.26.70) | Close (every BDS icicle in the compare area is placed, plus some more; BDS itself places different icicles in two worlds of the same seed, so its icicles depend on the order chunks load) |
+| Ice crevasses (1.26.70) | Exact (every brittle ice and water block of the compared crevasses is the same as BDS 1.26.70.3; one column differs where our world has an extra oak log pillar BDS lacks) |
 | Underground water and lava (aquifers), and lava below y -55 | Exact |
 | Bedrock floor (never replaced by anything generated later) | Exact |
 | Freezing: ice on water and snow layers in cold biomes | Close |
