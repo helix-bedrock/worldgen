@@ -1,12 +1,2 @@
-github.com/helix-bedrock/helix-data v0.0.0-20261028013504-24c4e8453ee3 h1:E9EW0YAc4LeLEQD09FUWk8oS2UKed76E6dInHzDZdPQ=
-github.com/helix-bedrock/helix-data v0.0.0-20261028013504-24c4e8453ee3/go.mod h1:PXONJI5Vag90BsByDA3wVhDw/edESqhAbLY6Z47lQE0=
-github.com/helix-bedrock/helix-data v0.0.0-20261110171137-8dbf6f6c7041 h1:m8YQdejDcO9xa1sKezQ94EukTLJazk0TEKIkmGV+lcg=
-github.com/helix-bedrock/helix-data v0.0.0-20261110171137-8dbf6f6c7041/go.mod h1:xEZQQPFT0atBi9fHHalyH8/o5hnIh/QtasrJ8eeRhEs=
-github.com/helix-bedrock/helix-data v0.0.0-20261119173654-1c592be62d85 h1:79Hw1/1MNVMwc9afmi0LZ/hH+DjcE2vIxQGFQP36Ups=
-github.com/helix-bedrock/helix-data v0.0.0-20261119173654-1c592be62d85/go.mod h1:xEZQQPFT0atBi9fHHalyH8/o5hnIh/QtasrJ8eeRhEs=
-github.com/helix-bedrock/helix-data v0.0.0-20261208232230-501e0868f15c h1:kUEatY8+z3lHkH2mI3IFxovTqj1aWSli4r4e2eKGl68=
-github.com/helix-bedrock/helix-data v0.0.0-20261208232230-501e0868f15c/go.mod h1:xEZQQPFT0atBi9fHHalyH8/o5hnIh/QtasrJ8eeRhEs=
-github.com/helix-bedrock/helix-data v0.0.0-20261209024214-741e77819b24 h1:Cfdjj71NtrB7N8T6TF4iFLELgLnR8gWGRcgsxA7h/cs=
-github.com/helix-bedrock/helix-data v0.0.0-20261209024214-741e77819b24/go.mod h1:1lguawGQOqzWkhxfJtzJ8VPAk47T8mrAlcT6kyFHzxo=
-github.com/helix-bedrock/helix-data v0.0.0-20261209172512-e4fe1cd6f9ce h1:OgoFD8PVRK06FfFCnYh+H6blJUS/F7XVIGHZwL4RnaM=
-github.com/helix-bedrock/helix-data v0.0.0-20261209172512-e4fe1cd6f9ce/go.mod h1:o4sa0SfKYv7oW2pBxd9nA3E10OCU/ZD5EQpV8ipH+kY=
+github.com/helix-bedrock/helix-data v0.0.0-20261209181230-6c9578395c0c h1:Mfv2iEdNd4S6wHlMDYbk3Tp9dnr2yuDp0wPQ/zxLY/4=
+github.com/helix-bedrock/helix-data v0.0.0-20261209181230-6c9578395c0c/go.mod h1:o4sa0SfKYv7oW2pBxd9nA3E10OCU/ZD5EQpV8ipH+kY=
