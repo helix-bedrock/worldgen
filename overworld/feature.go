@@ -863,15 +863,16 @@ func (w *featureWorld) heightmap(x, z int32) int32 {
 
 // sunlitHeight is the lowest y in full sunlight, where BDS starts its legacy
 // trees: above the highest block that dims light at all or is a half slab,
-// so water and leaves count. A swamp tree therefore starts at the water's
-// surface and can only sink as deep as its trunk allows.
+// so water counts but leaves do not. A swamp tree therefore starts at the
+// water's surface and can only sink as deep as its trunk allows, and a forest
+// tree under a neighbour's canopy starts on the ground and grows through it.
 func (w *featureWorld) sunlitHeight(x, z int32) int32 {
 	for y := int32(MaxY - 1); y >= MinY; y-- {
 		b, ok := w.block(x, y, z)
 		if !ok {
 			return MinY
 		}
-		if w.o.reg.LightDampening(b) != 0 || isHalfSlab(w.o.blockName(b)) {
+		if n := w.o.blockName(b); (w.o.reg.LightDampening(b) != 0 && !strings.HasSuffix(n, "leaves")) || isHalfSlab(n) {
 			return y + 1
 		}
 	}
