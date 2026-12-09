@@ -578,10 +578,23 @@ func (w *featureWorld) chunk(x, z int32) *PackedChunk {
 	return c
 }
 
+// inView reports whether column (x, z) is in the 3x3 chunks around the
+// origin: BDS decorates a chunk through a view of only those, so reads past
+// them find nothing and writes are dropped. A live world has no such limit.
+func (w *featureWorld) inView(x, z int32) bool {
+	if w.live != nil {
+		return true
+	}
+	return uint32(x>>4-w.ox+1) < 3 && uint32(z>>4-w.oz+1) < 3
+}
+
 // block returns the block at a world position; ok is false outside the
 // world height or when the chunk is not available.
 func (w *featureWorld) block(x, y, z int32) (uint32, bool) {
 	if y < MinY || y >= MaxY {
+		return 0, false
+	}
+	if !w.inView(x, z) {
 		return 0, false
 	}
 	i := int(y-MinY)<<8 | int(z&15)<<4 | int(x&15)
@@ -614,7 +627,7 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 	if y < MinY || y >= MaxY {
 		return
 	}
-	if w.guard != nil && w.guard[[3]int32{x, y, z}] {
+	if w.guard != nil && w.guard[[3]int32{x, y, z}] || !w.inView(x, z) {
 		return
 	}
 	if cur, ok := w.block(x, y, z); ok && w.o.floorBedrock(cur, y) {
@@ -695,9 +708,9 @@ type writeList struct {
 }
 
 // featureWrites is everything one origin chunk's features place, for the
-// 4x4 chunks it can reach: from one chunk west/north of the origin to two
-// east/south (Decorate runs the origins two chunks west/north to one
-// east/south of a chunk). It is immutable once made.
+// chunks around it, kept as 4x4 slots from one chunk west/north of the
+// origin to two east/south; only the 3x3 view (inView) is ever written.
+// It is immutable once made.
 type featureWrites struct {
 	off      [17]int32 // slot i holds pos/blk[off[i]:off[i+1]]
 	pos      []uint32
