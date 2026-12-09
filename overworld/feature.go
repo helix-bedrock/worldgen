@@ -316,7 +316,7 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 	for _, raw := range raws {
 		fr.read = append(fr.read, raw.Rules.Description.Identifier)
 	}
-	// Within a pass, rules run in BDS's load order (bds/feature_rule_order.json):
+	// Within a pass, rules run in BDS's order (bds/feature_rule_order.json):
 	// where two ore blobs overlap, the later rule's block wins. Rules the
 	// file does not list (add-on packs) keep file name order after them.
 	if err := sortRules(fr); err != nil {
@@ -326,7 +326,7 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 	return nil
 }
 
-// sortRules orders every biome's rules in each pass by BDS's load order.
+// sortRules orders every biome's rules in each pass in BDS's order.
 func sortRules(fr *featureRules) error {
 	raw, err := worldgen.Data.ReadFile("bds/feature_rule_order.json")
 	if err != nil {
@@ -716,7 +716,12 @@ const originPhases = 4
 // every origin sees all that earlier phases placed. Few phases keep the chain
 // of chunks one chunk depends on short.
 func originPhase(ox, oz int32) int {
-	return int(ox&1) | int(oz&1)<<1
+	// Phase order (even x, even z), (odd, even), (odd, odd), (even, odd):
+	// where blobs of two origins overlap, this is the order that matches BDS
+	// worlds (seed 236621124415672384: 850 differing blocks with x-then-z
+	// order, 211 with this one, the best of all 24 orders).
+	x, z := int(ox&1), int(oz&1)
+	return z<<1 | (x ^ z)
 }
 
 // originFeatures runs the rules of origin chunk (ox, oz). neighbour must give
