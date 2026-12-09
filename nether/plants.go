@@ -98,8 +98,10 @@ func (n *Nether) loadPlantScatter(id string) (*plantScatter, error) {
 // place scatters the plant: iterations tries at triangle offsets, each one
 // draw for the block choice (BDS draws it even for a single block), then
 // the plant goes in air on a block it can stand on.
-// VERIFY: the plants' placement rule is taken as the huge fungus' ground
-// (nylium, soul soil or a dirt block), not read from BDS's blocks.
+// The plants stand where a fungus may: on nylium, soul soil or a dirt-like
+// block (BDS 1.26.70 gives fungi and sprouts that one rule).
+// VERIFY: the roots' own rule, and whether coarse dirt and pale moss are in
+// BDS's dirt group.
 func (p *plantScatter) place(n *Nether, r *region, x, y, z int32, mt *rand.MT) {
 	base := [3]int32{x, y, z}
 	for range p.iterations {

@@ -66,7 +66,8 @@ type Nether struct {
 
 	deco         decoIDs
 	basaltStates []bool // by state: any basalt
-	topSupport   []bool // by state: a sturdy top face
+	support      []uint8 // by state: the faces that hold a block (blocks.Support)
+	blockSolid   []bool  // by state: the block's own solid flag
 	regions      sync.Pool
 
 	crimson, warped fungusKind

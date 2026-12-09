@@ -175,8 +175,9 @@ type Overworld struct {
 	ruinOcean                   ruinBiome
 	monumentDeep, monumentWater []bool
 	holdsLiquid                 map[string]bool
-	// topSupport marks the states whose top face holds plants.
-	topSupport []bool
+	// waterPlant holds, by state, the holds* bits: which water plants may
+	// stand on it.
+	waterPlant []uint8
 	// ruins holds each ruin start's pieces by start chunk.
 	ruins sync.Map
 	// shipBiome and shipBeach are the shipwreck biome sets; ships holds

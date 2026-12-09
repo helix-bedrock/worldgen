@@ -101,7 +101,7 @@ func rotate(x, z int32, rot int32) (int32, int32) {
 
 // netherFossil is BDS's NetherFossilFeature. From the
 // position it searches down for a spot where the template's four corners
-// stand on a sturdy top or soul sand with air at the template's
+// stand on a block that holds one on its top or on soul sand with air at the template's
 // second-highest layer, giving up at lava, and places the template there,
 // clipped to the position's chunk. Half the time a dried ghast then sits
 // on soul soil above the bones.
@@ -138,7 +138,7 @@ func (n *Nether) netherFossil(r *region, x, y, z int32, mt *rand.MT) {
 				fits = false
 				break
 			}
-			if b := r.at(c[0], y, c[1]); !n.topSupport[b] && b != n.deco.soulSand {
+			if b := r.at(c[0], y, c[1]); !n.holdsOnTop(b) && b != n.deco.soulSand {
 				fits = false
 				break
 			}

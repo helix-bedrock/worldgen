@@ -1,7 +1,6 @@
 package overworld
 
 import (
-	"strings"
 
 	"github.com/helix-bedrock/worldgen/rand"
 )
@@ -368,24 +367,17 @@ func (w *featureWorld) seaFloor(x, y, z int32) int32 {
 	return y
 }
 
-// supportsWaterPlant is seagrass' and kelp's placement rule for the block
-// below: not magma or soul sand, and
-// a top face that can hold it, so not a fence, a bottom slab or lower
-// stairs (shipwrecks put those under water).
-// VERIFY: BDS asks each block class for a sturdy top face; this takes the
-// states that are solid or whose collision covers the top face.
-func (o *Overworld) supportsWaterPlant(b uint32) bool {
-	name := o.blockName(b)
-	switch name {
-	case "minecraft:magma", "minecraft:soul_sand":
-		return false
-	}
-	// No trapdoor holds it, not even one in the top half (lead, in game).
-	// VERIFY: against BDS's exclusion list.
-	if strings.HasSuffix(name, "trapdoor") {
-		return false
-	}
-	return o.solidMaterial(b) && (int(b) >= len(o.topSupport) || o.topSupport[b])
+// Bits of Overworld.waterPlant: the plants a block may hold on its top.
+const (
+	holdsSeagrass uint8 = 1 << iota
+	holdsKelp
+	holdsPickle
+)
+
+// holds reports whether block b may hold the water plant bit on its top
+// (loadWaterPlantRules).
+func (o *Overworld) holds(b uint32, bit uint8) bool {
+	return int(b) < len(o.waterPlant) && o.waterPlant[b]&bit != 0
 }
 
 // temperatureAtBlock is the biome temperature at a block, as features see it
@@ -431,7 +423,7 @@ func (f *seagrassFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blo
 		// The climb stops at any water material, but seagrass survives only
 		// in real water.
 		below, _ := w.block(px, py-1, pz)
-		if at, ok := w.block(px, py, pz); ok && w.o.isWater(at) && w.o.supportsWaterPlant(below) {
+		if at, ok := w.block(px, py, pz); ok && w.o.isWater(at) && w.o.holds(below, holdsSeagrass) {
 			if f.tall > r.Float() {
 				if w.waterAt(px, py+1, pz) && (!cold || w.waterAt(px, py+2, pz)) {
 					w.set(px, py, pz, f.bottom)
@@ -508,7 +500,7 @@ func (f *kelpFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPo
 		}
 		age := maxAge - h - 1
 		below, _ := w.block(px, py-1, pz)
-		if !f.isKelp(below) && o.supportsWaterPlant(below) {
+		if !f.isKelp(below) && o.holds(below, holdsKelp) {
 			w.set(px, py, pz, f.ages[max(age, 0)])
 			for i := int32(1); i < h; i++ {
 				if b, ok := w.block(px, py+i, pz); !ok || !o.isWater(b) {
@@ -560,9 +552,7 @@ func (f *pickleFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 		if b == o.ids.air || f.isPickle(b) {
 			continue
 		}
-		// VERIFY: the sea pickle's survival rule was not read; it is taken
-		// to need a solid block below, like seagrass.
-		if below, ok := w.block(px, py-1, pz); !ok || !o.supportsWaterPlant(below) {
+		if below, ok := w.block(px, py-1, pz); !ok || !o.holds(below, holdsPickle) {
 			continue
 		}
 		w.set(px, py, pz, f.pickles[n])

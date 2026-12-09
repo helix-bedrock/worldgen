@@ -1,11 +1,12 @@
 package overworld
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	worldgen "github.com/helix-bedrock/worldgen"
+	"github.com/helix-bedrock/worldgen/blocks"
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -233,25 +234,51 @@ func (o *Overworld) initOceanStructures(biomeIDs map[string]uint32, n uint32) er
 		return err
 	}
 	o.holdsLiquid = h
-	return o.loadTopSupport()
+	return o.loadWaterPlantRules()
 }
 
-// loadTopSupport reads the block states whose top face can hold a plant
-// (BDS 1.26.52 states that are solid or whose collision covers the whole
-// top face).
-func (o *Overworld) loadTopSupport() error {
-	raw, err := worldgen.Data.ReadFile("bds/top_support.json")
+// loadWaterPlantRules works out, for every state, whether seagrass, kelp
+// and sea pickles may stand on it, as BDS 1.26.70 decides it. Seagrass and
+// kelp never stand on magma, soul sand or a wooden fence. Beyond that,
+// seagrass and sea pickles need a top face that holds a block at its centre
+// (helix-data's support table: so a top-half trapdoor or a nether brick
+// fence holds them, leaves and shulker boxes do not), and kelp needs a full
+// cube that blocks motion (property cube_shaped, material blocks motion and
+// is buildable) or a top-half slab.
+func (o *Overworld) loadWaterPlantRules() error {
+	raw, err := worldgen.Data.ReadFile("bds/support.json")
 	if err != nil {
-		return fmt.Errorf("worldgen: read top support: %w", err)
+		return fmt.Errorf("worldgen: read support: %w", err)
 	}
-	var hashes []uint32
-	if err := json.Unmarshal(raw, &hashes); err != nil {
-		return fmt.Errorf("worldgen: parse top support: %w", err)
+	faces, err := o.reg.Support(raw)
+	if err != nil {
+		return fmt.Errorf("worldgen: %w", err)
 	}
-	o.topSupport = make([]bool, o.reg.Len())
-	for _, h := range hashes {
-		if i, ok := o.reg.ByHash(h); ok {
-			o.topSupport[i] = true
+	flags, err := blockTypeFlags()
+	if err != nil {
+		return err
+	}
+	o.waterPlant = make([]uint8, o.reg.Len())
+	for i := range o.waterPlant {
+		s, _ := o.reg.State(uint32(i))
+		top := faces[i]&(1<<blocks.FaceUp) != 0
+		if top {
+			o.waterPlant[i] |= holdsPickle
+		}
+		switch {
+		case s.Name == "minecraft:magma", s.Name == "minecraft:soul_sand",
+			strings.HasSuffix(s.Name, "_fence") && s.Name != "minecraft:nether_brick_fence":
+			continue
+		}
+		if top {
+			o.waterPlant[i] |= holdsSeagrass
+		}
+		fl := flags[s.Name]
+		cube := fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
+			fl.Properties&propertyCubeShaped != 0
+		slab := strings.HasSuffix(s.Name, "_slab") && !strings.Contains(s.Name, "double_") && s.Props["minecraft:vertical_half"] == "top"
+		if cube || slab {
+			o.waterPlant[i] |= holdsKelp
 		}
 	}
 	return nil

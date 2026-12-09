@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	worldgen "github.com/helix-bedrock/worldgen"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -147,7 +148,7 @@ func (ow *originWrites) apply(c *Chunk, slot int) {
 // decoIDs are the blocks the decoration places or looks for.
 type decoIDs struct {
 	fire, soulFire, soulSoil, soulSand, glowstone, basalt, blackstone uint32
-	brownMushroom, redMushroom                                        uint32
+	brownMushroom, redMushroom, podzol, mycelium                      uint32
 	goldOre, quartzOre, magma, gravel, ancientDebris                  uint32
 }
 
@@ -168,6 +169,8 @@ func (n *Nether) loadDecoIDs() error {
 		{&n.deco.basalt, blockBasalt},
 		{&n.deco.blackstone, "minecraft:blackstone"},
 		{&n.deco.brownMushroom, blockBrownMushroom},
+		{&n.deco.podzol, "minecraft:podzol"},
+		{&n.deco.mycelium, "minecraft:mycelium"},
 		{&n.deco.redMushroom, blockRedMushroom},
 		{&n.deco.goldOre, "minecraft:nether_gold_ore"},
 		{&n.deco.quartzOre, "minecraft:quartz_ore"},
@@ -187,7 +190,7 @@ func (n *Nether) loadDecoIDs() error {
 			n.basaltStates[i] = true
 		}
 	}
-	return n.loadTopSupport()
+	return n.loadSupport()
 }
 
 // populationSeed is BDS's per-chunk decoration seed, the same as the
@@ -396,17 +399,17 @@ func (n *Nether) mushroomPatch(r *region, x, y, z int32, b uint32, mt *rand.MT) 
 	}
 }
 
-// holdsMushroom is the mushroom's support rule for the block below. In the
-// Nether the cover test BDS makes first always passes under
-// the bedrock roof.
-// VERIFY: BDS reads a flag of the block below (Block); this takes the
-// states whose top face is sturdy.
+// holdsMushroom is the mushroom's rule for the block below: podzol,
+// mycelium and nylium always hold one; any other block must be solid (the
+// block's own solid flag, block_solid.json). In the Nether the cover test
+// BDS makes first always passes under the bedrock roof.
+// VERIFY: read from an older BDS (1.21.3); the 1.26.70 code was not found.
 func (n *Nether) holdsMushroom(b uint32) bool {
 	switch b {
-	case n.ids.lava, n.ids.flowingLava, n.ids.water, n.ids.flowingWater, n.deco.fire, n.deco.soulFire:
-		return false
+	case n.deco.podzol, n.deco.mycelium, n.fungi.crimsonNylium, n.fungi.warpedNylium:
+		return true
 	}
-	return int(b) < len(n.topSupport) && n.topSupport[b]
+	return int(b) < len(n.blockSolid) && n.blockSolid[b]
 }
 
 // debris is BDS's NoSurfaceOreFeature with ancient debris:
@@ -574,22 +577,40 @@ func (c *Cache) origin(ox, oz int32) *originWrites {
 	return c.writes.Get([2]int32{ox, oz}, func() *originWrites { return c.n.originWrites(ox, oz, c.Terrain) })
 }
 
-// loadTopSupport reads the block states whose top face is sturdy (exported
-// from BDS, as the overworld uses them).
-func (n *Nether) loadTopSupport() error {
-	raw, err := worldgen.Data.ReadFile("bds/top_support.json")
+// loadSupport reads, for every state, the faces that hold a block attached
+// at their centre (helix-data's support table) and the block's own solid
+// flag (block_solid.json), both from BDS.
+func (n *Nether) loadSupport() error {
+	raw, err := worldgen.Data.ReadFile("bds/support.json")
 	if err != nil {
-		return fmt.Errorf("worldgen: read top support: %w", err)
+		return fmt.Errorf("worldgen: read support: %w", err)
 	}
-	var hashes []uint32
-	if err := json.Unmarshal(raw, &hashes); err != nil {
-		return fmt.Errorf("worldgen: parse top support: %w", err)
+	if n.support, err = n.reg.Support(raw); err != nil {
+		return fmt.Errorf("worldgen: %w", err)
 	}
-	n.topSupport = make([]bool, n.reg.Len())
-	for _, h := range hashes {
-		if i, ok := n.reg.ByHash(h); ok {
-			n.topSupport[i] = true
-		}
+	raw, err = worldgen.Data.ReadFile("bds/block_solid.json")
+	if err != nil {
+		return fmt.Errorf("worldgen: read block solid: %w", err)
+	}
+	var t struct {
+		Solid []string `json:"solid"`
+	}
+	if err := json.Unmarshal(raw, &t); err != nil {
+		return fmt.Errorf("worldgen: parse block solid: %w", err)
+	}
+	solid := make(map[string]bool, len(t.Solid))
+	for _, name := range t.Solid {
+		solid[name] = true
+	}
+	n.blockSolid = make([]bool, n.reg.Len())
+	for i := range n.blockSolid {
+		s, _ := n.reg.State(uint32(i))
+		n.blockSolid[i] = solid[s.Name]
 	}
 	return nil
+}
+
+// holdsOnTop reports whether b holds a block on its top face.
+func (n *Nether) holdsOnTop(b uint32) bool {
+	return int(b) < len(n.support) && n.support[b]&(1<<blocks.FaceUp) != 0
 }

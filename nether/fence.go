@@ -2,7 +2,8 @@ package nether
 
 import (
 	"fmt"
-	"strings"
+
+	"github.com/helix-bedrock/worldgen/blocks"
 )
 
 func errMissing(name string) error {
@@ -13,14 +14,16 @@ func errMissing(name string) error {
 type fenceSide struct {
 	name   string
 	dx, dz int32
-	facing int32
+	face   int // the face of the block on this side that touches the fence
 }
 
 // fenceSides returns the four sides a fence joins on, in the bit order of
-// fenceStates, with the weirdo_direction of a stairs whose full back faces
-// the fence.
+// fenceStates.
 func fenceSides() [4]fenceSide {
-	return [4]fenceSide{{"north", 0, -1, 2}, {"east", 1, 0, 1}, {"south", 0, 1, 3}, {"west", -1, 0, 0}}
+	return [4]fenceSide{
+		{"north", 0, -1, blocks.FaceSouth}, {"east", 1, 0, blocks.FaceWest},
+		{"south", 0, 1, blocks.FaceNorth}, {"west", -1, 0, blocks.FaceEast},
+	}
 }
 
 // loadFences reads the nether brick fence's connection states and sorts
@@ -32,14 +35,8 @@ func (n *Nether) loadFences() error {
 		if !ok {
 			continue
 		}
-		switch {
-		case s.Name == netherBrickFence:
+		if s.Name == netherBrickFence {
 			n.fenceJoin[i] = joinNetherFence
-		case strings.HasSuffix(s.Name, "_stairs"):
-			n.fenceJoin[i] = joinStairs
-		case strings.HasSuffix(s.Name, "_slab") || strings.HasSuffix(s.Name, "_fence") || strings.HasSuffix(s.Name, "_fence_gate"):
-		case i < len(n.topSupport) && n.topSupport[i]:
-			n.fenceJoin[i] = joinFull
 		}
 	}
 	for mask := range n.nb.fences {
@@ -59,17 +56,16 @@ func (n *Nether) loadFences() error {
 // What a block beside a nether brick fence is to it.
 const (
 	joinNone uint8 = iota
-	joinFull
-	joinStairs
 	joinNetherFence
 )
 
 // connectFences sets the connections of the nether brick fences in chunk
 // (cx, cz) from the decorated chunk: BDS's fortress fences join glowstone
 // the decoration grew beside them. near gives a decorated neighbour (nil:
-// air). A fence joins nether brick fences, full blocks and the full back of
-// stairs.
-// VERIFY: full faces are taken as the blocks with a sturdy top.
+// air). As in BDS a fence joins another nether brick fence (fences join
+// only fences of their own material) and any block whose face toward it
+// gives full support: the support table's face, such as a full block or
+// the back of stairs.
 func (n *Nether) connectFences(c *Chunk, cx, cz int32, near func(cx, cz int32) *Chunk) {
 	v := fenceView{n: n, c: c, cx: cx, cz: cz, near: near}
 	for i, b := range c.Blocks {
@@ -80,21 +76,8 @@ func (n *Nether) connectFences(c *Chunk, cx, cz int32, near func(cx, cz int32) *
 		mask := 0
 		for s, side := range fenceSides() {
 			nb := v.at(x+side.dx, y, z+side.dz)
-			join := false
-			switch n.fenceJoin[nb] {
-			case joinFull, joinNetherFence:
-				join = true
-			case joinStairs:
-				if st, ok := n.reg.State(nb); ok {
-					switch d := st.Props["weirdo_direction"].(type) {
-					case int32:
-						join = d == side.facing
-					case uint8:
-						join = int32(d) == side.facing
-					}
-				}
-			}
-			if join {
+			if int(nb) < len(n.fenceJoin) && n.fenceJoin[nb] == joinNetherFence ||
+				int(nb) < len(n.support) && n.support[nb]&(1<<side.face) != 0 {
 				mask |= 1 << s
 			}
 		}
