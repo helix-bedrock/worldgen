@@ -423,6 +423,16 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 	if st.Props["type"] == "double" && strings.HasSuffix(target, "_slab") {
 		target = l.doubleSlab(target)
 	}
+	// Java's liquid level (0 source, 1-7 flowing, 8+ falling) is Bedrock's
+	// liquid_depth, on the flowing block when it is not a source; as a source
+	// the fountains' spout and spill water flooded the villages.
+	liquidDepth := int32(-1)
+	if target == "water" || target == "lava" {
+		if n, err := strconv.ParseInt(st.Props["level"], 10, 32); err == nil && n > 0 {
+			liquidDepth = int32(n)
+			target = "flowing_" + target
+		}
+	}
 	full := "minecraft:" + target
 	def, ok := l.reg.Default(full)
 	if !ok {
@@ -570,6 +580,9 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		case "ceiling":
 			setProp(props, "facing_direction", int32(0))
 		}
+	}
+	if liquidDepth > 0 {
+		setProp(props, "liquid_depth", liquidDepth)
 	}
 	if target == "lever" {
 		setProp(props, "lever_direction", leverDirection(st.Props))
