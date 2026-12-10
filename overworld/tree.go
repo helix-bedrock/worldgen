@@ -890,7 +890,8 @@ func (t *treeFeature) leafSpot(w *featureWorld, b uint32) bool {
 	}
 	n := w.o.blockName(b)
 	switch n {
-	case blockSnowLayer, blockShortGrass, blockTallGrass, blockFern, "minecraft:large_fern", blockDeadBush, blockVine:
+	case blockSnowLayer, blockShortGrass, blockTallGrass, blockFern, "minecraft:large_fern", blockDeadBush, blockVine,
+		"minecraft:leaf_litter", "minecraft:short_dry_grass", "minecraft:tall_dry_grass", "minecraft:bush":
 		return true
 	}
 	// Leaves (material 7) too: where two canopies overlap, the later tree's
