@@ -8,6 +8,9 @@ import (
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 type oreRule struct {
@@ -63,17 +66,17 @@ func (o *Overworld) parseOre(raw json.RawMessage) (*oreFeature, string, error) {
 func upgradedBlocks(name string) (string, bool) {
 	switch name {
 	case "minecraft:stone/granite":
-		return "minecraft:granite", true
+		return blockname.Granite, true
 	case "minecraft:stone/diorite":
-		return "minecraft:diorite", true
+		return blockname.Diorite, true
 	case "minecraft:stone/andesite":
-		return "minecraft:andesite", true
+		return blockname.Andesite, true
 	case "minecraft:dirt/coarse":
-		return "minecraft:coarse_dirt", true
+		return blockname.CoarseDirt, true
 	case "minecraft:tallgrass/tall", "minecraft:tallgrass/default":
-		return blockShortGrass, true
+		return blockname.ShortGrass, true
 	case "minecraft:tallgrass/fern":
-		return blockFern, true
+		return blockname.Fern, true
 	}
 	return "", false
 }
@@ -169,13 +172,13 @@ func (w *featureWorld) airNextTo(x, y, z int32) bool {
 // legacyDirections names the old integer direction state (0 south, 1 west,
 // 2 north, 3 east) as minecraft:cardinal_direction, which replaced it.
 func legacyDirections() [4]string {
-	return [4]string{"south", "west", "north", "east"}
+	return [4]string{statename.ValueSouth, statename.ValueWest, statename.ValueNorth, statename.ValueEast}
 }
 
 // upgradedStates rewrites old states data files still use (the integer
 // direction of dripleaves) to their current form.
 func upgradedStates(st map[string]any) (map[string]any, bool) {
-	d, ok := st["direction"].(float64)
+	d, ok := st[statename.Direction].(float64)
 	if !ok || d < 0 || d > 3 {
 		return nil, false
 	}
@@ -184,6 +187,6 @@ func upgradedStates(st map[string]any) (map[string]any, bool) {
 		out[k] = v
 	}
 	delete(out, "direction")
-	out[stateCardinalDirection] = legacyDirections()[int(d)]
+	out[statename.CardinalDirection] = legacyDirections()[int(d)]
 	return out, true
 }

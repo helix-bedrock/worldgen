@@ -6,6 +6,9 @@ import (
 
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The cave feature types: snap_to_surface, vegetation_patch and
@@ -622,7 +625,7 @@ func (f *growingPlantFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) 
 		if i == h-1 || next != o.ids.air {
 			head := pickWeighted(r, f.head, weightedBlockWeight).block
 			if f.age.max != 0 {
-				head = o.withProp(head, "growing_plant_age", float64(age))
+				head = o.withProp(head, statename.GrowingPlantAge, float64(age))
 			}
 			w.set(x, py, z, head)
 			return blockPos{x, py, z}, true
@@ -661,7 +664,7 @@ func (f *vinesSingleFaceFeature) place(w *featureWorld, x, y, z int32, r *rand.M
 		if b == f.invisibleBedrock || !o.sturdyFace(b, faceUp) {
 			continue
 		}
-		w.set(x, y, z, o.withProp(f.vine, "vine_direction_bits", s.bits))
+		w.set(x, y, z, o.withProp(f.vine, statename.VineDirectionBits, s.bits))
 		return blockPos{x, y, z}, true
 	}
 	return blockPos{}, false
@@ -677,17 +680,17 @@ type mossVegetationFeature struct {
 
 func (o *Overworld) newMossVegetation(id func(string) uint32) *mossVegetationFeature {
 	f := &mossVegetationFeature{double: map[uint32]bool{}}
-	f.plants = append(f.plants, []weightedBlock{{id("minecraft:flowering_azalea"), 4}, {id("minecraft:azalea"), 7},
-		{id("minecraft:moss_carpet"), 25}, {id(blockShortGrass), 50}, {id(blockTallGrass), 10}}...)
-	f.double[id(blockTallGrass)] = true
+	f.plants = append(f.plants, []weightedBlock{{id(blockname.FloweringAzalea), 4}, {id(blockname.Azalea), 7},
+		{id(blockname.MossCarpet), 25}, {id(blockname.ShortGrass), 50}, {id(blockname.TallGrass), 10}}...)
+	f.double[id(blockname.TallGrass)] = true
 	return f
 }
 
 // newPaleMossVegetation is the pale garden's vegetation feature:
 // pale moss carpet 25, short grass 25, tall grass 10.
 func (o *Overworld) newPaleMossVegetation(id func(string) uint32) *mossVegetationFeature {
-	f := &mossVegetationFeature{double: map[uint32]bool{id(blockTallGrass): true}}
-	f.plants = []weightedBlock{{id("minecraft:pale_moss_carpet"), 25}, {id(blockShortGrass), 25}, {id(blockTallGrass), 10}}
+	f := &mossVegetationFeature{double: map[uint32]bool{id(blockname.TallGrass): true}}
+	f.plants = []weightedBlock{{id(blockname.PaleMossCarpet), 25}, {id(blockname.ShortGrass), 25}, {id(blockname.TallGrass), 10}}
 	return f
 }
 
@@ -702,7 +705,7 @@ func (f *mossVegetationFeature) place(w *featureWorld, x, y, z int32, r *rand.MT
 		return blockPos{}, false
 	}
 	if f.double[plant] {
-		w.set(x, y+1, z, o.withProp(plant, "upper_block_bit", true))
+		w.set(x, y+1, z, o.withProp(plant, statename.UpperBlockBit, true))
 	}
 	w.set(x, y, z, plant)
 	return blockPos{x, y, z}, true
@@ -712,14 +715,14 @@ func (f *mossVegetationFeature) place(w *featureWorld, x, y, z int32, r *rand.MT
 // VERIFY: written from the blocks' vanilla rules, not read from BDS.
 func (o *Overworld) plantSurvives(plant, below uint32) bool {
 	switch o.blockName(plant) {
-	case "minecraft:moss_carpet", "minecraft:pale_moss_carpet":
+	case blockname.MossCarpet, blockname.PaleMossCarpet:
 		return below != o.ids.air
-	case "minecraft:azalea", "minecraft:flowering_azalea":
-		return o.hasBlockTag(below, "dirt") || o.blockName(below) == "minecraft:clay" || o.blockName(below) == "minecraft:moss_block"
-	case "minecraft:small_dripleaf_block", "minecraft:big_dripleaf":
-		return o.hasBlockTag(below, "dirt") || o.blockName(below) == "minecraft:clay" || o.blockName(below) == "minecraft:moss_block"
+	case blockname.Azalea, blockname.FloweringAzalea:
+		return o.hasBlockTag(below, "dirt") || o.blockName(below) == blockname.Clay || o.blockName(below) == blockname.MossBlock
+	case blockname.SmallDripleafBlock, blockname.BigDripleaf:
+		return o.hasBlockTag(below, "dirt") || o.blockName(below) == blockname.Clay || o.blockName(below) == blockname.MossBlock
 	}
-	return o.hasBlockTag(below, "dirt") || o.blockName(below) == "minecraft:moss_block"
+	return o.hasBlockTag(below, "dirt") || o.blockName(below) == blockname.MossBlock
 }
 
 // dripleafFeature is BDS's DripleafFeature: one in five is a
@@ -731,7 +734,7 @@ type dripleafFeature struct {
 }
 
 func (o *Overworld) newDripleaf(id func(string) uint32, set *featureSet) *dripleafFeature {
-	f := &dripleafFeature{small: id("minecraft:small_dripleaf_block")}
+	f := &dripleafFeature{small: id(blockname.SmallDripleafBlock)}
 	for i, d := range []string{"south", "west", "north", "east"} {
 		f.big[i] = featureRef{"minecraft:big_dripleaf_" + d + "_feature", set}
 	}
@@ -756,8 +759,8 @@ func (f *dripleafFeature) placeSmall(w *featureWorld, x, y, z, dir int32) (block
 	if !o.airOrWater(b) || !o.airOrWater(above) || !o.plantSurvives(f.small, below) {
 		return blockPos{}, false
 	}
-	lower := o.withProp(o.withProp(f.small, stateCardinalDirection, legacyDirections()[dir]), "upper_block_bit", false)
+	lower := o.withProp(o.withProp(f.small, statename.CardinalDirection, legacyDirections()[dir]), statename.UpperBlockBit, false)
 	w.set(x, y, z, lower)
-	w.set(x, y+1, z, o.withProp(lower, "upper_block_bit", true))
+	w.set(x, y+1, z, o.withProp(lower, statename.UpperBlockBit, true))
 	return blockPos{x, y, z}, true
 }

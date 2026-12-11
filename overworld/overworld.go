@@ -17,6 +17,9 @@ import (
 	"github.com/helix-bedrock/worldgen/overworld/terrain"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Overworld dimensions.
@@ -337,30 +340,30 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 		o.deepDark = id
 	}
 	names := []blocks.Want{
-		{Dst: &o.ids.air, Name: "minecraft:air"},
-		{Dst: &o.ids.stone, Name: "minecraft:stone"},
-		{Dst: &o.ids.deepslate, Name: "minecraft:deepslate"},
-		{Dst: &o.ids.water, Name: blockWater},
-		{Dst: &o.ids.bedrock, Name: "minecraft:bedrock"},
-		{Dst: &o.ids.grass, Name: "minecraft:grass_block"},
-		{Dst: &o.ids.dirt, Name: "minecraft:dirt"},
-		{Dst: &o.ids.sand, Name: "minecraft:sand"},
-		{Dst: &o.ids.gravel, Name: "minecraft:gravel"},
-		{Dst: &o.ids.redSand, Name: "minecraft:red_sand"},
-		{Dst: &o.ids.suspiciousSand, Name: "minecraft:suspicious_sand"},
-		{Dst: &o.ids.sandstone, Name: "minecraft:sandstone"},
-		{Dst: &o.ids.redSandstone, Name: "minecraft:red_sandstone"},
-		{Dst: &o.ids.flowingWater, Name: "minecraft:flowing_water"},
-		{Dst: &o.ids.lava, Name: "minecraft:lava"},
-		{Dst: &o.ids.flowingLava, Name: "minecraft:flowing_lava"},
-		{Dst: &o.ids.ice, Name: "minecraft:ice"},
-		{Dst: &o.ids.packedIce, Name: "minecraft:packed_ice"},
-		{Dst: &o.ids.blueIce, Name: "minecraft:blue_ice"},
-		{Dst: &o.ids.snow, Name: "minecraft:snow"},
-		{Dst: &o.ids.netherrack, Name: "minecraft:netherrack"},
-		{Dst: &o.ids.coarseDirt, Name: "minecraft:coarse_dirt"},
-		{Dst: &o.ids.cobblestone, Name: "minecraft:cobblestone"},
-		{Dst: &o.ids.mycelium, Name: "minecraft:mycelium"},
+		{Dst: &o.ids.air, Name: blockname.Air},
+		{Dst: &o.ids.stone, Name: blockname.Stone},
+		{Dst: &o.ids.deepslate, Name: blockname.Deepslate},
+		{Dst: &o.ids.water, Name: blockname.Water},
+		{Dst: &o.ids.bedrock, Name: blockname.Bedrock},
+		{Dst: &o.ids.grass, Name: blockname.GrassBlock},
+		{Dst: &o.ids.dirt, Name: blockname.Dirt},
+		{Dst: &o.ids.sand, Name: blockname.Sand},
+		{Dst: &o.ids.gravel, Name: blockname.Gravel},
+		{Dst: &o.ids.redSand, Name: blockname.RedSand},
+		{Dst: &o.ids.suspiciousSand, Name: blockname.SuspiciousSand},
+		{Dst: &o.ids.sandstone, Name: blockname.Sandstone},
+		{Dst: &o.ids.redSandstone, Name: blockname.RedSandstone},
+		{Dst: &o.ids.flowingWater, Name: blockname.FlowingWater},
+		{Dst: &o.ids.lava, Name: blockname.Lava},
+		{Dst: &o.ids.flowingLava, Name: blockname.FlowingLava},
+		{Dst: &o.ids.ice, Name: blockname.Ice},
+		{Dst: &o.ids.packedIce, Name: blockname.PackedIce},
+		{Dst: &o.ids.blueIce, Name: blockname.BlueIce},
+		{Dst: &o.ids.snow, Name: blockname.Snow},
+		{Dst: &o.ids.netherrack, Name: blockname.Netherrack},
+		{Dst: &o.ids.coarseDirt, Name: blockname.CoarseDirt},
+		{Dst: &o.ids.cobblestone, Name: blockname.Cobblestone},
+		{Dst: &o.ids.mycelium, Name: blockname.Mycelium},
 	}
 	for i, c := range terracottaColours() {
 		names = append(names, blocks.Want{Dst: &o.ids.terracotta[i], Name: "minecraft:" + c + "_terracotta"})
@@ -382,8 +385,8 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 		}
 		o.seaFluid = id
 	}
-	o.ids.magma, _ = reg.Default("minecraft:magma")
-	o.ids.bubbleColumn, _ = reg.Lookup("minecraft:bubble_column", map[string]any{"drag_down": true})
+	o.ids.magma, _ = reg.Default(blockname.Magma)
+	o.ids.bubbleColumn, _ = reg.Lookup(blockname.BubbleColumn, map[string]any{statename.DragDown: true})
 	for _, n := range []string{"stone", "granite", "polished_granite", "diorite", "polished_diorite", "andesite", "polished_andesite"} {
 		id, ok := reg.Default("minecraft:" + n)
 		if !ok {
@@ -441,7 +444,7 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	// The overworld's cave carver features (vanilla features
 	// underground_cave_carver_feature and underground_extra_cave_carver_feature).
 	for _, c := range overworldCaveCarvers() {
-		cv, err := newCaveCarver(o, c.skip, c.height, [2]float32{0.1, 0.9}, [2]float32{0.7, 1.4}, [2]float32{0.8, 1.3}, [2]float32{-1, -0.4}, "minecraft:air")
+		cv, err := newCaveCarver(o, c.skip, c.height, [2]float32{0.1, 0.9}, [2]float32{0.7, 1.4}, [2]float32{0.8, 1.3}, [2]float32{-1, -0.4}, blockname.Air)
 		if err != nil {
 			return nil, err
 		}
@@ -685,9 +688,9 @@ func (o *Overworld) solidMaterial(b uint32) bool {
 		return false
 	}
 	switch name {
-	case blockSnowLayer, blockVine, blockSeagrass, "minecraft:kelp",
-		"minecraft:waterlily", blockDeadBush, "minecraft:reeds", "minecraft:web",
-		"minecraft:fire", blockTorch, "minecraft:brown_mushroom", "minecraft:red_mushroom":
+	case blockname.SnowLayer, blockname.Vine, blockname.Seagrass, blockname.Kelp,
+		blockname.Waterlily, blockname.Deadbush, blockname.Reeds, blockname.Web,
+		blockname.Fire, blockname.Torch, blockname.BrownMushroom, blockname.RedMushroom:
 		return false
 	}
 	return true
@@ -727,7 +730,7 @@ const (
 
 // halfOf reads a state's upper_block_bit: notHalf when it has none.
 func halfOf(props map[string]any) uint8 {
-	v, ok := props["upper_block_bit"]
+	v, ok := props[statename.UpperBlockBit]
 	if !ok {
 		return notHalf
 	}

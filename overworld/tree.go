@@ -9,6 +9,9 @@ import (
 
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // minecraft:tree_feature (BDS VanillaTreeFeature, driver): the
@@ -124,7 +127,7 @@ func (o *Overworld) parseDecoration(raw *rawDecoration) (decoration, error) {
 	if !ok {
 		return decoration{}, fmt.Errorf("decoration block %s missing", b.Name)
 	}
-	d := decoration{set: true, c: raw.Chance, block: id, vine: b.Name == blockVine, steps: intRange{1, 1}}
+	d := decoration{set: true, c: raw.Chance, block: id, vine: b.Name == blockname.Vine, steps: intRange{1, 1}}
 	if raw.Steps != nil {
 		d.steps = *raw.Steps
 	}
@@ -173,7 +176,7 @@ func (d *decoration) applyMask(w *featureWorld, x, y, z int32, r *rand.MT, m sid
 		}
 		block := d.block
 		if d.vine {
-			if id, ok := w.o.reg.Lookup(blockVine, map[string]any{"vine_direction_bits": float64(s.bits)}); ok {
+			if id, ok := w.o.reg.Lookup(blockname.Vine, map[string]any{statename.VineDirectionBits: float64(s.bits)}); ok {
 				block = id
 			}
 		}
@@ -890,13 +893,13 @@ func (t *treeFeature) leafSpot(w *featureWorld, b uint32) bool {
 	}
 	n := w.o.blockName(b)
 	switch n {
-	case blockSnowLayer, blockShortGrass, blockTallGrass, blockFern, "minecraft:large_fern", blockDeadBush, blockVine,
-		"minecraft:leaf_litter", "minecraft:short_dry_grass", "minecraft:tall_dry_grass", "minecraft:bush":
+	case blockname.SnowLayer, blockname.ShortGrass, blockname.TallGrass, blockname.Fern, blockname.LargeFern, blockname.Deadbush, blockname.Vine,
+		blockname.LeafLitter, blockname.ShortDryGrass, blockname.TallDryGrass, blockname.Bush:
 		return true
 	}
 	// Leaves (material 7) too: where two canopies overlap, the later tree's
 	// leaves replace the earlier one's, as in BDS worlds.
-	return strings.HasSuffix(n, "_leaves") || n == "minecraft:azalea_leaves_flowered"
+	return strings.HasSuffix(n, "_leaves") || n == blockname.AzaleaLeavesFlowered
 }
 
 func (t *treeFeature) leaves(w *featureWorld, x, y, z int32, r *rand.MT) bool {

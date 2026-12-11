@@ -1,6 +1,11 @@
 package overworld
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+)
 
 // Connection kinds of joinKind.
 const (
@@ -13,7 +18,7 @@ func joinKindOf(name string) uint8 {
 	switch {
 	case strings.HasSuffix(name, "_fence"):
 		return joinFence
-	case strings.HasSuffix(name, "glass_pane"), name == "minecraft:iron_bars":
+	case strings.HasSuffix(name, "glass_pane"), name == blockname.IronBars:
 		return joinPane
 	}
 	return 0
@@ -103,14 +108,14 @@ func (o *Overworld) faceSturdy(nb uint32, facing int32) bool {
 		if !ok {
 			return false
 		}
-		switch d := st.Props["weirdo_direction"].(type) {
+		switch d := st.Props[statename.WeirdoDirection].(type) {
 		case int32:
 			return d == facing
 		case uint8:
 			return int32(d) == facing
 		}
 		return false
-	case name == "minecraft:bell":
+	case name == blockname.Bell:
 		return false
 	}
 	return o.sturdyFace(nb, 0)
@@ -127,7 +132,7 @@ func (o *Overworld) gateAccepts(gate uint32, eastWest bool) bool {
 	if !ok {
 		return false
 	}
-	d, _ := st.Props[stateCardinalDirection].(string)
+	d, _ := st.Props[statename.CardinalDirection].(string)
 	return eastWest == (d == "north" || d == "south")
 }
 
@@ -143,5 +148,5 @@ func (o *Overworld) isFenceGate(id uint32) bool {
 }
 
 func (o *Overworld) netherFence(id uint32) bool {
-	return o.blockName(id) == "minecraft:nether_brick_fence"
+	return o.blockName(id) == blockname.NetherBrickFence
 }

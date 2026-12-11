@@ -7,6 +7,10 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Woodland mansions, written from BDS 1.26.52: WoodlandMansionFeature
@@ -1114,7 +1118,7 @@ func (o *Overworld) placeMansions(cx, cz int32, c *Chunk, raw func(cx, cz int32)
 // isPane reports whether a block is a glass pane or iron bars.
 func (o *Overworld) isPane(id uint32) bool {
 	n := o.blockName(id)
-	return strings.HasSuffix(n, "glass_pane") || n == "minecraft:iron_bars"
+	return strings.HasSuffix(n, "glass_pane") || n == blockname.IronBars
 }
 
 // Chest marker sides, as quarter turns before the piece's own turn.
@@ -1141,12 +1145,12 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 		rp := structure.RotatePos(structure.MirrorPos(tb.Pos, p.mirror), p.rot)
 		pos := [3]int32{p.pos[0] + rp[0], p.pos[1] + rp[1], p.pos[2] + rp[2]}
 		switch st.Name {
-		case blockStructureBlock:
+		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
 				markers = append(markers, templateMarker{pos, m})
 			}
 			continue
-		case blockJigsaw, blockStructureVoid:
+		case blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		cs := conv[tb.State]
@@ -1194,12 +1198,12 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 				b.dropEntity(m.pos)
 			}
 			for range b.r.IntN(mansionAllayDraws) + 1 {
-				b.mob(m.pos, structureMob{mobAllay, eventEntitySpawned})
+				b.mob(m.pos, structureMob{entityname.Allay, eventEntitySpawned})
 			}
 		case m.name == "Warrior":
-			b.mob(m.pos, structureMob{mobVindicator, eventEntitySpawned})
+			b.mob(m.pos, structureMob{entityname.Vindicator, eventEntitySpawned})
 		case m.name == "Mage":
-			b.mob(m.pos, structureMob{mobEvoker, eventEntitySpawned})
+			b.mob(m.pos, structureMob{entityname.EvocationIllager, eventEntitySpawned})
 		}
 		if side != chestNone {
 			facing := [4]int32{dirNorth, dirEast, dirSouth, dirWest}[(p.rot+side)&3]
@@ -1265,7 +1269,7 @@ func (b *scBuild) mansionSteps(m *mansion) {
 	// direction (east, west, south, north rise from west, east, north, south).
 	rise := map[int32]int32{dirWest: 0, dirEast: 1, dirNorth: 2, dirSouth: 3}
 	for _, run := range [2]mansionStepRun{{2, n}, {12, s}} {
-		st := b.o.state("minecraft:stone_stairs", map[string]any{"weirdo_direction": rise[run.dir], "upside_down_bit": false})
+		st := b.o.state(blockname.StoneStairs, map[string]any{statename.WeirdoDirection: rise[run.dir], statename.UpsideDownBit: false})
 		start := rel(rel(origin, e, mansionStepsEast), s, run.south)
 		for col := range int32(mansionStepWidth) {
 			b.stepRun(rel(start, e, col), run.dir, st)

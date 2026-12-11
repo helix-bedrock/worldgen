@@ -8,6 +8,12 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Strongholds, written from BDS 1.26.52: the placement (the first three
@@ -799,8 +805,8 @@ func (b *shBuild) maybeBox(chance float32, x0, y0, z0, x1, y1, z1 int32, s uint3
 var (
 	shFacing = [4][4]int32{{3, 2, 5, 4}, {4, 5, 3, 2}, {2, 3, 4, 5}, {5, 4, 2, 3}} // facing_direction 2..5
 	shWeirdo = [4][4]int32{{0, 1, 3, 2}, {2, 3, 0, 1}, {0, 1, 2, 3}, {2, 3, 1, 0}}
-	shTorch  = [6]string{"unknown", "west", "east", "north", "south", "top"}
-	shCard   = [4]string{"south", "west", "north", "east"}
+	shTorch  = [6]string{statename.ValueUnknown, statename.ValueWest, statename.ValueEast, statename.ValueNorth, statename.ValueSouth, statename.ValueTop}
+	shCard   = [4]string{statename.ValueSouth, statename.ValueWest, statename.ValueNorth, statename.ValueEast}
 )
 
 func (b *shBuild) facing(v int32) int32 {
@@ -828,7 +834,7 @@ func (b *shBuild) cardinal(v int32) int32 {
 }
 
 func (b *shBuild) torch(v int32) uint32 {
-	return b.o.state(blockTorch, map[string]any{"torch_facing_direction": shTorch[v]})
+	return b.o.state(blockname.Torch, map[string]any{statename.TorchFacingDirection: shTorch[v]})
 }
 
 // sideTorch is the torch value of a west-wall torch: 1 for pieces running
@@ -852,16 +858,16 @@ func (b *shBuild) smallDoor(kind, x, y, z int32) {
 	switch kind {
 	case shWoodDoor:
 		b.doorFrame(b.stoneBricks, x, y, z)
-		b.door("minecraft:wooden_door", x, y, z)
+		b.door(blockname.WoodenDoor, x, y, z)
 	case shGrates:
 		b.put(b.air, x+1, y, z)
 		b.put(b.air, x+1, y+1, z)
 		b.doorFrame(b.bars, x, y, z)
 	case shIronDoor:
 		b.doorFrame(b.stoneBricks, x, y, z)
-		b.door("minecraft:iron_door", x, y, z)
-		b.put(b.o.state("minecraft:stone_button", map[string]any{"facing_direction": b.facing(2)}), x+2, y+1, z+1)
-		b.put(b.o.state("minecraft:stone_button", map[string]any{"facing_direction": b.facing(3)}), x+2, y+1, z-1)
+		b.door(blockname.IronDoor, x, y, z)
+		b.put(b.o.state(blockname.StoneButton, map[string]any{statename.FacingDirection: b.facing(2)}), x+2, y+1, z+1)
+		b.put(b.o.state(blockname.StoneButton, map[string]any{statename.FacingDirection: b.facing(3)}), x+2, y+1, z-1)
 	default:
 		b.box(x, y, z, x+2, y+2, z, b.air, b.air)
 	}
@@ -871,17 +877,17 @@ func (b *shBuild) smallDoor(kind, x, y, z int32) {
 // with a loot table, unless a chest is already there.
 func (b *shBuild) chest(x, y, z, facing int32, table string) {
 	wx, wy, wz := b.p.worldPos(x, y, z)
-	if !b.cbox.Contains([3]int32{wx, wy, wz}) || b.o.blockName(b.at(x, y, z)) == blockChest {
+	if !b.cbox.Contains([3]int32{wx, wy, wz}) || b.o.blockName(b.at(x, y, z)) == blockname.Chest {
 		return
 	}
-	b.put(b.o.state(blockChest, map[string]any{stateCardinalDirection: cardinalOf[facing]}), x, y, z)
+	b.put(b.o.state(blockname.Chest, map[string]any{statename.CardinalDirection: cardinalOf[facing]}), x, y, z)
 	d := b.o.st.BlockEntityFor(b.c.Block(int(wx&15), int(wy), int(wz&15)), "", wx, wy, wz)
 	if d == nil {
 		return
 	}
 	table = "loot_tables/chests/" + table + ".json"
-	d["LootTable"] = table
-	d["LootTableSeed"] = int32(b.r.Uint32() >> 1)
+	d[nbtkey.LootTable] = table
+	d[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
 	b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: wx, Y: wy, Z: wz, Data: d, LootTable: table})
 }
 
@@ -1005,7 +1011,7 @@ func (b *shBuild) buildChestCorridor() {
 }
 
 func (b *shBuild) buildStraightStairs() {
-	stair := b.o.state("minecraft:stone_stairs", map[string]any{"weirdo_direction": b.weirdo(2)})
+	stair := b.o.state(blockname.StoneStairs, map[string]any{statename.WeirdoDirection: b.weirdo(2)})
 	b.stones(0, 0, 0, 4, 10, 7)
 	b.smallDoor(b.p.door, 1, 7, 0)
 	b.smallDoor(shOpening, 1, 1, 7)
@@ -1085,7 +1091,7 @@ func (b *shBuild) buildRoomCrossing() {
 			b.put(b.planks, 7, 3, z)
 			b.put(b.planks, 8, 3, z)
 		}
-		ladder := b.o.state("minecraft:ladder", map[string]any{"facing_direction": b.facing(4)})
+		ladder := b.o.state(blockname.Ladder, map[string]any{statename.FacingDirection: b.facing(4)})
 		b.put(ladder, 9, 1, 3)
 		b.put(ladder, 9, 2, 3)
 		b.put(ladder, 9, 3, 3)
@@ -1174,7 +1180,7 @@ func (b *shBuild) buildLibrary() {
 		b.put(fe, 9, 6, 11)
 		b.put(fe, 8, 6, 11)
 		b.put(fe, 9, 6, 10)
-		ladder := b.o.state("minecraft:ladder", map[string]any{"facing_direction": b.facing(3)})
+		ladder := b.o.state(blockname.Ladder, map[string]any{statename.FacingDirection: b.facing(3)})
 		for y := int32(1); y <= 7; y++ {
 			b.put(ladder, 10, y, 13)
 		}
@@ -1214,7 +1220,7 @@ func (b *shBuild) buildPortalRoom() {
 	for x := int32(2); x <= 8; x += 2 {
 		b.box(x, 3, 15, x, 4, 15, b.bars, b.bars)
 	}
-	stair := b.o.state("minecraft:stone_brick_stairs", map[string]any{"weirdo_direction": b.weirdo(3)})
+	stair := b.o.state(blockname.StoneBrickStairs, map[string]any{statename.WeirdoDirection: b.weirdo(3)})
 	b.stones(4, 1, 5, 6, 1, 7)
 	b.stones(4, 2, 6, 6, 2, 7)
 	b.stones(4, 3, 7, 6, 3, 7)
@@ -1238,8 +1244,8 @@ func (b *shBuild) buildPortalRoom() {
 	for _, f := range frames {
 		eye := b.r.Float() > 0.9
 		all = all && eye
-		b.put(b.o.state("minecraft:end_portal_frame", map[string]any{
-			stateCardinalDirection: shCard[f.dir&3], "end_portal_eye_bit": uint8(b2i(eye))}), f.x, 3, f.z)
+		b.put(b.o.state(blockname.EndPortalFrame, map[string]any{
+			statename.CardinalDirection: shCard[f.dir&3], statename.EndPortalEyeBit: uint8(b2i(eye))}), f.x, 3, f.z)
 	}
 	if all {
 		for x := int32(4); x <= 6; x++ {
@@ -1254,7 +1260,7 @@ func (b *shBuild) buildPortalRoom() {
 		if b.setWorld(wx, wy, wz, sp) {
 			b.dropEntity([3]int32{wx, wy, wz})
 			if d := b.o.st.BlockEntityFor(sp, "", wx, wy, wz); d != nil {
-				d["EntityIdentifier"] = "minecraft:silverfish"
+				d["EntityIdentifier"] = entityname.Silverfish
 				b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: wx, Y: wy, Z: wz, Data: d})
 			}
 		}
@@ -1338,8 +1344,8 @@ func (b *shBuild) doorFrame(s uint32, x, y, z int32) {
 // door is the two-block door name in the frame at (x, y, z).
 func (b *shBuild) door(name string, x, y, z int32) {
 	d := shCard[b.cardinal(3)]
-	b.put(b.o.state(name, map[string]any{stateCardinalDirection: d}), x+1, y, z)
-	b.put(b.o.state(name, map[string]any{stateCardinalDirection: d, "upper_block_bit": uint8(1)}), x+1, y+1, z)
+	b.put(b.o.state(name, map[string]any{statename.CardinalDirection: d}), x+1, y, z)
+	b.put(b.o.state(name, map[string]any{statename.CardinalDirection: d, statename.UpperBlockBit: uint8(1)}), x+1, y+1, z)
 }
 
 // nearestChunk keeps the chunk nearest to block (x, z) of those tried.

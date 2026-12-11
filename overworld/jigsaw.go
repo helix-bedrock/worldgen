@@ -5,6 +5,8 @@ import (
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -368,7 +370,7 @@ func (o *Overworld) placeHouseChest(p *structure.Piece, c *Chunk, chunkBox struc
 	if !chunkBox.Contains([3]int32{x, y, z}) {
 		return
 	}
-	cs, _, ok := o.st.ConvertJavaState(structure.TemplateState{Name: blockChest, Props: map[string]string{"facing": structure.RotateFacing(spot.Facing, p.Rotation)}})
+	cs, _, ok := o.st.ConvertJavaState(structure.TemplateState{Name: blockname.Chest, Props: map[string]string{"facing": structure.RotateFacing(spot.Facing, p.Rotation)}})
 	if !ok {
 		return
 	}
@@ -378,10 +380,10 @@ func (o *Overworld) placeHouseChest(p *structure.Piece, c *Chunk, chunkBox struc
 	}
 	c.Blocks[idx] = uint16(cs)
 	kind := strings.TrimPrefix(p.Element.Template[:i], "village/")
-	d := o.st.BlockEntityFor(cs, blockChest, x, y, z)
+	d := o.st.BlockEntityFor(cs, blockname.Chest, x, y, z)
 	be := structure.BlockEntity{X: x, Y: y, Z: z, Data: d, LootTable: "loot_tables/chests/village/village_" + kind + "_house.json"}
-	d["LootTable"] = be.LootTable
-	d["LootTableSeed"] = int32(structure.PositionSeed(o.seed, x, y, z))
+	d[nbtkey.LootTable] = be.LootTable
+	d[nbtkey.LootTableSeed] = int32(structure.PositionSeed(o.seed, x, y, z))
 	c.BlockEntities = append(c.BlockEntities, be)
 }
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	worldgen "github.com/helix-bedrock/worldgen"
 )
 
@@ -117,15 +118,15 @@ func TestIceCaves(t *testing.T) {
 					continue
 				}
 				count[s.Name]++
-				if s.Name == blockIcicle && s.Props["attached_bit"] == uint8(1) {
+				if s.Name == blockname.Icicle && s.Props["attached_bit"] == uint8(1) {
 					attached++
 				}
 			}
 		}
 	}
 	t.Logf("chunks around %d %d: packed ice %d, calcite %d, icicle %d (attached %d), ice crystal %d", cx, cz,
-		count["minecraft:packed_ice"], count["minecraft:calcite"], count[blockIcicle], attached, count["minecraft:ice_crystal"])
-	for _, n := range []string{"minecraft:packed_ice", "minecraft:calcite", blockIcicle} {
+		count["minecraft:packed_ice"], count["minecraft:calcite"], count[blockname.Icicle], attached, count["minecraft:ice_crystal"])
+	for _, n := range []string{"minecraft:packed_ice", "minecraft:calcite", blockname.Icicle} {
 		if count[n] == 0 {
 			t.Errorf("no %s around an ice cave", n)
 		}

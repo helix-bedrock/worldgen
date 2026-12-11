@@ -3,6 +3,9 @@ package overworld
 import (
 	"slices"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -320,12 +323,12 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 		rp := structure.RotatePos(tb.Pos, p.rot)
 		pos := [3]int32{p.x + rp[0], y0 + rp[1], p.z + rp[2]}
 		switch st.Name {
-		case blockStructureBlock:
+		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
 				markers = append(markers, templateMarker{pos, m})
 			}
 			continue
-		case blockJigsaw, blockStructureVoid:
+		case blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		if p.integrity < 1 && float64(p.integrity) < float64(ir.Uint32())*0x1p-32 {
@@ -359,16 +362,16 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 				b.dropEntity(m.pos)
 			}
 			for range b.r.IntN(outpostAllayDraws) + 1 {
-				b.mob(m.pos, structureMob{mobAllay, eventEntitySpawned})
+				b.mob(m.pos, structureMob{entityname.Allay, eventEntitySpawned})
 			}
 		case "topChest":
 			cp := [3]int32{m.pos[0], m.pos[1] - 1, m.pos[2]}
 			for i := range b.c.BlockEntities {
 				be := &b.c.BlockEntities[i]
-				if be.X == cp[0] && be.Y == cp[1] && be.Z == cp[2] && o.blockName(b.c.Block(int(cp[0]&15), int(cp[1]), int(cp[2]&15))) == blockChest {
+				if be.X == cp[0] && be.Y == cp[1] && be.Z == cp[2] && o.blockName(b.c.Block(int(cp[0]&15), int(cp[1]), int(cp[2]&15))) == blockname.Chest {
 					be.LootTable = "loot_tables/chests/pillager_outpost.json"
-					be.Data["LootTable"] = be.LootTable
-					be.Data["LootTableSeed"] = int32(b.r.Uint32() >> 1)
+					be.Data[nbtkey.LootTable] = be.LootTable
+					be.Data[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
 				}
 			}
 		}

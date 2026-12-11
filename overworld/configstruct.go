@@ -3,6 +3,7 @@ package overworld
 import (
 	"maps"
 
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
@@ -97,8 +98,8 @@ func (o *Overworld) finishChunk(c *Chunk) {
 		// The data map may be shared with a cached chunk: copy it.
 		be.Data = maps.Clone(be.Data)
 		be.LootTable = to
-		if _, ok := be.Data["LootTable"]; ok {
-			be.Data["LootTable"] = to
+		if _, ok := be.Data[nbtkey.LootTable]; ok {
+			be.Data[nbtkey.LootTable] = to
 		}
 	}
 }

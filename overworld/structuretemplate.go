@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -247,7 +248,7 @@ func (f *structureTemplateFeature) build(w *featureWorld, x, y, z int32, rot int
 		wx, wy, wz := at([3]int32{e.X, e.Y - g, e.Z}, x, y, z, rot, px, pz)
 		if e.Entity != nil {
 			d := maps.Clone(e.Entity)
-			d["x"], d["y"], d["z"] = wx, wy, wz
+			d[nbtkey.X], d[nbtkey.Y], d[nbtkey.Z] = wx, wy, wz
 			w.setEntity(structure.BlockEntity{X: wx, Y: wy, Z: wz, Data: d})
 		}
 		for _, delay := range e.Ticks {

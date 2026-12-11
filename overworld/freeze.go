@@ -1,5 +1,7 @@
 package overworld
 
+import "github.com/helix-bedrock/helix-data/blockname"
+
 // The freeze pass BDS runs at the end of decoration:
 // per column, water at the top freezes to ice and a snow layer
 // falls on the top block where the biome is cold enough.
@@ -65,7 +67,7 @@ func (o *Overworld) rainTop(c *Chunk, x, z int) int32 {
 }
 
 func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk) {
-	snow, ok := o.reg.Default(blockSnowLayer)
+	snow, ok := o.reg.Default(blockname.SnowLayer)
 	if !ok {
 		return
 	}
@@ -108,7 +110,7 @@ func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 	// A campfire's top is not full: BDS leaves the abandoned camp's
 	// campfire at -846 70 2226 bare on the comparison seed.
 	switch o.blockName(b) {
-	case "minecraft:campfire", "minecraft:soul_campfire":
+	case blockname.Campfire, blockname.SoulCampfire:
 		return false
 	}
 	return o.solidMaterial(b)
@@ -122,7 +124,7 @@ func (o *Overworld) snowReplaces(b uint32) bool {
 		return true
 	}
 	switch o.blockName(b) {
-	case blockShortGrass, blockFern, blockDeadBush, "minecraft:short_dry_grass":
+	case blockname.ShortGrass, blockname.Fern, blockname.Deadbush, blockname.ShortDryGrass:
 		return true
 	}
 	return false

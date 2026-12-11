@@ -7,6 +7,9 @@ import (
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Faces are numbered as BDS numbers them: 0 down, 1 up, 2 north (-z),
@@ -65,10 +68,10 @@ func (o *Overworld) newMultifaceBlock(name string) *multifaceBlock {
 	if !ok {
 		return nil
 	}
-	m := &multifaceBlock{bits: map[uint32]uint8{}, vein: name == "minecraft:sculk_vein"}
+	m := &multifaceBlock{bits: map[uint32]uint8{}, vein: name == blockname.SculkVein}
 	for i := range m.states {
 		m.states[i] = def
-		if id := o.withProp(def, "multi_face_direction_bits", float64(i)); id != def || i == 0 {
+		if id := o.withProp(def, statename.MultiFaceDirectionBits, float64(i)); id != def || i == 0 {
 			m.states[i] = id
 		}
 		m.bits[m.states[i]] = uint8(i)
@@ -113,10 +116,10 @@ func sculkReplaceableWorldGen() []string {
 }
 
 func (o *Overworld) newSculkBlocks() *sculkBlocks {
-	s := &sculkBlocks{sculk: o.blockID("minecraft:sculk"), catalyst: o.blockID("minecraft:sculk_catalyst"), sensor: o.blockID("minecraft:sculk_sensor"),
-		shrieker: o.blockID("minecraft:sculk_shrieker"), movingBlock: o.blockID("minecraft:moving_block"), vein: o.newMultifaceBlock("minecraft:sculk_vein"),
+	s := &sculkBlocks{sculk: o.blockID(blockname.Sculk), catalyst: o.blockID(blockname.SculkCatalyst), sensor: o.blockID(blockname.SculkSensor),
+		shrieker: o.blockID(blockname.SculkShrieker), movingBlock: o.blockID(blockname.MovingBlock), vein: o.newMultifaceBlock(blockname.SculkVein),
 		replace: map[uint32]bool{}}
-	s.shriekerSummon = o.withProp(s.shrieker, "can_summon", true)
+	s.shriekerSummon = o.withProp(s.shrieker, statename.CanSummon, true)
 	for _, n := range sculkReplaceableWorldGen() {
 		if b, ok := o.reg.Default("minecraft:" + n); ok {
 			s.replace[b] = true
@@ -131,7 +134,7 @@ func (o *Overworld) fireOrLava(b uint32) bool {
 		return true
 	}
 	n := o.blockName(b)
-	return n == "minecraft:fire" || n == "minecraft:soul_fire"
+	return n == blockname.Fire || n == blockname.SoulFire
 }
 
 // regrowable is: a water-material block only when it is a
@@ -520,7 +523,7 @@ func (o *Overworld) sculkUseCharge(w *featureWorld, sb *sculkBlocks, sp *sculkSp
 	r2 := float32(float32(sp.noGrowth) * float32(sp.noGrowth))
 	near := r2 > dist
 	if !near {
-		if above, _ := w.block(c.x, c.y+1, c.z); (above == o.ids.air || o.blockName(above) == blockWater) && o.growthsNear(w, sb, c.x, c.y, c.z) < 3 {
+		if above, _ := w.block(c.x, c.y+1, c.z); (above == o.ids.air || o.blockName(above) == blockname.Water) && o.growthsNear(w, sb, c.x, c.y, c.z) < 3 {
 			if r.IntN(sp.cost) < charge {
 				g := sb.shriekerSummon
 				if r.IntN(11) != 0 {

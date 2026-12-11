@@ -6,6 +6,8 @@ import (
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Ice spikes and ice patches of the ice spikes biome, written from BDS 1.26.52:
@@ -18,7 +20,7 @@ type iceSpikeFeature struct {
 }
 
 func (o *Overworld) newIceSpike() *iceSpikeFeature {
-	return &iceSpikeFeature{packed: o.ids.packedIce, snow: o.blockID("minecraft:snow"), ice: o.ids.ice}
+	return &iceSpikeFeature{packed: o.ids.packedIce, snow: o.blockID(blockname.Snow), ice: o.ids.ice}
 }
 
 // blockID is the default state of block name, or 0 when the block list

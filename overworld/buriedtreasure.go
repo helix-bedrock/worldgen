@@ -3,6 +3,8 @@ package overworld
 import (
 	"slices"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -110,15 +112,15 @@ func (o *Overworld) placeTreasure(cx, cz int32, c *Chunk, raw *PackedChunk) {
 	p := o.treasureSpot(cx, cz, c, raw, &r)
 	b := scBuild{o: o, c: c, cbox: structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)}
 	b.ids()
-	chest, _ := o.reg.Default(blockChest)
+	chest, _ := o.reg.Default(blockname.Chest)
 	if !b.setWorld(p[0], p[1], p[2], chest) {
 		return
 	}
 	b.dropEntity(p)
 	if d := o.st.BlockEntityFor(chest, "", p[0], p[1], p[2]); d != nil {
 		table := "loot_tables/chests/buriedtreasure.json"
-		d["LootTable"] = table
-		d["LootTableSeed"] = int32(r.Uint32() >> 1)
+		d[nbtkey.LootTable] = table
+		d[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)
 		c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: p[0], Y: p[1], Z: p[2], Data: d, LootTable: table})
 	}
 }

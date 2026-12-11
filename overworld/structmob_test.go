@@ -1,6 +1,10 @@
 package overworld
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+)
 
 // structureMobs counts the mobs generation places in the chunks around a
 // block position, by identifier.
@@ -27,8 +31,8 @@ func TestSwampHutMobs(t *testing.T) {
 		t.Skip("no swamp hut near the origin")
 	}
 	got := structureMobs(o, s.X, s.Z, 1)
-	if got[mobWitch] != 1 || got[mobCat] != 1 {
-		t.Errorf("hut at %d %d: %d witches and %d cats, want 1 and 1", s.X, s.Z, got[mobWitch], got[mobCat])
+	if got[entityname.Witch] != 1 || got[entityname.Cat] != 1 {
+		t.Errorf("hut at %d %d: %d witches and %d cats, want 1 and 1", s.X, s.Z, got[entityname.Witch], got[entityname.Cat])
 	}
 }
 
@@ -41,10 +45,10 @@ func TestMonumentMobs(t *testing.T) {
 		t.Skip("no monument near the origin")
 	}
 	got := structureMobs(o, s.X, s.Z, 3)
-	if got[mobElderGuardian] != 3 {
-		t.Errorf("monument at %d %d: %d elder guardians, want 3", s.X, s.Z, got[mobElderGuardian])
+	if got[entityname.ElderGuardian] != 3 {
+		t.Errorf("monument at %d %d: %d elder guardians, want 3", s.X, s.Z, got[entityname.ElderGuardian])
 	}
-	if got[mobGuardian] == 0 {
+	if got[entityname.Guardian] == 0 {
 		t.Errorf("monument at %d %d: no guardians", s.X, s.Z)
 	}
 	t.Logf("monument at %d %d: %v", s.X, s.Z, got)

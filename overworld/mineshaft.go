@@ -4,6 +4,11 @@ import (
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Mineshafts, written from BDS 1.26.52: the placement test,
@@ -684,12 +689,12 @@ func (b *msBuild) build(ms *mineshaft) {
 	o := b.o
 	b.ms = ms
 	if ms.mesa {
-		b.log, b.planks, b.fence = o.blockID("minecraft:dark_oak_log"), o.blockID("minecraft:dark_oak_planks"), o.blockID("minecraft:dark_oak_fence")
+		b.log, b.planks, b.fence = o.blockID(blockname.DarkOakLog), o.blockID(blockname.DarkOakPlanks), o.blockID(blockname.DarkOakFence)
 	} else {
-		b.log, b.planks, b.fence = o.blockID("minecraft:oak_log"), o.blockID("minecraft:oak_planks"), o.blockID("minecraft:oak_fence")
+		b.log, b.planks, b.fence = o.blockID(blockname.OakLog), o.blockID(blockname.OakPlanks), o.blockID(blockname.OakFence)
 	}
-	b.web, b.torch, b.rail = o.blockID("minecraft:web"), o.blockID(blockTorch), o.blockID("minecraft:rail")
-	b.chain, b.spawner = o.blockID("minecraft:iron_chain"), o.blockID("minecraft:mob_spawner")
+	b.web, b.torch, b.rail = o.blockID(blockname.Web), o.blockID(blockname.Torch), o.blockID(blockname.Rail)
+	b.chain, b.spawner = o.blockID(blockname.IronChain), o.blockID(blockname.MobSpawner)
 	for _, p := range ms.pieces {
 		if !p.bb.Intersects(b.cbox) {
 			continue
@@ -831,7 +836,7 @@ func (b *msBuild) buildCrossing(p *msPiece) {
 
 // torchStates are the minecraft:torch_facing_direction values BDS gives the
 // two support torches, by corridor orientation.
-var torchStates = [4][2]string{{"south", "north"}, {"west", "east"}, {"north", "south"}, {"east", "west"}}
+var torchStates = [4][2]string{{statename.ValueSouth, statename.ValueNorth}, {statename.ValueWest, statename.ValueEast}, {statename.ValueNorth, statename.ValueSouth}, {statename.ValueEast, statename.ValueWest}}
 
 func (b *msBuild) buildCorridor(p *msPiece) {
 	o := b.o
@@ -868,7 +873,7 @@ func (b *msBuild) buildCorridor(p *msPiece) {
 		spiderPlaced = true
 		b.set(x, y, z, b.spawner)
 		if d := o.st.BlockEntityFor(b.spawner, "", x, y, z); d != nil {
-			d["EntityIdentifier"] = "minecraft:cave_spider"
+			d["EntityIdentifier"] = entityname.CaveSpider
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: x, Y: y, Z: z, Data: d})
 		}
 	}
@@ -903,7 +908,7 @@ func (b *msBuild) buildCorridor(p *msPiece) {
 	if p.orient&^2 != 0 {
 		dir = 1
 	}
-	rail, ok := o.reg.Lookup("minecraft:rail", map[string]any{"rail_direction": dir})
+	rail, ok := o.reg.Lookup(blockname.Rail, map[string]any{statename.RailDirection: dir})
 	if !ok {
 		rail = b.rail
 	}
@@ -947,14 +952,14 @@ func (b *msBuild) support(p *msPiece, z int32) {
 	}
 	b.fill(p, 0, 2, z, 2, 2, z, b.planks, air)
 	states := torchStates[p.orient&3]
-	t1, ok := b.o.reg.Lookup(blockTorch, map[string]any{"torch_facing_direction": states[0]})
+	t1, ok := b.o.reg.Lookup(blockname.Torch, map[string]any{statename.TorchFacingDirection: states[0]})
 	if !ok {
 		t1 = b.torch
 	}
 	if b.r.Float() < 0.05 {
 		b.place(p, t1, 1, 2, z-1)
 	}
-	t2, ok := b.o.reg.Lookup(blockTorch, map[string]any{"torch_facing_direction": states[1]})
+	t2, ok := b.o.reg.Lookup(blockname.Torch, map[string]any{statename.TorchFacingDirection: states[1]})
 	if !ok {
 		t2 = b.torch
 	}
@@ -993,7 +998,7 @@ func (b *msBuild) replaceableForPillar(s uint32) bool {
 		return true
 	}
 	switch b.o.blockName(s) {
-	case "minecraft:glow_lichen", blockSeagrass, blockShortGrass, blockFern:
+	case blockname.GlowLichen, blockname.Seagrass, blockname.ShortGrass, blockname.Fern:
 		return true
 	}
 	return false

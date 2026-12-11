@@ -11,6 +11,9 @@ import (
 
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The data-driven feature types (behavior pack features/*.json) the runtime
@@ -860,13 +863,13 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 	if r.Placement || r.Survive {
 		// Use the resolved name: data files may use old names (tallgrass).
 		switch name := o.blockName(id); {
-		case name == blockDeadBush, name == "minecraft:short_dry_grass", name == "minecraft:tall_dry_grass":
+		case name == blockname.Deadbush, name == blockname.ShortDryGrass, name == blockname.TallDryGrass:
 			// Dry grass takes the dead bush's ground (ShortDryGrassBlock's
 			// mayPlaceOn).
 			f.sand = true
 		case soilPlants[name]:
 			f.soil = true
-		case name == "minecraft:spore_blossom":
+		case name == blockname.SporeBlossom:
 			f.hangs = true
 		}
 	}
@@ -884,13 +887,13 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 			}
 		}
 		if r.Attach.Rotate == nil || *r.Attach.Rotate {
-			if _, ok := b.States["direction"]; ok || o.hasState(b.Name, "direction") {
+			if _, ok := b.States[statename.Direction]; ok || o.hasState(b.Name, statename.Direction) {
 				for d := range 4 {
 					st := map[string]any{}
 					for k, v := range b.States {
 						st[k] = v
 					}
-					st["direction"] = float64(d)
+					st[statename.Direction] = float64(d)
 					id, ok := o.reg.Lookup(b.Name, st)
 					if !ok {
 						f.rotated = nil

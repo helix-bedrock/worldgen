@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -176,10 +177,10 @@ func (f *coralCrustFeature) placeTemplate(w *featureWorld, t *crustTemplate, at 
 		rp := structure.RotatePos(tb.Pos, rot)
 		p := blockPos{at[0] + rp[0], at[1] + rp[1], at[2] + rp[2]}
 		switch jt.Template.Palette[tb.State].Name {
-		case blockStructureBlock:
+		case blockname.StructureBlock:
 			markers = append(markers, p)
 			continue
-		case blockJigsaw, blockStructureVoid:
+		case blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		if cs := conv[tb.State]; cs.OK {

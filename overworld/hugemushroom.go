@@ -1,6 +1,11 @@
 package overworld
 
-import "github.com/helix-bedrock/worldgen/rand"
+import (
+	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+)
 
 // Huge mushrooms (minecraft:huge_mushroom_feature, a built-in feature), written from BDS
 // 1.26.52 HugeMushroomFeature (placer). They grow in mushroom
@@ -51,12 +56,12 @@ type hugeMushroomFeature struct {
 func (o *Overworld) newHugeMushroom() *hugeMushroomFeature {
 	f := &hugeMushroomFeature{water: o.ids.water}
 	for i := range mushroomBitsCount {
-		f.brown[i], _ = o.reg.Lookup("minecraft:brown_mushroom_block", map[string]any{"huge_mushroom_bits": int32(i)})
-		f.red[i], _ = o.reg.Lookup("minecraft:red_mushroom_block", map[string]any{"huge_mushroom_bits": int32(i)})
-		f.stem[i], _ = o.reg.Lookup("minecraft:mushroom_stem", map[string]any{"huge_mushroom_bits": int32(i)})
+		f.brown[i], _ = o.reg.Lookup(blockname.BrownMushroomBlock, map[string]any{statename.HugeMushroomBits: int32(i)})
+		f.red[i], _ = o.reg.Lookup(blockname.RedMushroomBlock, map[string]any{statename.HugeMushroomBits: int32(i)})
+		f.stem[i], _ = o.reg.Lookup(blockname.MushroomStem, map[string]any{statename.HugeMushroomBits: int32(i)})
 	}
-	f.plants[0], _ = o.reg.Default("minecraft:brown_mushroom")
-	f.plants[1], _ = o.reg.Default("minecraft:red_mushroom")
+	f.plants[0], _ = o.reg.Default(blockname.BrownMushroom)
+	f.plants[1], _ = o.reg.Default(blockname.RedMushroom)
 	// VERIFY: tests a block tag list plus two blocks; taken as the
 	// dirt-like blocks.
 	for _, n := range []string{"dirt", "coarse_dirt", "grass_block", "podzol", "mycelium", "dirt_with_roots", "moss_block", "mud", "muddy_mangrove_roots"} {

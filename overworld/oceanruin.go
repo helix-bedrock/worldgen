@@ -10,6 +10,10 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Ocean ruins, written from BDS 1.26.52: OceanRuinFeature (constructor,
@@ -266,8 +270,8 @@ func (o *Overworld) loadWaterPlantRules() error {
 			o.waterPlant[i] |= holdsPickle
 		}
 		switch {
-		case s.Name == "minecraft:magma", s.Name == "minecraft:soul_sand",
-			strings.HasSuffix(s.Name, "_fence") && s.Name != "minecraft:nether_brick_fence":
+		case s.Name == blockname.Magma, s.Name == blockname.SoulSand,
+			strings.HasSuffix(s.Name, "_fence") && s.Name != blockname.NetherBrickFence:
 			continue
 		}
 		if top {
@@ -276,7 +280,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 		fl := flags[s.Name]
 		cube := fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
 			fl.Properties&propertyCubeShaped != 0
-		slab := strings.HasSuffix(s.Name, "_slab") && !strings.Contains(s.Name, "double_") && s.Props["minecraft:vertical_half"] == "top"
+		slab := strings.HasSuffix(s.Name, "_slab") && !strings.Contains(s.Name, "double_") && s.Props[statename.VerticalHalf] == statename.ValueTop
 		if cube || slab {
 			o.waterPlant[i] |= holdsKelp
 		}
@@ -564,13 +568,13 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 		rp := structure.RotatePos(tb.Pos, p.rot)
 		pos := [3]int32{p.x + rp[0], y0 + rp[1], p.z + rp[2]}
 		switch st.Name {
-		case blockStructureBlock:
+		case blockname.StructureBlock:
 			// Structure blocks and jigsaws are ignored before the draw.
 			if m, _ := tb.NBT["metadata"].(string); m == "chest" {
 				markers = append(markers, templateMarker{pos, m})
 			}
 			continue
-		case blockJigsaw, blockStructureVoid:
+		case blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		if p.integrity < 1 && float64(p.integrity) < float64(ir.Uint32())*0x1p-32 {
@@ -583,7 +587,7 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 		id, name := cs.ID, o.blockName(cs.ID)
 		below := pos[1] < SeaLevel
 		if id == o.ids.air && below {
-			id, name = o.ids.water, blockWater
+			id, name = o.ids.water, blockname.Water
 		}
 		if !b.setWorld(pos[0], pos[1], pos[2], id) {
 			continue
@@ -610,22 +614,22 @@ func (b *scBuild) ruinChest(p ruinPiece, pos [3]int32) {
 	if !b.cbox.Contains(pos) {
 		return
 	}
-	fill := blockWater
+	fill := blockname.Water
 	if p.warm {
-		fill = "minecraft:sandstone"
+		fill = blockname.Sandstone
 	}
 	switch p.path {
 	case "ruin/big_ruin1_brick", "ruin/big_ruin8_brick", "ruin/ruin2_brick":
-		fill = "minecraft:gravel"
+		fill = blockname.Gravel
 	case "ruin/ruin3_brick":
-		fill = "minecraft:stone_bricks"
+		fill = blockname.StoneBricks
 	}
 	fillID, _ := o.reg.Default(fill)
 	if b.setWorld(pos[0], pos[1], pos[2], fillID) {
 		b.dropEntity(pos)
 	}
 	cy := pos[1] - 1
-	chest := o.state(blockChest, map[string]any{stateCardinalDirection: cardinalNames[ruinChestFacing]})
+	chest := o.state(blockname.Chest, map[string]any{statename.CardinalDirection: cardinalNames[ruinChestFacing]})
 	if !b.setWorld(pos[0], cy, pos[2], chest) {
 		return
 	}
@@ -639,8 +643,8 @@ func (b *scBuild) ruinChest(p ruinPiece, pos [3]int32) {
 		table = "loot_tables/chests/underwater_ruin_big.json"
 	}
 	if d := o.st.BlockEntityFor(chest, "", pos[0], cy, pos[2]); d != nil {
-		d["LootTable"] = table
-		d["LootTableSeed"] = int32(b.r.Uint32() >> 1)
+		d[nbtkey.LootTable] = table
+		d[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
 		b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: cy, Z: pos[2], Data: d, LootTable: table})
 	}
 }

@@ -17,6 +17,9 @@ import (
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Data-driven jigsaw structures, written
@@ -412,7 +415,7 @@ func (o *Overworld) loadTrialChambers() (*djDef, error) {
 		for _, r := range rs {
 			props := map[string]any{}
 			if r.Lit {
-				props["lit"] = uint8(1)
+				props[statename.Lit] = uint8(1)
 			}
 			procs[name] = append(procs[name], structure.BlockRule{Block: r.Block, Chance: r.Probability, Output: o.state(r.Output, props)})
 		}
@@ -1047,7 +1050,7 @@ func chestsInChunk(p *structure.Piece, cx, cz int32) int {
 	}
 	n := 0
 	for _, b := range p.Template.Template.Blocks {
-		if name := p.Template.Template.Palette[b.State].Name; name != blockChest && name != "minecraft:trapped_chest" {
+		if name := p.Template.Template.Palette[b.State].Name; name != blockname.Chest && name != blockname.TrappedChest {
 			continue
 		}
 		rp := structure.RotatePos(b.Pos, p.Rotation)
@@ -1066,7 +1069,7 @@ func structureCells(s *djStructure) map[[3]int32]bool {
 			continue
 		}
 		for _, b := range p.Template.Template.Blocks {
-			if p.Template.Template.Palette[b.State].Name == blockStructureVoid {
+			if p.Template.Template.Palette[b.State].Name == blockname.StructureVoid {
 				continue
 			}
 			rp := structure.RotatePos(b.Pos, p.Rotation)

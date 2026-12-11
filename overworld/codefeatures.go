@@ -1,8 +1,10 @@
 package overworld
 
 import (
-
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Features BDS registers in code rather than in features/*.json (the
@@ -14,93 +16,93 @@ import (
 // built-in when the name is still free.
 func (o *Overworld) builtinFeatures(set *featureSet) {
 	dirt := []uint32{o.ids.dirt, o.ids.coarseDirt}
-	set.addBuiltin("minecraft:clay_feature", &clayFeature{clay: o.blockID("minecraft:clay"), mud: o.blockID("minecraft:mud"), replace: dirt, radius: 4})
+	set.addBuiltin("minecraft:clay_feature", &clayFeature{clay: o.blockID(blockname.Clay), mud: o.blockID(blockname.Mud), replace: dirt, radius: 4})
 	set.addBuiltin("minecraft:sand_feature", &discFeature{block: o.ids.sand, replace: dirt, radius: 7})
 	set.addBuiltin("minecraft:gravel_feature", &discFeature{block: o.ids.gravel, replace: dirt, radius: 6})
-	set.addBuiltin("minecraft:reeds_feature", &reedsFeature{reeds: o.blockID("minecraft:reeds"), farmland: o.blockID("minecraft:farmland"), frostedIce: o.blockID("minecraft:frosted_ice")})
-	set.addBuiltin("minecraft:pumpkin_feature", &pumpkinFeature{pumpkin: o.blockID("minecraft:pumpkin"), count: 96})
+	set.addBuiltin("minecraft:reeds_feature", &reedsFeature{reeds: o.blockID(blockname.Reeds), farmland: o.blockID(blockname.Farmland), frostedIce: o.blockID(blockname.FrostedIce)})
+	set.addBuiltin("minecraft:pumpkin_feature", &pumpkinFeature{pumpkin: o.blockID(blockname.Pumpkin), count: 96})
 	// Block piles of village streets.
-	set.addBuiltin("minecraft:hay_pile_feature", &pileFeature{block: o.blockID("minecraft:hay_block"), kind: pileHay})
-	set.addBuiltin("minecraft:melon_pile_feature", &pileFeature{block: o.blockID("minecraft:melon_block")})
-	set.addBuiltin("minecraft:snow_pile_feature", &pileFeature{block: o.blockID("minecraft:snow")})
-	set.addBuiltin("minecraft:ice_pile_feature", &pileFeature{block: o.blockID("minecraft:packed_ice"), kind: pileIce, other: o.blockID("minecraft:blue_ice")})
-	set.addBuiltin("minecraft:pumpkin_pile_feature", &pileFeature{block: o.blockID("minecraft:pumpkin"), kind: pilePumpkin, other: o.blockID("minecraft:carved_pumpkin")})
+	set.addBuiltin("minecraft:hay_pile_feature", &pileFeature{block: o.blockID(blockname.HayBlock), kind: pileHay})
+	set.addBuiltin("minecraft:melon_pile_feature", &pileFeature{block: o.blockID(blockname.MelonBlock)})
+	set.addBuiltin("minecraft:snow_pile_feature", &pileFeature{block: o.blockID(blockname.Snow)})
+	set.addBuiltin("minecraft:ice_pile_feature", &pileFeature{block: o.blockID(blockname.PackedIce), kind: pileIce, other: o.blockID(blockname.BlueIce)})
+	set.addBuiltin("minecraft:pumpkin_pile_feature", &pileFeature{block: o.blockID(blockname.Pumpkin), kind: pilePumpkin, other: o.blockID(blockname.CarvedPumpkin)})
 	// Mushroom tries: 1, or 64 in old worlds (picks by a base
 	// game version check, as for the seagrass count).
-	soil := []uint32{o.blockID("minecraft:mycelium"), o.blockID("minecraft:podzol")}
-	set.addBuiltin("minecraft:brown_mushroom_feature", &mushroomFeature{block: o.blockID("minecraft:brown_mushroom"), count: 1, soil: soil})
-	set.addBuiltin("minecraft:red_mushroom_feature", &mushroomFeature{block: o.blockID("minecraft:red_mushroom"), count: 1, soil: soil})
+	soil := []uint32{o.blockID(blockname.Mycelium), o.blockID(blockname.Podzol)}
+	set.addBuiltin("minecraft:brown_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.BrownMushroom), count: 1, soil: soil})
+	set.addBuiltin("minecraft:red_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.RedMushroom), count: 1, soil: soil})
 	set.addBuiltin("minecraft:moss_vegetation_feature", o.newMossVegetation(o.blockID))
 	set.addBuiltin("minecraft:pale_moss_vegetation_feature", o.newPaleMossVegetation(o.blockID))
 	// Large speleothems build over every pointed block (the icicle joined
 	// it in 1.26.60).
-	tips := []uint32{o.blockID("minecraft:pointed_dripstone"), o.blockID("minecraft:sulfur_spike"), o.blockID(blockIcicle)}
-	clusterStone := []uint32{o.ids.stone, o.ids.deepslate, o.blockID("minecraft:tuff")}
-	drip := speleothemBlocks{base: o.blockID("minecraft:dripstone_block"), tip: o.blockID("minecraft:pointed_dripstone"),
-		replace: []uint32{o.ids.dirt, o.ids.coarseDirt, o.ids.stone, o.blockID("minecraft:tuff"), o.ids.deepslate},
+	tips := []uint32{o.blockID(blockname.PointedDripstone), o.blockID(blockname.SulfurSpike), o.blockID(blockname.Icicle)}
+	clusterStone := []uint32{o.ids.stone, o.ids.deepslate, o.blockID(blockname.Tuff)}
+	drip := speleothemBlocks{base: o.blockID(blockname.DripstoneBlock), tip: o.blockID(blockname.PointedDripstone),
+		replace: []uint32{o.ids.dirt, o.ids.coarseDirt, o.ids.stone, o.blockID(blockname.Tuff), o.ids.deepslate},
 		tips:    tips}
 	set.addBuiltin("minecraft:pointed_dripstone_feature", &pointedFeature{drip})
 	dripCluster := newDripstoneCluster(drip, clusterStone, 3, 5)
 	dripCluster.wetBase, dripCluster.wetScale, dripCluster.wetMin, dripCluster.wetMax = 0.1, 0.3, 0.1, 1
 	set.addBuiltin("minecraft:dripstone_cluster_feature", dripCluster)
 	// Sulfur caves use the same classes (sulfur, cinnabar list).
-	sulfur := speleothemBlocks{base: o.blockID("minecraft:sulfur"), tip: o.blockID("minecraft:sulfur_spike"),
-		replace: []uint32{o.blockID("minecraft:sulfur"), o.blockID("minecraft:cinnabar")}, tips: tips}
+	sulfur := speleothemBlocks{base: o.blockID(blockname.Sulfur), tip: o.blockID(blockname.SulfurSpike),
+		replace: []uint32{o.blockID(blockname.Sulfur), o.blockID(blockname.Cinnabar)}, tips: tips}
 	set.addBuiltin("minecraft:sulfur_spike_feature", &pointedFeature{sulfur})
-	set.addBuiltin("minecraft:sulfur_pool", &lakeFeature{liquid: o.ids.water, border: sulfur.base, avoid: []string{"minecraft:sulfur_spike"}})
+	set.addBuiltin("minecraft:sulfur_pool", &lakeFeature{liquid: o.ids.water, border: sulfur.base, avoid: []string{blockname.SulfurSpike}})
 	set.addBuiltin("minecraft:sulfur_spike_cluster_feature", newDripstoneCluster(sulfur, clusterStone, 1, 4))
 	set.addBuiltin("minecraft:large_dripstone_feature", &largeFeature{drip})
 	// Ice caves (Drop 4 of 2026): icicles hang from packed ice in a radius 6
 	// patch, ceilings only, in air only, with the top block attached; large
 	// icicles are packed ice grown into calcite, stone, deepslate and packed
 	// ice (lists).
-	packedIce := o.blockID("minecraft:packed_ice")
-	icicle := speleothemBlocks{base: packedIce, tip: o.blockID(blockIcicle), replace: []uint32{packedIce}, tips: tips,
-		attach: func(b uint32) uint32 { return o.withProp(b, "attached_bit", true) }}
+	packedIce := o.blockID(blockname.PackedIce)
+	icicle := speleothemBlocks{base: packedIce, tip: o.blockID(blockname.Icicle), replace: []uint32{packedIce}, tips: tips,
+		attach: func(b uint32) uint32 { return o.withProp(b, statename.AttachedBit, true) }}
 	set.addBuiltin("minecraft:icicle_cluster_feature", &clusterFeature{speleothemBlocks: icicle, stone: clusterStone,
 		minHeight: 3, maxHeight: 5, minRadius: 6, maxRadius: 6, minDensity: 0.3, maxDensity: 0.7, scan: 32,
 		sides: clusterCeiling, airOnly: true})
-	largeIce := speleothemBlocks{base: packedIce, tip: o.blockID(blockIcicle),
-		replace: []uint32{o.blockID("minecraft:calcite"), o.ids.stone, o.ids.deepslate, packedIce}, tips: tips}
+	largeIce := speleothemBlocks{base: packedIce, tip: o.blockID(blockname.Icicle),
+		replace: []uint32{o.blockID(blockname.Calcite), o.ids.stone, o.ids.deepslate, packedIce}, tips: tips}
 	set.addBuiltin("minecraft:large_icicle_feature", &largeFeature{largeIce})
 	set.addBuiltin("minecraft:dripleaf_feature", o.newDripleaf(o.blockID, set))
-	singleVine := &vinesSingleFaceFeature{vine: o.blockID(blockVine), invisibleBedrock: o.blockID("minecraft:invisible_bedrock")}
+	singleVine := &vinesSingleFaceFeature{vine: o.blockID(blockname.Vine), invisibleBedrock: o.blockID(blockname.InvisibleBedrock)}
 	set.addBuiltin("minecraft:vines_single_face_feature", singleVine)
 	set.addBuiltin("minecraft:vines_feature", &vinesFeature{single: singleVine})
-	set.addBuiltin("minecraft:wildflowers_feature", o.newFlowerBed("minecraft:wildflowers"))
-	set.addBuiltin("minecraft:leaf_litter_feature", o.newFlowerBed("minecraft:leaf_litter"))
-	set.addBuiltin("minecraft:pink_petals_feature", o.newFlowerBed("minecraft:pink_petals"))
+	set.addBuiltin("minecraft:wildflowers_feature", o.newFlowerBed(blockname.Wildflowers))
+	set.addBuiltin("minecraft:leaf_litter_feature", o.newFlowerBed(blockname.LeafLitter))
+	set.addBuiltin("minecraft:pink_petals_feature", o.newFlowerBed(blockname.PinkPetals))
 	for name, kind := range map[string]flowerKind{"flower_forest": flowersFlowerForest, "forest": flowersForest,
 		"overworld": flowersOverworld, "plains": flowersPlains, "swamp": flowersSwamp} {
 		set.addBuiltin("minecraft:legacy:"+name+"_flower_feature", o.newLegacyFlower(kind, o.blockID))
 	}
-	set.addBuiltin("minecraft:meadow_flower_feature", &meadowFlowerFeature{blocks: [8]uint32{o.blockID("minecraft:allium"), o.blockID("minecraft:poppy"),
-		o.blockID("minecraft:cornflower"), o.blockID("minecraft:oxeye_daisy"), o.blockID("minecraft:azure_bluet"), o.blockID("minecraft:dandelion"),
-		o.blockID(blockShortGrass), o.blockID(blockTallGrass)}})
+	set.addBuiltin("minecraft:meadow_flower_feature", &meadowFlowerFeature{blocks: [8]uint32{o.blockID(blockname.Allium), o.blockID(blockname.Poppy),
+		o.blockID(blockname.Cornflower), o.blockID(blockname.OxeyeDaisy), o.blockID(blockname.AzureBluet), o.blockID(blockname.Dandelion),
+		o.blockID(blockname.ShortGrass), o.blockID(blockname.TallGrass)}})
 	set.addBuiltin("minecraft:sweet_berry_bush_feature", o.newSweetBerry())
 	set.addBuiltin("minecraft:desert_well_feature", o.newDesertWell())
 	set.addBuiltin("minecraft:huge_mushroom_feature", o.newHugeMushroom())
-	set.addBuiltin("minecraft:forest_rock_feature", &blockBlobFeature{block: o.blockID("minecraft:mossy_cobblestone")})
+	set.addBuiltin("minecraft:forest_rock_feature", &blockBlobFeature{block: o.blockID(blockname.MossyCobblestone)})
 	set.addBuiltin("minecraft:legacy:forest_rock_feature", &legacyForestRockFeature{rock: featureRef{"minecraft:forest_rock_feature", set}})
 	spike := o.newIceSpike()
 	set.addBuiltin("minecraft:ice_spike_feature", spike)
 	set.addBuiltin("minecraft:ice_patch_feature", &icePatchFeature{spike: spike, radius: 4})
-	set.addBuiltin("minecraft:grass_disc_feature", &grassDiscFeature{grass: o.ids.grass, dirt: o.ids.dirt, mud: o.blockID("minecraft:mud"), radius: 5})
-	set.addBuiltin("minecraft:waterlily_feature", &waterlilyFeature{lily: o.blockID("minecraft:waterlily")})
-	set.addBuiltin("minecraft:melon_feature", &melonFeature{melon: o.blockID("minecraft:melon_block")})
-	set.addBuiltin("minecraft:cactus_feature", &cactusFeature{cactus: o.blockID("minecraft:cactus"), flower: o.blockID("minecraft:cactus_flower"), flowers: true})
+	set.addBuiltin("minecraft:grass_disc_feature", &grassDiscFeature{grass: o.ids.grass, dirt: o.ids.dirt, mud: o.blockID(blockname.Mud), radius: 5})
+	set.addBuiltin("minecraft:waterlily_feature", &waterlilyFeature{lily: o.blockID(blockname.Waterlily)})
+	set.addBuiltin("minecraft:melon_feature", &melonFeature{melon: o.blockID(blockname.MelonBlock)})
+	set.addBuiltin("minecraft:cactus_feature", &cactusFeature{cactus: o.blockID(blockname.Cactus), flower: o.blockID(blockname.CactusFlower), flowers: true})
 	set.addBuiltin("minecraft:bamboo_feature", o.newBamboo())
-	set.addBuiltin("minecraft:podzol_area_feature", &podzolAreaFeature{podzol: o.blockID("minecraft:podzol"), dirt: o.ids.dirt})
+	set.addBuiltin("minecraft:podzol_area_feature", &podzolAreaFeature{podzol: o.blockID(blockname.Podzol), dirt: o.ids.dirt})
 	// Registered only with the new-world check that also turns on cactus
 	// flowers.
-	set.addBuiltin("minecraft:firefly_bush_cluster_feature", &fireflyBushFeature{bush: o.blockID("minecraft:firefly_bush")})
-	set.addBuiltin("minecraft:firefly_bush_water_cluster_feature", &fireflyBushFeature{bush: o.blockID("minecraft:firefly_bush"), water: true})
-	foliage := [3]uint32{o.blockID("minecraft:lilac"), o.blockID("minecraft:rose_bush"), o.blockID("minecraft:peony")}
+	set.addBuiltin("minecraft:firefly_bush_cluster_feature", &fireflyBushFeature{bush: o.blockID(blockname.FireflyBush)})
+	set.addBuiltin("minecraft:firefly_bush_water_cluster_feature", &fireflyBushFeature{bush: o.blockID(blockname.FireflyBush), water: true})
+	foliage := [3]uint32{o.blockID(blockname.Lilac), o.blockID(blockname.RoseBush), o.blockID(blockname.Peony)}
 	set.addBuiltin("minecraft:legacy:flower_forest_foliage_feature", &forestFoliageFeature{fewer: 1, plants: foliage})
 	set.addBuiltin("minecraft:legacy:forest_foliage_feature", &forestFoliageFeature{fewer: 3, plants: foliage})
-	set.addBuiltin("minecraft:eyeblossom_feature", &eyeblossomFeature{flower: o.blockID("minecraft:closed_eyeblossom")})
-	roots := &rootSystemFeature{tree: featureRef{"minecraft:azalea_tree_feature", set}, hanging: o.blockID("minecraft:hanging_roots"),
-		roots: o.blockID("minecraft:dirt_with_roots"), replace: map[string]bool{}}
+	set.addBuiltin("minecraft:eyeblossom_feature", &eyeblossomFeature{flower: o.blockID(blockname.ClosedEyeblossom)})
+	roots := &rootSystemFeature{tree: featureRef{"minecraft:azalea_tree_feature", set}, hanging: o.blockID(blockname.HangingRoots),
+		roots: o.blockID(blockname.DirtWithRoots), replace: map[string]bool{}}
 	// The root list.
 	for _, n := range []string{"clay", "moss_block", "sand", "gravel", "dirt", "podzol", "dirt_with_roots", "grass_block", "mycelium",
 		"stone", "deepslate", "tuff", "cave_vines", "cave_vines_head_with_berries", "moss_carpet", "short_grass", "fern"} {
@@ -110,7 +112,7 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	// The same class leads sulfur caves to a spring on the surface, the
 	// trail of sulfur in the column below.
 	sulfurTrail := &rootSystemFeature{tree: featureRef{"minecraft:random_sulfur_spring_with_tuff_feature", set},
-		hanging: o.blockID("minecraft:sulfur"), roots: o.blockID("minecraft:sulfur"), replace: map[string]bool{}, space: sulfurSpringSpace}
+		hanging: o.blockID(blockname.Sulfur), roots: o.blockID(blockname.Sulfur), replace: map[string]bool{}, space: sulfurSpringSpace}
 	for _, n := range []string{"powder_snow", "snow", "sand", "gravel", "clay", "red_sand", "dirt", "mud", "moss_block",
 		"grass_block", "stone", "granite", "diorite", "andesite", "tuff", "deepslate", "white_terracotta",
 		"orange_terracotta", "magenta_terracotta", "light_blue_terracotta", "yellow_terracotta", "lime_terracotta",
@@ -119,7 +121,7 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 		sulfurTrail.replace["minecraft:"+n] = true
 	}
 	set.addBuiltin("minecraft:sulfur_spring_trail_to_surface_feature", sulfurTrail)
-	set.addBuiltin("minecraft:dead_bush_feature", &deadBushFeature{bush: o.blockID(blockDeadBush)})
+	set.addBuiltin("minecraft:dead_bush_feature", &deadBushFeature{bush: o.blockID(blockname.Deadbush)})
 
 	short, top, bottom := o.seagrass("default"), o.seagrass("double_top"), o.seagrass("double_bot")
 	// BDS sets the seagrass and kelp counts to 1, or 10 in a mode this
@@ -130,7 +132,7 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	}
 	var ages []uint32
 	for a := 0; ; a++ {
-		b, ok := o.reg.Lookup("minecraft:kelp", map[string]any{"kelp_age": int32(a)})
+		b, ok := o.reg.Lookup(blockname.Kelp, map[string]any{statename.KelpAge: int32(a)})
 		if !ok {
 			break
 		}
@@ -139,12 +141,12 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	set.addBuiltin("minecraft:kelp_feature", &kelpFeature{ages: ages, count: 1})
 	var pf pickleFeature
 	for i := range pf.pickles {
-		pf.pickles[i], _ = o.reg.Lookup("minecraft:sea_pickle", map[string]any{"cluster_count": int32(i)})
+		pf.pickles[i], _ = o.reg.Lookup(blockname.SeaPickle, map[string]any{statename.ClusterCount: int32(i)})
 	}
 	set.addBuiltin("minecraft:pickle_feature", &pf)
 
-	ib := &icebergFeature{air: o.ids.air, water: o.ids.water, snow: o.blockID("minecraft:snow"), packedIce: o.ids.packedIce,
-		blueIce: o.ids.blueIce, ice: o.ids.ice, flowingWater: o.ids.flowingWater, snowLayer: o.blockID(blockSnowLayer)}
+	ib := &icebergFeature{air: o.ids.air, water: o.ids.water, snow: o.blockID(blockname.Snow), packedIce: o.ids.packedIce,
+		blueIce: o.ids.blueIce, ice: o.ids.ice, flowingWater: o.ids.flowingWater, snowLayer: o.blockID(blockname.SnowLayer)}
 	bi := &blueIceFeature{ice: ib}
 	set.addBuiltin("minecraft:iceberg_feature", ib)
 	set.addBuiltin("minecraft:blue_ice_feature", bi)
@@ -155,10 +157,10 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 		cf.blocks[i] = o.blockID("minecraft:" + c + "_coral_block")
 		cf.blocks[i+5] = o.blockID("minecraft:dead_" + c + "_coral_block")
 		for d := range 2 {
-			cf.fans[i][d], _ = o.reg.Lookup("minecraft:"+c+"_coral_fan", map[string]any{"coral_fan_direction": int32(d)})
+			cf.fans[i][d], _ = o.reg.Lookup("minecraft:"+c+"_coral_fan", map[string]any{statename.CoralFanDirection: int32(d)})
 		}
 		for d := range 4 {
-			cf.wallFans[i][d], _ = o.reg.Lookup("minecraft:"+c+"_coral_wall_fan", map[string]any{"coral_direction": int32(d)})
+			cf.wallFans[i][d], _ = o.reg.Lookup("minecraft:"+c+"_coral_wall_fan", map[string]any{statename.CoralDirection: int32(d)})
 		}
 	}
 	set.addBuiltin("minecraft:coral_feature", cf)
@@ -195,7 +197,7 @@ func (o *Overworld) waterMaterial(b uint32) bool {
 		return true
 	}
 	switch o.blockName(b) {
-	case "minecraft:kelp", blockSeagrass:
+	case blockname.Kelp, blockname.Seagrass:
 		return true
 	}
 	return false
@@ -645,7 +647,7 @@ func (f *pileFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPo
 // face or a grass path under it.
 func (f *pileFeature) tryPlace(w *featureWorld, x, y, z int32, r *rand.MT) {
 	below, ok := w.block(x, y-1, z)
-	if !ok || !w.o.sturdyFace(below, 1) && w.o.blockName(below) != "minecraft:grass_path" {
+	if !ok || !w.o.sturdyFace(below, 1) && w.o.blockName(below) != blockname.GrassPath {
 		return
 	}
 	if at, ok := w.block(x, y, z); !ok || at != w.o.ids.air {
@@ -659,7 +661,7 @@ func (f *pileFeature) tryPlace(w *featureWorld, x, y, z int32, r *rand.MT) {
 func (f *pileFeature) pick(o *Overworld, r *rand.MT) uint32 {
 	switch f.kind {
 	case pileHay:
-		return o.withProp(f.block, "pillar_axis", [2]string{"y", "x"}[r.IntN(2)])
+		return o.withProp(f.block, statename.PillarAxis, [2]string{statename.ValueY, statename.ValueX}[r.IntN(2)])
 	case pileIce:
 		if r.IntN(7) == 0 {
 			return f.other
@@ -682,7 +684,7 @@ func (s *featureSet) addBuiltin(name string, p placer) {
 
 // seagrass is the seagrass state of the given sea_grass_type.
 func (o *Overworld) seagrass(typ string) uint32 {
-	b, _ := o.reg.Lookup(blockSeagrass, map[string]any{"sea_grass_type": typ})
+	b, _ := o.reg.Lookup(blockname.Seagrass, map[string]any{statename.SeaGrassType: typ})
 	return b
 }
 

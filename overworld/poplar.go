@@ -3,6 +3,9 @@ package overworld
 import (
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Poplar and fallen tree parts of minecraft:tree_feature (dappled forest's
@@ -42,10 +45,10 @@ func (o *Overworld) withAxis(b uint32, axis string) uint32 {
 	if !ok {
 		return b
 	}
-	if _, ok := s.Props["pillar_axis"]; !ok {
+	if _, ok := s.Props[statename.PillarAxis]; !ok {
 		return b
 	}
-	if id, ok := o.reg.Lookup(s.Name, map[string]any{"pillar_axis": axis}); ok {
+	if id, ok := o.reg.Lookup(s.Name, map[string]any{statename.PillarAxis: axis}); ok {
 		return id
 	}
 	return b
@@ -292,12 +295,12 @@ func (o *Overworld) treeFree(b uint32) bool {
 		return true
 	}
 	switch o.blockName(b) {
-	case blockShortGrass, blockTallGrass, blockFern, "minecraft:large_fern",
-		blockDeadBush, blockSeagrass, "minecraft:fire", "minecraft:soul_fire",
-		blockSnowLayer, blockVine, "minecraft:glow_lichen", "minecraft:resin_clump",
-		"minecraft:light_block", blockStructureVoid, "minecraft:crimson_roots",
-		"minecraft:warped_roots", "minecraft:nether_sprouts", "minecraft:hanging_roots",
-		"minecraft:leaf_litter", "minecraft:short_dry_grass", "minecraft:tall_dry_grass", "minecraft:bush":
+	case blockname.ShortGrass, blockname.TallGrass, blockname.Fern, blockname.LargeFern,
+		blockname.Deadbush, blockname.Seagrass, blockname.Fire, blockname.SoulFire,
+		blockname.SnowLayer, blockname.Vine, blockname.GlowLichen, blockname.ResinClump,
+		"minecraft:light_block", blockname.StructureVoid, blockname.CrimsonRoots,
+		blockname.WarpedRoots, blockname.NetherSprouts, blockname.HangingRoots,
+		blockname.LeafLitter, blockname.ShortDryGrass, blockname.TallDryGrass, blockname.Bush:
 		return true
 	}
 	return false

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -327,12 +329,12 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 		rp := structure.RotatePos(tb.Pos, s.rot)
 		pos := [3]int32{s.x + rp[0], y + rp[1], s.z + rp[2]}
 		switch st.Name {
-		case blockStructureBlock:
+		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m == "treasureChest" || m == "supplyChest" || m == "mapChest" {
 				markers = append(markers, shipMarker{pos, m})
 			}
 			continue
-		case blockJigsaw, blockStructureVoid:
+		case blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		cs := conv[tb.State]
@@ -343,7 +345,7 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 		name := o.blockName(id)
 		below := !s.beached && pos[1] < SeaLevel
 		if id == o.ids.air && below {
-			id, name = o.ids.water, blockWater
+			id, name = o.ids.water, blockname.Water
 		}
 		if !b.setWorld(pos[0], pos[1], pos[2], id) {
 			continue
@@ -399,10 +401,10 @@ func (b *scBuild) shipChest(pos [3]int32, name string, keep bool, seed int32) {
 		"mapChest": "shipwreck"}[name]
 	for i := range b.c.BlockEntities {
 		be := &b.c.BlockEntities[i]
-		if be.X == cp[0] && be.Y == cp[1] && be.Z == cp[2] && o.blockName(b.c.Block(int(cp[0]&15), int(cp[1]), int(cp[2]&15))) == blockChest {
+		if be.X == cp[0] && be.Y == cp[1] && be.Z == cp[2] && o.blockName(b.c.Block(int(cp[0]&15), int(cp[1]), int(cp[2]&15))) == blockname.Chest {
 			be.LootTable = "loot_tables/chests/" + table + ".json"
-			be.Data["LootTable"] = be.LootTable
-			be.Data["LootTableSeed"] = seed
+			be.Data[nbtkey.LootTable] = be.LootTable
+			be.Data[nbtkey.LootTableSeed] = seed
 		}
 	}
 }

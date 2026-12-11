@@ -3,6 +3,7 @@ package overworld
 import (
 	"sync"
 
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/internal/lru"
 )
 
@@ -135,7 +136,7 @@ func (t *TerrainCache) Spawners(chunkX, chunkZ int32) []Spawner {
 	t.Generate(chunkX, chunkZ, c)
 	var out []Spawner
 	for _, be := range c.BlockEntities {
-		if id, _ := be.Data["id"].(string); id != "MobSpawner" {
+		if id, _ := be.Data[nbtkey.ID].(string); id != nbtkey.BlockEntityMobSpawner {
 			continue
 		}
 		mob, _ := be.Data["EntityIdentifier"].(string)

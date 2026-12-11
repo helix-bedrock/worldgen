@@ -6,6 +6,9 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Ocean monuments, written from BDS 1.26.52: the start, the building
@@ -356,10 +359,10 @@ func (o *Overworld) placeMonuments(cx, cz int32, c *Chunk) {
 		b := &monBuild{scBuild: scBuild{o: o, c: c, cbox: structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)},
 			orient: m.orient}
 		b.ids()
-		b.gray, _ = o.reg.Default("minecraft:prismarine")
-		b.light, _ = o.reg.Default("minecraft:prismarine_bricks")
-		b.black, _ = o.reg.Default("minecraft:dark_prismarine")
-		b.lamp, _ = o.reg.Default("minecraft:sea_lantern")
+		b.gray, _ = o.reg.Default(blockname.Prismarine)
+		b.light, _ = o.reg.Default(blockname.PrismarineBricks)
+		b.black, _ = o.reg.Default(blockname.DarkPrismarine)
+		b.lamp, _ = o.reg.Default(blockname.SeaLantern)
 		// The pieces draw from the chunk's random.
 		b.r.Seed(populationSeed(o.seed, cx, cz))
 		b.bb = m.pieces[0].bb
@@ -425,7 +428,7 @@ func (b *monBuild) elder(kind int, right bool) {
 	if !b.cbox.Contains(mid) {
 		return
 	}
-	e := structure.MobAt(b.wx(x, z), b.wy(1), b.wz(x, z), mobElderGuardian, "", "structure")
+	e := structure.MobAt(b.wx(x, z), b.wy(1), b.wz(x, z), entityname.ElderGuardian, "", "structure")
 	e.X, e.Z = e.X+0.5, e.Z+0.5
 	b.c.Entities = append(b.c.Entities, e)
 }
@@ -451,7 +454,7 @@ func (b *monBuild) guardians(m *monument) {
 			if !b.cbox.Contains([3]int32{int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))}) {
 				continue
 			}
-			b.c.Entities = append(b.c.Entities, structure.EntitySpawn{X: x, Y: y, Z: z, Identifier: mobGuardian, Source: "structure"})
+			b.c.Entities = append(b.c.Entities, structure.EntitySpawn{X: x, Y: y, Z: z, Identifier: entityname.Guardian, Source: "structure"})
 		}
 	}
 }
@@ -926,7 +929,7 @@ func (b *monBuild) core() {
 		b.box(1, y, 15, 14, y, 15, s)
 	}
 	b.box(6, 3, 6, 9, 6, 9, b.black)
-	gold, _ := b.o.reg.Default("minecraft:gold_block")
+	gold, _ := b.o.reg.Default(blockname.GoldBlock)
 	b.box(7, 4, 7, 8, 5, 8, gold)
 	for _, p := range [...][3]int32{{6, 3, 6}, {6, 3, 9}, {9, 3, 6}, {9, 3, 9}, {6, 6, 6}, {6, 6, 9}, {9, 6, 6}, {9, 6, 9}} {
 		b.set(b.lamp, p[0], p[1], p[2])
@@ -1112,7 +1115,7 @@ func (b *monBuild) simpleTop(rm *monRoom) {
 	if rm.conn[dUp] == nil {
 		b.ifw(b.gray, 1, 4, 1, 6, 6)
 	}
-	sponge, _ := b.o.reg.Default("minecraft:wet_sponge")
+	sponge, _ := b.o.reg.Default(blockname.WetSponge)
 	for x := int32(1); x <= 6; x++ {
 		for z := int32(1); z <= 6; z++ {
 			if b.r.IntN(3) != 0 {

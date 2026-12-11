@@ -8,6 +8,9 @@ import (
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Desert wells and fossils, the two template-like features, written from
@@ -21,7 +24,7 @@ type desertWellFeature struct {
 
 func (o *Overworld) newDesertWell() *desertWellFeature {
 	return &desertWellFeature{sand: o.ids.sand, redSand: o.ids.redSand, sandstone: o.ids.sandstone,
-		slab: o.blockID("minecraft:sandstone_slab"), water: o.ids.water, sus: o.ids.suspiciousSand}
+		slab: o.blockID(blockname.SandstoneSlab), water: o.ids.water, sus: o.ids.suspiciousSand}
 }
 
 func (f *desertWellFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
@@ -91,8 +94,8 @@ func (f *desertWellFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 		w.set(p[0], p[1], p[2], f.sus)
 		if d := w.o.st.BlockEntityFor(f.sus, "", p[0], p[1], p[2]); d != nil {
 			table := "loot_tables/entities/desert_well_brushable_block.json"
-			d["LootTable"] = table
-			d["LootTableSeed"] = int32(r.Uint32() >> 1)
+			d[nbtkey.LootTable] = table
+			d[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)
 			w.setEntity(structure.BlockEntity{X: p[0], Y: p[1], Z: p[2], Data: d, LootTable: table})
 		}
 	}
@@ -192,7 +195,7 @@ func (f *fossilFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 		for _, tb := range jt.Template.Blocks {
 			st := jt.Template.Palette[tb.State]
 			switch st.Name {
-			case "minecraft:air", blockStructureBlock, blockStructureVoid, blockJigsaw:
+			case blockname.Air, blockname.StructureBlock, blockname.StructureVoid, blockname.Jigsaw:
 				// Air is the settings' ignored block.
 				// VERIFY: ignored before the integrity draw.
 				continue
@@ -207,7 +210,7 @@ func (f *fossilFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 				continue
 			}
 			id := cs.ID
-			if pass == 1 && st.Name == "minecraft:bone_block" {
+			if pass == 1 && st.Name == blockname.BoneBlock {
 				id = f.ore
 			}
 			w.set(p[0], p[1], p[2], id)
@@ -233,7 +236,7 @@ func (o *Overworld) NearestFossil(x, z, maxChunks int32, tries int) (Scattered, 
 		tc.Generate(cx, cz, &c)
 		for y := MinY; y < MaxY; y++ {
 			for i := range 256 {
-				if o.blockName(c.Block(i&15, y, i>>4)) == "minecraft:bone_block" {
+				if o.blockName(c.Block(i&15, y, i>>4)) == blockname.BoneBlock {
 					out, found = Scattered{Kind: "fossil", X: cx*16 + int32(i&15), Y: int32(y), Z: cz*16 + int32(i>>4)}, true
 					return false
 				}

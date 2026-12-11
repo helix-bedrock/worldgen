@@ -5,6 +5,12 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // The code-placed start of BDS's decoration (postProcess): with
@@ -192,7 +198,7 @@ func (w *featureWorld) seesSky(x, y, z int32) bool {
 }
 
 // dungeonMobs are the spawner mobs a dungeon picks from with nextInt(4).
-var dungeonMobs = [4]string{"minecraft:skeleton", "minecraft:zombie", "minecraft:zombie", "minecraft:spider"}
+var dungeonMobs = [4]string{entityname.Skeleton, entityname.Zombie, entityname.Zombie, entityname.Spider}
 
 // monsterRoom is MonsterRoomFeature: a cobblestone room 5 or 7 blocks wide
 // inside (walls included 7 or 9) and 4 high around (x, y, z), with a mossy
@@ -220,8 +226,8 @@ func (o *Overworld) monsterRoom(w *featureWorld, x, y, z int32, r *rand.MT) {
 	if doors < 1 || doors > 5 {
 		return
 	}
-	cobble, _ := o.reg.Default("minecraft:cobblestone")
-	mossy, _ := o.reg.Default("minecraft:mossy_cobblestone")
+	cobble, _ := o.reg.Default(blockname.Cobblestone)
+	mossy, _ := o.reg.Default(blockname.MossyCobblestone)
 	for px := x0; px <= x1; px++ {
 		for py := y + 3; py >= y-1; py-- {
 			for pz := z0; pz <= z1; pz++ {
@@ -262,7 +268,7 @@ func (o *Overworld) monsterRoom(w *featureWorld, x, y, z int32, r *rand.MT) {
 			break
 		}
 	}
-	if sp, ok := o.reg.Default("minecraft:mob_spawner"); ok {
+	if sp, ok := o.reg.Default(blockname.MobSpawner); ok {
 		w.set(x, y, z, sp)
 		mob := dungeonMobs[r.IntN(4)]
 		if d := o.st.BlockEntityFor(sp, "", x, y, z); d != nil {
@@ -277,7 +283,7 @@ func (o *Overworld) monsterRoom(w *featureWorld, x, y, z int32, r *rand.MT) {
 // seed is the next number of the room's random, as BDS draws it.
 func (o *Overworld) dungeonChest(w *featureWorld, x, y, z, dx, dz int32, r *rand.MT) {
 	facing := chestFacing(w, x, y, z, dx, dz)
-	id, ok := o.reg.Lookup(blockChest, map[string]any{stateCardinalDirection: cardinalNames[facing]})
+	id, ok := o.reg.Lookup(blockname.Chest, map[string]any{statename.CardinalDirection: cardinalNames[facing]})
 	if !ok {
 		return
 	}
@@ -285,8 +291,8 @@ func (o *Overworld) dungeonChest(w *featureWorld, x, y, z, dx, dz int32, r *rand
 	seed := int32(r.Uint32() >> 1)
 	if d := o.st.BlockEntityFor(id, "", x, y, z); d != nil {
 		be := structure.BlockEntity{X: x, Y: y, Z: z, Data: d, LootTable: "loot_tables/chests/simple_dungeon.json"}
-		d["LootTable"] = be.LootTable
-		d["LootTableSeed"] = seed
+		d[nbtkey.LootTable] = be.LootTable
+		d[nbtkey.LootTableSeed] = seed
 		w.setEntity(be)
 	}
 }

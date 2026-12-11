@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -33,7 +34,7 @@ type speleothemBlocks struct {
 
 // Dripstone thickness states by BDS's index.
 func dripstoneThickness() [5]string {
-	return [5]string{"tip", "frustum", "middle", "base", "merge"}
+	return [5]string{statename.ValueTip, statename.ValueFrustum, statename.ValueMiddle, statename.ValueBase, statename.ValueMerge}
 }
 
 const (
@@ -52,8 +53,8 @@ func (o *Overworld) emptyOrWater(b uint32) bool { return b == o.ids.air || o.wat
 // tipState is the pointed block hanging down or standing up with a
 // thickness.
 func (s *speleothemBlocks) tipState(o *Overworld, up bool, thick int) uint32 {
-	b := o.withProp(s.tip, "hanging", !up)
-	return o.withProp(b, "dripstone_thickness", dripstoneThickness()[thick])
+	b := o.withProp(s.tip, statename.Hanging, !up)
+	return o.withProp(b, statename.DripstoneThickness, dripstoneThickness()[thick])
 }
 
 // growTip grows a pointed column of height blocks from (x, y, z), up or

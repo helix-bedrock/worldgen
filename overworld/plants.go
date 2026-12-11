@@ -4,6 +4,9 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Plant features BDS registers in code, written from BDS 1.26.52.
@@ -139,11 +142,11 @@ type bambooFeature struct {
 }
 
 func (o *Overworld) newBamboo() *bambooFeature {
-	b, _ := o.reg.Default("minecraft:bamboo")
-	b = o.withProp(b, "bamboo_stalk_thickness", "thick")
-	f := &bambooFeature{stalk: b, large: o.withProp(b, "bamboo_leaf_size", "large_leaves"),
-		small: o.withProp(b, "bamboo_leaf_size", "small_leaves")}
-	for i, n := range []string{"minecraft:grass_block", "minecraft:podzol", "minecraft:dirt", "minecraft:dirt_with_roots"} {
+	b, _ := o.reg.Default(blockname.Bamboo)
+	b = o.withProp(b, statename.BambooStalkThickness, statename.ValueThick)
+	f := &bambooFeature{stalk: b, large: o.withProp(b, statename.BambooLeafSize, statename.ValueLargeLeaves),
+		small: o.withProp(b, statename.BambooLeafSize, statename.ValueSmallLeaves)}
+	for i, n := range []string{blockname.GrassBlock, blockname.Podzol, blockname.Dirt, blockname.DirtWithRoots} {
 		f.soil[i] = o.blockID(n)
 	}
 	return f
@@ -241,7 +244,7 @@ func (f *vinesFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 			if b == f.single.invisibleBedrock || !o.sturdyFace(b, faceUp) {
 				continue
 			}
-			w.set(px, py, pz, o.withProp(f.single.vine, "vine_direction_bits", s.bits))
+			w.set(px, py, pz, o.withProp(f.single.vine, statename.VineDirectionBits, s.bits))
 			break
 		}
 	}
@@ -387,8 +390,8 @@ func (doublePlantFeature) place(w *featureWorld, x, y, z int32, r *rand.MT, plan
 		if b, ok := w.block(px, py, pz); !ok || b != o.ids.air || !doublePlantMayPlace(w, px, py, pz) {
 			continue
 		}
-		w.set(px, py, pz, o.withProp(plant, "upper_block_bit", false))
-		w.set(px, py+1, pz, o.withProp(plant, "upper_block_bit", true))
+		w.set(px, py, pz, o.withProp(plant, statename.UpperBlockBit, false))
+		w.set(px, py+1, pz, o.withProp(plant, statename.UpperBlockBit, true))
 		placed = true
 	}
 	return placed

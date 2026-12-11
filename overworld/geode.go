@@ -8,6 +8,9 @@ import (
 	"github.com/helix-bedrock/worldgen/noise"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // geodeFeature is GeodeFeature (place:, per-column lambda).
@@ -29,7 +32,7 @@ type geodeFeature struct {
 
 // geodeFaceNames are the minecraft:block_face values of BDS faces 0-5.
 func geodeFaceNames() [6]string {
-	return [6]string{"down", "up", "north", "south", "west", "east"}
+	return [6]string{statename.ValueDown, statename.ValueUp, statename.ValueNorth, statename.ValueSouth, statename.ValueWest, statename.ValueEast}
 }
 
 // geodeBudFaces is the order BDS tries the faces for a bud.
@@ -86,7 +89,7 @@ func (o *Overworld) parseGeode(raw json.RawMessage) (placer, error) {
 		}
 		var faces [6]uint32
 		for i, n := range geodeFaceNames() {
-			faces[i] = o.withProp(def, "minecraft:block_face", n)
+			faces[i] = o.withProp(def, statename.BlockFace, n)
 		}
 		f.placements = append(f.placements, faces)
 	}
@@ -97,9 +100,9 @@ func (o *Overworld) parseGeode(raw json.RawMessage) (placer, error) {
 		b := uint32(i)
 		s, _ := o.reg.State(b)
 		switch s.Name {
-		case "minecraft:bedrock", "minecraft:packed_ice", "minecraft:blue_ice", "minecraft:air",
-			blockWater, "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava",
-			"minecraft:ice", "minecraft:frosted_ice":
+		case blockname.Bedrock, blockname.PackedIce, blockname.BlueIce, blockname.Air,
+			blockname.Water, blockname.FlowingWater, blockname.Lava, blockname.FlowingLava,
+			blockname.Ice, blockname.FrostedIce:
 			f.invalid[b] = true
 		}
 		for _, t := range o.reg.Tags(s.Name) {

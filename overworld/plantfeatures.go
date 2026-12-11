@@ -7,6 +7,9 @@ import (
 
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Small plant features around trees, written from BDS 1.26.52:
@@ -17,19 +20,19 @@ import (
 
 // cardinalNames are the values of minecraft:cardinal_direction in BDS's
 // enum order.
-var cardinalNames = [4]string{"south", "west", "north", "east"}
+var cardinalNames = [4]string{statename.ValueSouth, statename.ValueWest, statename.ValueNorth, statename.ValueEast}
 
 // facingCardinal is the cardinal_direction of a horizontal facing.
 func facingCardinal(f uint8) string {
 	switch f {
 	case 2:
-		return "north"
+		return statename.ValueNorth
 	case 3:
-		return "south"
+		return statename.ValueSouth
 	case 4:
-		return "west"
+		return statename.ValueWest
 	}
-	return "east"
+	return statename.ValueEast
 }
 
 // flowerBedFeature places one flower bed block (leaf litter, wildflowers)
@@ -42,11 +45,11 @@ type flowerBedFeature struct {
 }
 
 func (o *Overworld) newFlowerBed(name string) *flowerBedFeature {
-	f := &flowerBedFeature{soil: name != "minecraft:leaf_litter"}
+	f := &flowerBedFeature{soil: name != blockname.LeafLitter}
 	def, _ := o.reg.Default(name)
 	for g := range 4 {
 		for d := range 4 {
-			id, ok := o.reg.Lookup(name, map[string]any{"growth": int32(g), stateCardinalDirection: cardinalNames[d]})
+			id, ok := o.reg.Lookup(name, map[string]any{statename.Growth: int32(g), statename.CardinalDirection: cardinalNames[d]})
 			if !ok {
 				id = def
 			}
@@ -177,8 +180,8 @@ func (o *Overworld) parseHorizontalDecoration(raw json.RawMessage) (placer, erro
 		return nil, fmt.Errorf("decoration block %s missing", r.Block.Name)
 	}
 	s, _ := o.reg.State(def)
-	_, hasDir := s.Props[stateCardinalDirection]
-	_, hasGrowth := s.Props["growth"]
+	_, hasDir := s.Props[statename.CardinalDirection]
+	_, hasGrowth := s.Props[statename.Growth]
 	if !hasDir || !hasGrowth {
 		// BDS logs the missing state and places nothing.
 		return &horizontalDecoration{}, nil
@@ -186,7 +189,7 @@ func (o *Overworld) parseHorizontalDecoration(raw json.RawMessage) (placer, erro
 	f := &horizontalDecoration{name: s.Name, barkSideOnly: r.BarkSideOnly, allowAdjacent: r.AllowAdjacent}
 	for i := range 4 {
 		for g := range 2 {
-			id, ok := o.reg.Lookup(s.Name, map[string]any{stateCardinalDirection: facingCardinal(uint8(i + 2)), "growth": int32(g)})
+			id, ok := o.reg.Lookup(s.Name, map[string]any{statename.CardinalDirection: facingCardinal(uint8(i + 2)), statename.Growth: int32(g)})
 			if !ok {
 				id = def
 			}
@@ -221,7 +224,7 @@ func (f *horizontalDecoration) place(w *featureWorld, x, y, z int32, r *rand.MT)
 	if f.barkSideOnly {
 		lb, _ := w.block(x, y, z)
 		s, _ := w.o.reg.State(lb)
-		axis, ok := s.Props["pillar_axis"].(string)
+		axis, ok := s.Props[statename.PillarAxis].(string)
 		if !ok {
 			return blockPos{}, false
 		}
@@ -270,13 +273,13 @@ type legacyFlowerFeature struct {
 
 func (o *Overworld) newLegacyFlower(kind flowerKind, id func(string) uint32) *legacyFlowerFeature {
 	f := &legacyFlowerFeature{kind: kind, count: 1,
-		poppy: id("minecraft:poppy"), dandelion: id("minecraft:dandelion"), lily: id("minecraft:lily_of_the_valley"),
-		orchid: id("minecraft:blue_orchid"), bluet: id("minecraft:azure_bluet"), daisy: id("minecraft:oxeye_daisy"),
-		cornflower: id("minecraft:cornflower")}
+		poppy: id(blockname.Poppy), dandelion: id(blockname.Dandelion), lily: id(blockname.LilyOfTheValley),
+		orchid: id(blockname.BlueOrchid), bluet: id(blockname.AzureBluet), daisy: id(blockname.OxeyeDaisy),
+		cornflower: id(blockname.Cornflower)}
 	for i, t := range []string{"red", "orange", "white", "pink"} {
 		f.tulips[i] = id("minecraft:" + t + "_tulip")
 	}
-	f.forest = [11]uint32{f.poppy, f.orchid, id("minecraft:allium"), f.bluet, f.tulips[0], f.tulips[1], f.tulips[2],
+	f.forest = [11]uint32{f.poppy, f.orchid, id(blockname.Allium), f.bluet, f.tulips[0], f.tulips[1], f.tulips[2],
 		f.tulips[3], f.daisy, f.cornflower, f.lily}
 	return f
 }
@@ -409,10 +412,10 @@ type sweetBerryFeature struct {
 
 func (o *Overworld) newSweetBerry() *sweetBerryFeature {
 	f := &sweetBerryFeature{count: 1}
-	f.grass, _ = o.reg.Default("minecraft:grass_block")
-	def, _ := o.reg.Default("minecraft:sweet_berry_bush")
+	f.grass, _ = o.reg.Default(blockname.GrassBlock)
+	def, _ := o.reg.Default(blockname.SweetBerryBush)
 	for g := range 8 {
-		id, ok := o.reg.Lookup("minecraft:sweet_berry_bush", map[string]any{"growth": int32(g)})
+		id, ok := o.reg.Lookup(blockname.SweetBerryBush, map[string]any{statename.Growth: int32(g)})
 		if !ok {
 			id = def
 		}

@@ -6,6 +6,12 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Scattered features: desert pyramids, jungle temples, swamp huts and
@@ -306,9 +312,9 @@ type scBuild struct {
 
 func (b *scBuild) ids() {
 	b.air = b.o.ids.air
-	b.sandstone, b.cut, b.chiseled = b.o.blockID("minecraft:sandstone"), b.o.blockID("minecraft:cut_sandstone"), b.o.blockID("minecraft:chiseled_sandstone")
-	b.orange, b.blue, b.sand = b.o.blockID("minecraft:orange_terracotta"), b.o.blockID("minecraft:blue_terracotta"), b.o.blockID("minecraft:sand")
-	b.cobble, b.mossy, b.redstone = b.o.blockID("minecraft:cobblestone"), b.o.blockID("minecraft:mossy_cobblestone"), b.o.blockID("minecraft:redstone_wire")
+	b.sandstone, b.cut, b.chiseled = b.o.blockID(blockname.Sandstone), b.o.blockID(blockname.CutSandstone), b.o.blockID(blockname.ChiseledSandstone)
+	b.orange, b.blue, b.sand = b.o.blockID(blockname.OrangeTerracotta), b.o.blockID(blockname.BlueTerracotta), b.o.blockID(blockname.Sand)
+	b.cobble, b.mossy, b.redstone = b.o.blockID(blockname.Cobblestone), b.o.blockID(blockname.MossyCobblestone), b.o.blockID(blockname.RedstoneWire)
 }
 
 // state is a block with properties. A property the block does not have is
@@ -371,7 +377,7 @@ func (b *scBuild) entity(x, y, z int32, table string) map[string]any {
 	}
 	be := structure.BlockEntity{X: wx, Y: wy, Z: wz, Data: d, LootTable: table}
 	if table != "" {
-		d["LootTable"] = table
+		d[nbtkey.LootTable] = table
 	}
 	b.c.BlockEntities = append(b.c.BlockEntities, be)
 	return d
@@ -436,38 +442,38 @@ func (b *scBuild) fillDownWorld(s uint32, wx, wy, wz int32) {
 		b.setWorld(wx, wy, wz, s)
 		wy--
 	}
-	if b.o.blockName(b.c.Block(int(wx&15), int(wy), int(wz&15))) == "minecraft:grass_block" {
-		dirt, _ := b.o.reg.Default("minecraft:dirt")
+	if b.o.blockName(b.c.Block(int(wx&15), int(wy), int(wz&15))) == blockname.GrassBlock {
+		dirt, _ := b.o.reg.Default(blockname.Dirt)
 		b.setWorld(wx, wy, wz, dirt)
 	}
 }
 
 // cardinalOf maps a legacy chest facing (2 north, 3 south, 4 west, 5 east)
 // to minecraft:cardinal_direction.
-var cardinalOf = map[int32]string{2: "north", 3: "south", 4: "west", 5: "east"}
+var cardinalOf = map[int32]string{2: statename.ValueNorth, 3: statename.ValueSouth, 4: statename.ValueWest, 5: statename.ValueEast}
 
 // chest is createChest: a chest facing dir with a loot table
 // and a seed drawn from the random, unless a chest is already there.
 func (b *scBuild) chest(x, y, z, dir int32, table string) {
 	wx, wy, wz := b.x0+x, b.y0+y, b.z0+z
-	if !b.cbox.Contains([3]int32{wx, wy, wz}) || b.o.blockName(b.get(x, y, z)) == blockChest {
+	if !b.cbox.Contains([3]int32{wx, wy, wz}) || b.o.blockName(b.get(x, y, z)) == blockname.Chest {
 		return
 	}
-	b.put(b.o.state(blockChest, map[string]any{stateCardinalDirection: cardinalOf[dir]}), x, y, z)
+	b.put(b.o.state(blockname.Chest, map[string]any{statename.CardinalDirection: cardinalOf[dir]}), x, y, z)
 	if d := b.entity(x, y, z, "loot_tables/chests/"+table+".json"); d != nil {
-		d["LootTableSeed"] = int32(b.r.Uint32() >> 1)
+		d[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
 	}
 }
 
 // dispenser is createDispenser, the chest's counterpart.
 func (b *scBuild) dispenser(x, y, z, facing int32, table string) {
 	wx, wy, wz := b.x0+x, b.y0+y, b.z0+z
-	if !b.cbox.Contains([3]int32{wx, wy, wz}) || b.o.blockName(b.get(x, y, z)) == "minecraft:dispenser" {
+	if !b.cbox.Contains([3]int32{wx, wy, wz}) || b.o.blockName(b.get(x, y, z)) == blockname.Dispenser {
 		return
 	}
-	b.put(b.o.state("minecraft:dispenser", map[string]any{"facing_direction": facing}), x, y, z)
+	b.put(b.o.state(blockname.Dispenser, map[string]any{statename.FacingDirection: facing}), x, y, z)
 	if d := b.entity(x, y, z, "loot_tables/chests/"+table+".json"); d != nil {
-		d["LootTableSeed"] = int32(b.r.Uint32() >> 1)
+		d[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
 	}
 }
 
@@ -480,7 +486,7 @@ func (b *scBuild) stairs(name string, d int32) uint32 {
 	case 3:
 		d = 2
 	}
-	return b.o.state("minecraft:"+name, map[string]any{"weirdo_direction": d})
+	return b.o.state("minecraft:"+name, map[string]any{statename.WeirdoDirection: d})
 }
 
 // desertPyramid builds a desert pyramid, Java 1.20's layout
@@ -549,8 +555,8 @@ func (b *scBuild) desertPyramid() {
 	b.put(s3, w-3, 3, 4)
 	b.fill(1, 1, 3, 2, 2, 3, sandstone, sandstone, false)
 	b.fill(w-3, 1, 3, w-2, 2, 3, sandstone, sandstone, false)
-	plain, _ := o.reg.Default("minecraft:sandstone_stairs")
-	slab, _ := o.reg.Default("minecraft:sandstone_slab")
+	plain, _ := o.reg.Default(blockname.SandstoneStairs)
+	slab, _ := o.reg.Default(blockname.SandstoneSlab)
 	b.put(plain, 1, 1, 2)
 	b.put(plain, w-2, 1, 2)
 	b.put(slab, 1, 2, 2)
@@ -602,7 +608,7 @@ func (b *scBuild) desertPyramid() {
 	b.fill(8, -9, 8, 12, -9, 12, cut, cut, false)
 	b.fill(8, -8, 8, 12, -1, 12, sandstone, sandstone, false)
 	b.fill(9, -11, 9, 11, -1, 11, air, air, false)
-	plate, _ := o.reg.Default("minecraft:stone_pressure_plate")
+	plate, _ := o.reg.Default(blockname.StonePressurePlate)
 	tnt, _ := o.reg.Default("minecraft:tnt")
 	b.put(plate, 10, -11, 10)
 	b.fill(9, -13, 9, 11, -13, 11, tnt, air, false)
@@ -701,7 +707,7 @@ func (b *scBuild) desertCellar() {
 			spots[i], spots[j] = spots[j], spots[i]
 		}
 	}
-	sus, _ := o.reg.Default("minecraft:suspicious_sand")
+	sus, _ := o.reg.Default(blockname.SuspiciousSand)
 	for i := 0; i < max(count, 1) && i < len(spots); i++ {
 		b.susSand(&xr, sus, spots[i])
 	}
@@ -791,12 +797,12 @@ func (b *scBuild) jungleTemple() {
 	// The tripwire traps. Hooks, levers, pistons and repeaters keep the
 	// direction given (leaves them alone).
 	// Placed wire joins its neighbours (BDS updates it after placing).
-	wireX := o.state("minecraft:trip_wire", map[string]any{"attached_bit": true,
-		"minecraft:connection_east": true, "minecraft:connection_west": true})
-	wireZ := o.state("minecraft:trip_wire", map[string]any{"attached_bit": true,
-		"minecraft:connection_north": true, "minecraft:connection_south": true})
+	wireX := o.state(blockname.TripWire, map[string]any{statename.AttachedBit: true,
+		statename.ConnectionEast: true, statename.ConnectionWest: true})
+	wireZ := o.state(blockname.TripWire, map[string]any{statename.AttachedBit: true,
+		statename.ConnectionNorth: true, statename.ConnectionSouth: true})
 	// VineBlock's all-sides constant.
-	vine := o.state(blockVine, map[string]any{"vine_direction_bits": int32(15)})
+	vine := o.state(blockname.Vine, map[string]any{statename.VineDirectionBits: int32(15)})
 	b.put(o.tripwireHook(3, true), 1, -3, 8)
 	b.put(o.tripwireHook(1, true), 4, -3, 8)
 	b.put(wireX, 2, -3, 8)
@@ -828,8 +834,8 @@ func (b *scBuild) jungleTemple() {
 	}
 	b.fillMoss(9, -1, 1, 9, -1, 5)
 	b.fill(8, -3, 8, 10, -1, 10, air, air, false)
-	bricks, _ := o.reg.Default("minecraft:chiseled_stone_bricks")
-	lever := o.state("minecraft:lever", map[string]any{"lever_direction": "south"})
+	bricks, _ := o.reg.Default(blockname.ChiseledStoneBricks)
+	lever := o.state(blockname.Lever, map[string]any{statename.LeverDirection: statename.ValueSouth})
 	for x := int32(8); x <= 10; x++ {
 		b.put(bricks, x, -2, 11)
 	}
@@ -842,11 +848,11 @@ func (b *scBuild) jungleTemple() {
 	b.put(red, 8, -2, 9)
 	b.put(red, 8, -2, 10)
 	b.put(red, 10, -1, 9)
-	b.put(o.state("minecraft:sticky_piston", map[string]any{"facing_direction": int32(1)}), 9, -2, 8)
-	piston := o.state("minecraft:sticky_piston", map[string]any{"facing_direction": int32(5)})
+	b.put(o.state(blockname.StickyPiston, map[string]any{statename.FacingDirection: int32(1)}), 9, -2, 8)
+	piston := o.state(blockname.StickyPiston, map[string]any{statename.FacingDirection: int32(5)})
 	b.put(piston, 10, -2, 8)
 	b.put(piston, 10, -1, 8)
-	b.put(o.state("minecraft:unpowered_repeater", map[string]any{"direction": int32(0)}), 10, -2, 10)
+	b.put(o.state(blockname.UnpoweredRepeater, map[string]any{statename.Direction: int32(0)}), 10, -2, 10)
 	b.chest(9, -3, 10, 3, "jungle_temple")
 }
 
@@ -863,9 +869,9 @@ var hutPotions = [...]struct {
 func (b *scBuild) swampHut() {
 	o := b.o
 	air := b.air
-	planks, _ := o.reg.Default("minecraft:spruce_planks")
-	log, _ := o.reg.Default("minecraft:oak_log")
-	fence, _ := o.reg.Default("minecraft:oak_fence")
+	planks, _ := o.reg.Default(blockname.SprucePlanks)
+	log, _ := o.reg.Default(blockname.OakLog)
+	fence, _ := o.reg.Default(blockname.OakFence)
 	b.fill(0, 2, 0, 6, 3, 8, air, air, true)
 	for _, p := range [][6]int32{
 		{1, 1, 1, 5, 1, 7}, {1, 5, 2, 5, 5, 7}, {2, 1, 0, 4, 1, 0}, {2, 2, 2, 3, 4, 2},
@@ -881,19 +887,19 @@ func (b *scBuild) swampHut() {
 	b.put(air, 1, 3, 4)
 	b.put(air, 5, 3, 4)
 	b.put(air, 5, 3, 5)
-	pot, _ := o.reg.Default("minecraft:flower_pot")
+	pot, _ := o.reg.Default(blockname.FlowerPot)
 	if b.put(pot, 1, 3, 5) {
 		if d := b.entity(1, 3, 5, ""); d != nil {
-			d["PlantBlock"] = map[string]any{"name": "minecraft:red_mushroom", "states": map[string]any{}}
+			d["PlantBlock"] = map[string]any{nbtkey.BlockName: blockname.RedMushroom, nbtkey.States: map[string]any{}}
 		}
 	}
 	b.put(planks, 4, 4, 2)
-	table, _ := o.reg.Default("minecraft:crafting_table")
+	table, _ := o.reg.Default(blockname.CraftingTable)
 	b.put(table, 3, 2, 6)
 	// The cauldron: 2, 4 or 6 levels of water holding a random potion.
-	if wx, wy, wz := b.x0+4, b.y0+2, b.z0+6; b.cbox.Contains([3]int32{wx, wy, wz}) && o.blockName(b.get(4, 2, 6)) != "minecraft:cauldron" {
+	if wx, wy, wz := b.x0+4, b.y0+2, b.z0+6; b.cbox.Contains([3]int32{wx, wy, wz}) && o.blockName(b.get(4, 2, 6)) != blockname.Cauldron {
 		level := 2*b.r.IntN(3) + 2
-		b.put(o.state("minecraft:cauldron", map[string]any{"fill_level": level}), 4, 2, 6)
+		b.put(o.state(blockname.Cauldron, map[string]any{statename.FillLevel: level}), 4, 2, 6)
 		if d := b.entity(4, 2, 6, ""); d != nil {
 			n := b.r.IntN(100)
 			for _, p := range hutPotions {
@@ -918,8 +924,8 @@ func (b *scBuild) swampHut() {
 	// The hut's witch and her black cat stand on the floor, in the middle of the same
 	// block (BDS 1.26.60).
 	at := [3]int32{b.x0 + 2, b.y0 + 2, b.z0 + 5}
-	b.mobMid(at, structureMob{mobWitch, ""})
-	b.mobMid(at, structureMob{mobCat, eventMidnightCat})
+	b.mobMid(at, structureMob{entityname.Witch, ""})
+	b.mobMid(at, structureMob{entityname.Cat, eventMidnightCat})
 }
 
 // igloo builds an igloo at height y: its top, and half the
@@ -946,10 +952,10 @@ func (b *scBuild) igloo(y int32) {
 		case "Villager":
 			// BDS's igloo still places the old villager and zombie
 			// villager (1.26.60: types, 0x30B2C).
-			b.mob(m.pos, structureMob{mobVillagerV1, ""})
+			b.mob(m.pos, structureMob{entityname.Villager, ""})
 			continue
 		case "Zombie Villager":
-			b.mob(m.pos, structureMob{mobZombieVillagerV1, ""})
+			b.mob(m.pos, structureMob{entityname.ZombieVillager, ""})
 			continue
 		case "chest":
 		default:
@@ -961,8 +967,8 @@ func (b *scBuild) igloo(y int32) {
 		for i := range b.c.BlockEntities {
 			if be := &b.c.BlockEntities[i]; be.X == p[0] && be.Y == p[1] && be.Z == p[2] {
 				be.LootTable = "loot_tables/chests/igloo_chest.json"
-				be.Data["LootTable"] = be.LootTable
-				be.Data["LootTableSeed"] = seed
+				be.Data[nbtkey.LootTable] = be.LootTable
+				be.Data[nbtkey.LootTableSeed] = seed
 			}
 		}
 	}
@@ -977,18 +983,6 @@ type structureMob struct {
 // The mobs the named markers place (BDS 1.26.60's postProcessMobsAt:
 // outpost, mansion, igloo).
 const (
-	mobAllay            = "minecraft:allay"
-	mobPillager         = "minecraft:pillager"
-	mobIronGolem        = "minecraft:iron_golem"
-	mobVindicator       = "minecraft:vindicator"
-	mobEvoker           = "minecraft:evocation_illager"
-	mobVillagerV1       = "minecraft:villager"
-	mobZombieVillagerV1 = "minecraft:zombie_villager"
-	mobWitch            = "minecraft:witch"
-	mobCat              = "minecraft:cat"
-	mobGuardian         = "minecraft:guardian"
-	mobElderGuardian    = "minecraft:elder_guardian"
-
 	eventEntitySpawned = "minecraft:entity_spawned"
 	eventCaptain       = "minecraft:spawn_as_illager_captain"
 	eventMidnightCat   = "minecraft:spawn_midnight_cat"
@@ -999,11 +993,11 @@ const (
 func outpostMob(marker string) structureMob {
 	switch marker {
 	case "cage":
-		return structureMob{mobIronGolem, eventEntitySpawned}
+		return structureMob{entityname.IronGolem, eventEntitySpawned}
 	case "captain":
-		return structureMob{mobPillager, eventCaptain}
+		return structureMob{entityname.Pillager, eventCaptain}
 	default:
-		return structureMob{mobPillager, eventEntitySpawned}
+		return structureMob{entityname.Pillager, eventEntitySpawned}
 	}
 }
 
@@ -1050,9 +1044,9 @@ func (b *scBuild) template(path string, origin [3]int32, rot int) []templateMark
 		st := jt.Template.Palette[tb.State]
 		cs := conv[tb.State]
 		switch st.Name {
-		case blockStructureVoid, "minecraft:anvil":
+		case blockname.StructureVoid, blockname.Anvil:
 			continue
-		case blockStructureBlock:
+		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
 				markers = append(markers, templateMarker{p, m})
 			}
@@ -1166,7 +1160,7 @@ func iglooSection(origin [3]int32, rot int, a, c [3]int32) [3]int32 {
 
 // tripwireHook is a tripwire hook facing dir.
 func (o *Overworld) tripwireHook(dir int32, attached bool) uint32 {
-	return o.state("minecraft:tripwire_hook", map[string]any{"attached_bit": attached, "direction": dir})
+	return o.state(blockname.TripwireHook, map[string]any{statename.AttachedBit: attached, statename.Direction: dir})
 }
 
 // cellarPillar puts the two sand blocks of a cellar pillar at (x, z) and
@@ -1185,7 +1179,7 @@ func (b *scBuild) susSand(xr *rand.Xoroshiro, sus uint32, p [3]int32) {
 	}
 	// The loot seed is drawn only when the block entity is there.
 	if d := b.entity(p[0], p[1], p[2], "loot_tables/entities/desert_pyramid_brushable_block.json"); d != nil {
-		d["LootTableSeed"] = int32(uint32(xr.Uint64()))
+		d[nbtkey.LootTableSeed] = int32(uint32(xr.Uint64()))
 	}
 }
 
