@@ -7,6 +7,14 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // cityReach is how many chunks from its start chunk a city's pieces are
@@ -99,12 +107,12 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		rp := structure.RotatePos(tb.Pos, p.rot)
 		pos := [3]int32{p.pos[0] + rp[0], p.pos[1] + rp[1], p.pos[2] + rp[2]}
 		switch st.Name {
-		case "minecraft:structure_block":
+		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
 				markers = append(markers, cityMarker{pos, m})
 			}
 			continue
-		case "minecraft:jigsaw", "minecraft:structure_void":
+		case blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		if st.Name == "minecraft:skull" {
@@ -119,12 +127,12 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 			continue
 		}
 		be := e.st.BlockEntityFor(cs.ID, st.Name, pos[0], pos[1], pos[2])
-		switch be["id"] {
-		case "Chest":
+		switch be[nbtkey.ID] {
+		case nbtkey.BlockEntityChest:
 			// Like every legacy template placement, a chest without a loot
 			// seed draws one.
-			be["LootTableSeed"] = int32(r.Uint32() >> 1)
-		case "Banner":
+			be[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)
+		case nbtkey.BlockEntityBanner:
 			for _, k := range []string{"Base", "Patterns"} {
 				if v, ok := tb.NBT[k]; ok {
 					be[k] = v
@@ -133,8 +141,8 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 			if _, ok := be["Type"]; !ok {
 				be["Type"] = int32(0)
 			}
-		case "BrewingStand":
-			be["Items"] = brewingItems(tb.NBT["Items"])
+		case nbtkey.BlockEntityBrewingStand:
+			be[nbtkey.Items] = brewingItems(tb.NBT["Items"])
 			be["CookTime"], be["FuelAmount"], be["FuelTotal"] = int16(0), int16(0), int16(0)
 		}
 		e.setStructureBlock(c, pos, cs.ID, be)
@@ -148,24 +156,24 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 			}
 			for i := range c.BlockEntities {
 				be := &c.BlockEntities[i]
-				if be.X != below[0] || be.Y != below[1] || be.Z != below[2] || be.Data["id"] != "Chest" {
+				if be.X != below[0] || be.Y != below[1] || be.Z != below[2] || be.Data[nbtkey.ID] != nbtkey.BlockEntityChest {
 					continue
 				}
 				be.LootTable = "loot_tables/chests/end_city_treasure.json"
-				be.Data["LootTable"] = be.LootTable
-				be.Data["LootTableSeed"] = int32(r.Uint32() >> 1)
+				be.Data[nbtkey.LootTable] = be.LootTable
+				be.Data[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)
 			}
 		case "Sentry":
 			if box.Contains(m.pos) {
-				c.Entities = append(c.Entities, structure.MobAt(m.pos[0], m.pos[1], m.pos[2], "minecraft:shulker", "", "structure"))
+				c.Entities = append(c.Entities, structure.MobAt(m.pos[0], m.pos[1], m.pos[2], entityname.Shulker, "", "structure"))
 			}
 		case "Elytra":
 			if !box.Contains(m.pos) {
 				continue
 			}
 			e.setStructureBlock(c, m.pos, e.deco.frames[elytraFacing[p.rot&3]], map[string]any{
-				"id": "ItemFrame", "x": m.pos[0], "y": m.pos[1], "z": m.pos[2],
-				"Item":           map[string]any{"Name": "minecraft:elytra", "Count": uint8(1), "Damage": int16(0), "WasPickedUp": uint8(0)},
+				nbtkey.ID: nbtkey.BlockEntityItemFrame, nbtkey.X: m.pos[0], nbtkey.Y: m.pos[1], nbtkey.Z: m.pos[2],
+				nbtkey.Item:      map[string]any{nbtkey.Name: itemname.Elytra, nbtkey.Count: uint8(1), nbtkey.Damage: int16(0), nbtkey.WasPickedUp: uint8(0)},
 				"ItemRotation":   float32(0),
 				"ItemDropChance": float32(1),
 			})
@@ -187,13 +195,13 @@ func (e *End) placeSkull(c *Chunk, pos [3]int32, st structure.TemplateState, nbt
 	name := "minecraft:" + skullTypes[t]
 	f := structure.RotateFacing(st.Props["facing"], rot)
 	dir := map[string]int32{"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}[f]
-	id, ok := e.reg.Lookup(name, map[string]any{"facing_direction": dir})
+	id, ok := e.reg.Lookup(name, map[string]any{statename.FacingDirection: dir})
 	if !ok {
 		return
 	}
 	e.setStructureBlock(c, pos, id, map[string]any{
-		"id": "Skull", "x": pos[0], "y": pos[1], "z": pos[2], "SkullType": t,
-		"Rotation": float32(0), "DoingAnimation": uint8(0), "MouthTickCount": int32(0),
+		nbtkey.ID: nbtkey.BlockEntitySkull, nbtkey.X: pos[0], nbtkey.Y: pos[1], nbtkey.Z: pos[2], "SkullType": t,
+		nbtkey.Rotation: float32(0), "DoingAnimation": uint8(0), "MouthTickCount": int32(0),
 	})
 }
 
@@ -214,11 +222,11 @@ func brewingItems(v any) []any {
 		slot, _ := m["Slot"].(uint8)
 		count, _ := m["Count"].(uint8)
 		name, _ := m["id"].(string)
-		item := map[string]any{"Name": name, "Count": count, "Slot": slot + 1, "Damage": int16(0), "WasPickedUp": uint8(0)}
+		item := map[string]any{nbtkey.Name: name, nbtkey.Count: count, nbtkey.Slot: slot + 1, nbtkey.Damage: int16(0), nbtkey.WasPickedUp: uint8(0)}
 		if tag, ok := m["tag"].(map[string]any); ok {
-			item["tag"] = tag
+			item[nbtkey.Tag] = tag
 			if p, _ := tag["Potion"].(string); p != "" {
-				item["Damage"] = potionIDs[p]
+				item[nbtkey.Damage] = potionIDs[p]
 			}
 		}
 		out = append(out, item)

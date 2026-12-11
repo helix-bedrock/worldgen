@@ -3,6 +3,8 @@ package end
 import (
 	"github.com/helix-bedrock/worldgen/cube"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The exit portal's shape (EndPodiumFeature): every block within
@@ -22,7 +24,7 @@ const (
 )
 
 // crystalIdentifier is the entity standing on each pillar.
-const crystalIdentifier = "minecraft:ender_crystal"
+const crystalIdentifier = entityname.EnderCrystal
 
 // placeCrystals is TheEndGenerator's mob pass for chunk
 // (cx, cz): each pillar whose middle is in the chunk gets a bedrock block on

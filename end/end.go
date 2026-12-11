@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/worldgen/noise"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Height is the End's height. The terrain fills only the lower 128 blocks;
@@ -100,8 +102,8 @@ func New(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, opts ...O
 	}
 	e.biome = uint16(b)
 	if err := reg.Resolve(
-		blocks.Want{Dst: &e.ids.air, Name: "minecraft:air"},
-		blocks.Want{Dst: &e.ids.endStone, Name: "minecraft:end_stone"},
+		blocks.Want{Dst: &e.ids.air, Name: blockname.Air},
+		blocks.Want{Dst: &e.ids.endStone, Name: blockname.EndStone},
 	); err != nil {
 		return nil, err
 	}

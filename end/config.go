@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"maps"
 
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
@@ -176,8 +177,8 @@ func (e *End) finishChunk(c *Chunk) {
 		}
 		be.Data = maps.Clone(be.Data)
 		be.LootTable = to
-		if _, ok := be.Data["LootTable"]; ok {
-			be.Data["LootTable"] = to
+		if _, ok := be.Data[nbtkey.LootTable]; ok {
+			be.Data[nbtkey.LootTable] = to
 		}
 	}
 }

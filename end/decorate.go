@@ -12,6 +12,10 @@ import (
 	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Decoration is BDS's TheEndGenerator postProcess, run from
@@ -254,37 +258,37 @@ type decoIDs struct {
 func (e *End) loadDecoIDs() error {
 	wants := make([]blocks.Want, 0, 6+len(e.deco.ironBars)+len(e.deco.chorusJoined)+len(e.deco.frames)+len(e.deco.torches))
 	wants = append(wants, []blocks.Want{
-		{Dst: &e.deco.obsidian, Name: "minecraft:obsidian"},
-		{Dst: &e.deco.chorusPlant, Name: "minecraft:chorus_plant"},
+		{Dst: &e.deco.obsidian, Name: blockname.Obsidian},
+		{Dst: &e.deco.chorusPlant, Name: blockname.ChorusPlant},
 		// A branch that ends grows a dead flower.
-		{Dst: &e.deco.chorusFlower, Name: "minecraft:chorus_flower", Props: map[string]any{"age": int32(deadFlowerAge)}},
+		{Dst: &e.deco.chorusFlower, Name: blockname.ChorusFlower, Props: map[string]any{statename.Age: int32(deadFlowerAge)}},
 		// The gateway's bedrock burns forever (BDS sets the state to 1).
-		{Dst: &e.deco.bedrock, Name: "minecraft:bedrock", Props: map[string]any{"infiniburn_bit": true}},
-		{Dst: &e.deco.gateway, Name: "minecraft:end_gateway"},
-		{Dst: &e.deco.endPortal, Name: "minecraft:end_portal"},
+		{Dst: &e.deco.bedrock, Name: blockname.Bedrock, Props: map[string]any{statename.InfiniburnBit: true}},
+		{Dst: &e.deco.gateway, Name: blockname.EndGateway},
+		{Dst: &e.deco.endPortal, Name: blockname.EndPortal},
 	}...)
 	for join := range e.deco.ironBars {
 		props := map[string]any{}
 		for _, d := range cube.Directions() {
 			props["minecraft:connection_"+d.String()] = join>>d&1 == 1
 		}
-		wants = append(wants, blocks.Want{Dst: &e.deco.ironBars[join], Name: "minecraft:iron_bars", Props: props})
+		wants = append(wants, blocks.Want{Dst: &e.deco.ironBars[join], Name: blockname.IronBars, Props: props})
 	}
 	for join := range e.deco.chorusJoined {
 		props := map[string]any{}
 		for k, name := range chorusSideNames {
 			props["minecraft:connection_"+name] = join>>k&1 == 1
 		}
-		wants = append(wants, blocks.Want{Dst: &e.deco.chorusJoined[join], Name: "minecraft:chorus_plant", Props: props})
+		wants = append(wants, blocks.Want{Dst: &e.deco.chorusJoined[join], Name: blockname.ChorusPlant, Props: props})
 	}
 	for _, f := range cube.Faces() {
-		wants = append(wants, blocks.Want{Dst: &e.deco.frames[f], Name: "minecraft:frame",
-			Props: map[string]any{"facing_direction": int32(f)}})
+		wants = append(wants, blocks.Want{Dst: &e.deco.frames[f], Name: blockname.Frame,
+			Props: map[string]any{statename.FacingDirection: int32(f)}})
 	}
 	// A torch names the side it hangs from: the one toward the pillar.
 	for _, d := range cube.Directions() {
-		wants = append(wants, blocks.Want{Dst: &e.deco.torches[d], Name: "minecraft:torch",
-			Props: map[string]any{"torch_facing_direction": d.Opposite().String()}})
+		wants = append(wants, blocks.Want{Dst: &e.deco.torches[d], Name: blockname.Torch,
+			Props: map[string]any{statename.TorchFacingDirection: d.Opposite().String()}})
 	}
 	if err := e.reg.Resolve(wants...); err != nil {
 		return err
@@ -667,7 +671,7 @@ func (e *End) gateway(r *region, x, y, z int32) {
 	}
 	if _, ok := r.index(x, y, z); ok && !r.hidden {
 		r.be = append(r.be, structure.BlockEntity{X: x, Y: y, Z: z, Data: map[string]any{
-			"id": "EndGateway", "x": x, "y": y, "z": z, "Age": int32(0),
+			nbtkey.ID: nbtkey.BlockEntityEndGateway, nbtkey.X: x, nbtkey.Y: y, nbtkey.Z: z, nbtkey.Age: int32(0),
 			"ExitPortal": []any{gatewayExit[0], gatewayExit[1], gatewayExit[2]},
 		}})
 	}
