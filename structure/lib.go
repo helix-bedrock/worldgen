@@ -8,6 +8,9 @@ import (
 	worldgen "github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BlockEntity is the Bedrock block entity data of one block, at a world
@@ -80,12 +83,12 @@ func NewLib(seed int64, reg *blocks.Registry) (*Lib, error) {
 		st, _ := reg.State(uint32(i))
 		l.names[i] = st.Name
 	}
-	l.air, _ = reg.Default("minecraft:air")
-	l.water, _ = reg.Default("minecraft:water")
-	l.flowingWater, _ = reg.Default("minecraft:flowing_water")
-	l.bedrock, _ = reg.Default("minecraft:bedrock")
-	l.lava, _ = reg.Default("minecraft:lava")
-	l.flowingLava, _ = reg.Default("minecraft:flowing_lava")
+	l.air, _ = reg.Default(blockname.Air)
+	l.water, _ = reg.Default(blockname.Water)
+	l.flowingWater, _ = reg.Default(blockname.FlowingWater)
+	l.bedrock, _ = reg.Default(blockname.Bedrock)
+	l.lava, _ = reg.Default(blockname.Lava)
+	l.flowingLava, _ = reg.Default(blockname.FlowingLava)
 	m := rand.NewMT(uint32(seed))
 	l.popA = m.Uint32()>>1 | 1
 	l.popB = m.Uint32()>>1 | 1
@@ -141,6 +144,6 @@ func (l *Lib) state(name string, props map[string]any) uint32 {
 // LootTableOf is the loot table a block entity's data names, empty when it
 // names none.
 func LootTableOf(d map[string]any) string {
-	lt, _ := d["LootTable"].(string)
+	lt, _ := d[nbtkey.LootTable].(string)
 	return lt
 }

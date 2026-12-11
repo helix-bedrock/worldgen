@@ -3,6 +3,10 @@ package structure
 import (
 	"strconv"
 	"strings"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Java to Bedrock block conversion for structure templates, as BDS does it
@@ -115,66 +119,66 @@ func javaBlockContains() [4][2]string {
 // Bedrock block name (suffix match for the families).
 func blockEntityID(name string) (string, bool) {
 	switch name {
-	case "minecraft:bed":
-		return "Bed", true
-	case "minecraft:bell":
-		return "Bell", true
-	case "minecraft:chest", "minecraft:trapped_chest":
-		return "Chest", true
-	case "minecraft:barrel":
-		return "Barrel", true
-	case "minecraft:furnace", "minecraft:lit_furnace":
-		return "Furnace", true
-	case "minecraft:blast_furnace":
-		return "BlastFurnace", true
-	case "minecraft:smoker":
-		return "Smoker", true
-	case "minecraft:flower_pot":
-		return "FlowerPot", true
-	case "minecraft:lectern":
-		return "Lectern", true
-	case "minecraft:brewing_stand":
-		return "BrewingStand", true
-	case "minecraft:cauldron":
-		return "Cauldron", true
-	case "minecraft:jukebox":
-		return "Jukebox", true
-	case "minecraft:hopper":
-		return "Hopper", true
-	case "minecraft:dispenser":
-		return "Dispenser", true
-	case "minecraft:dropper":
-		return "Dropper", true
-	case "minecraft:campfire", "minecraft:soul_campfire":
-		return "Campfire", true
-	case "minecraft:beehive", "minecraft:bee_nest":
-		return "Beehive", true
-	case "minecraft:mob_spawner":
-		return "MobSpawner", true
-	case "minecraft:noteblock":
-		return "Music", true
-	case "minecraft:enchanting_table":
-		return "EnchantTable", true
-	case "minecraft:standing_sign", "minecraft:wall_sign":
-		return "Sign", true
-	case "minecraft:standing_banner", "minecraft:wall_banner":
-		return "Banner", true
-	case "minecraft:skeleton_skull":
-		return "Skull", true
-	case "minecraft:decorated_pot":
-		return "DecoratedPot", true
-	case "minecraft:chiseled_bookshelf":
-		return "ChiseledBookshelf", true
-	case "minecraft:unpowered_comparator":
-		return "Comparator", true
-	case "minecraft:suspicious_sand", "minecraft:suspicious_gravel":
-		return "BrushableBlock", true
-	case "minecraft:trial_spawner":
-		return "TrialSpawner", true
-	case "minecraft:vault":
-		return "Vault", true
-	case "minecraft:ender_chest":
-		return "EnderChest", true
+	case blockname.Bed:
+		return nbtkey.BlockEntityBed, true
+	case blockname.Bell:
+		return nbtkey.BlockEntityBell, true
+	case blockname.Chest, blockname.TrappedChest:
+		return nbtkey.BlockEntityChest, true
+	case blockname.Barrel:
+		return nbtkey.BlockEntityBarrel, true
+	case blockname.Furnace, blockname.LitFurnace:
+		return nbtkey.BlockEntityFurnace, true
+	case blockname.BlastFurnace:
+		return nbtkey.BlockEntityBlastFurnace, true
+	case blockname.Smoker:
+		return nbtkey.BlockEntitySmoker, true
+	case blockname.FlowerPot:
+		return nbtkey.BlockEntityFlowerPot, true
+	case blockname.Lectern:
+		return nbtkey.BlockEntityLectern, true
+	case blockname.BrewingStand:
+		return nbtkey.BlockEntityBrewingStand, true
+	case blockname.Cauldron:
+		return nbtkey.BlockEntityCauldron, true
+	case blockname.Jukebox:
+		return nbtkey.BlockEntityJukebox, true
+	case blockname.Hopper:
+		return nbtkey.BlockEntityHopper, true
+	case blockname.Dispenser:
+		return nbtkey.BlockEntityDispenser, true
+	case blockname.Dropper:
+		return nbtkey.BlockEntityDropper, true
+	case blockname.Campfire, blockname.SoulCampfire:
+		return nbtkey.BlockEntityCampfire, true
+	case blockname.Beehive, blockname.BeeNest:
+		return nbtkey.BlockEntityBeehive, true
+	case blockname.MobSpawner:
+		return nbtkey.BlockEntityMobSpawner, true
+	case blockname.Noteblock:
+		return nbtkey.BlockEntityMusic, true
+	case blockname.EnchantingTable:
+		return nbtkey.BlockEntityEnchantTable, true
+	case blockname.StandingSign, blockname.WallSign:
+		return nbtkey.BlockEntitySign, true
+	case blockname.StandingBanner, blockname.WallBanner:
+		return nbtkey.BlockEntityBanner, true
+	case blockname.SkeletonSkull:
+		return nbtkey.BlockEntitySkull, true
+	case blockname.DecoratedPot:
+		return nbtkey.BlockEntityDecoratedPot, true
+	case blockname.ChiseledBookshelf:
+		return nbtkey.BlockEntityChiseledBookshelf, true
+	case blockname.UnpoweredComparator:
+		return nbtkey.BlockEntityComparator, true
+	case blockname.SuspiciousSand, blockname.SuspiciousGravel:
+		return nbtkey.BlockEntityBrushableBlock, true
+	case blockname.TrialSpawner:
+		return nbtkey.BlockEntityTrialSpawner, true
+	case blockname.Vault:
+		return nbtkey.BlockEntityVault, true
+	case blockname.EnderChest:
+		return nbtkey.BlockEntityEnderChest, true
 	}
 	return "", false
 }
@@ -214,20 +218,20 @@ func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[stri
 	if !ok {
 		switch {
 		case strings.HasSuffix(name, "_sign") && strings.Contains(name, "hanging"):
-			beID = "HangingSign"
+			beID = nbtkey.BlockEntityHangingSign
 		case strings.HasSuffix(name, "_sign"):
-			beID = "Sign"
+			beID = nbtkey.BlockEntitySign
 		case strings.HasSuffix(name, "_banner"):
-			beID = "Banner"
+			beID = nbtkey.BlockEntityBanner
 		case strings.HasSuffix(name, "_skull") || strings.HasSuffix(name, "_head"):
-			beID = "Skull"
+			beID = nbtkey.BlockEntitySkull
 		case strings.HasSuffix(name, "shulker_box"):
-			beID = "ShulkerBox"
+			beID = nbtkey.BlockEntityShulkerBox
 		default:
 			return nil
 		}
 	}
-	d := map[string]any{"id": beID, "x": x, "y": y, "z": z, "isMovable": uint8(1)}
+	d := map[string]any{nbtkey.ID: beID, nbtkey.X: x, nbtkey.Y: y, nbtkey.Z: z, nbtkey.IsMovable: uint8(1)}
 	if beID == "Bed" {
 		color := strings.TrimSuffix(strings.TrimPrefix(javaName, "minecraft:"), "_bed")
 		d["color"] = bedColor(color)
@@ -307,9 +311,6 @@ func leverDirection(p map[string]string) string {
 	}
 	return f
 }
-
-// stairCornerState is the Bedrock stair corner state.
-const stairCornerState = "minecraft:corner"
 
 // stairCorner is the Bedrock corner of a Java stair shape: the same names,
 // with straight called none.
@@ -452,41 +453,41 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			if strings.HasSuffix(target, "_door") && !strings.Contains(target, "trapdoor") {
 				// Doors: the legacy direction 0 was Java east and became
 				// "south" (block upgrade schema 1.21.60), a quarter turn.
-				setProp(props, "minecraft:cardinal_direction", RotateFacing(v, 1))
+				setProp(props, statename.CardinalDirection, RotateFacing(v, 1))
 			} else {
-				setProp(props, "minecraft:cardinal_direction", v)
+				setProp(props, statename.CardinalDirection, v)
 			}
-			setProp(props, "minecraft:facing_direction", v)
+			setProp(props, statename.MinecraftFacingDirection, v)
 			if f, ok := javaFacing(v); ok {
 				// A sideways end rod names the side it points away from.
 				if target == "end_rod" && f >= 2 {
 					f, _ = javaFacing(Opposite(v))
 				}
-				setProp(props, "facing_direction", f)
+				setProp(props, statename.FacingDirection, f)
 			}
 			// A wall torch's Java facing points away from its wall; Bedrock
 			// names the side it hangs on.
-			setProp(props, "torch_facing_direction", Opposite(v))
+			setProp(props, statename.TorchFacingDirection, Opposite(v))
 			switch {
 			case strings.HasSuffix(target, "_door"):
-				setProp(props, "direction", dirESWN(v))
+				setProp(props, statename.Direction, dirESWN(v))
 			case strings.HasSuffix(target, "stairs"):
-				setProp(props, "weirdo_direction", dirEWSN(v))
+				setProp(props, statename.WeirdoDirection, dirEWSN(v))
 			case strings.Contains(target, "trapdoor"):
-				setProp(props, "direction", dirEWSN(v))
+				setProp(props, statename.Direction, dirEWSN(v))
 			default:
-				setProp(props, "direction", dirSWNE(v))
+				setProp(props, statename.Direction, dirSWNE(v))
 			}
 		case "half":
 			top := v == "top" || v == "upper"
-			setProp(props, "upside_down_bit", top)
-			setProp(props, "upper_block_bit", top)
+			setProp(props, statename.UpsideDownBit, top)
+			setProp(props, statename.UpperBlockBit, top)
 			if v == "top" || v == "bottom" {
-				setProp(props, "minecraft:vertical_half", v)
+				setProp(props, statename.VerticalHalf, v)
 			}
 		case "type":
 			if v == "top" || v == "bottom" {
-				setProp(props, "minecraft:vertical_half", v)
+				setProp(props, statename.VerticalHalf, v)
 			}
 		case "north", "east", "south", "west":
 			// Panes, bars and fences (1.26: minecraft:connection_*); walls
@@ -501,92 +502,92 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 				setProp(props, "wall_connection_type_"+k, "none")
 			}
 		case "persistent":
-			setProp(props, "persistent_bit", v == "true")
+			setProp(props, statename.PersistentBit, v == "true")
 		case "attachment":
 			// Bells.
 			switch v {
 			case "floor":
-				setProp(props, "attachment", "standing")
+				setProp(props, statename.Attachment, statename.ValueStanding)
 			case "ceiling":
-				setProp(props, "attachment", "hanging")
+				setProp(props, statename.Attachment, statename.ValueHanging)
 			case "single_wall":
-				setProp(props, "attachment", "side")
+				setProp(props, statename.Attachment, statename.ValueSide)
 			case "double_wall":
-				setProp(props, "attachment", "multiple")
+				setProp(props, statename.Attachment, statename.ValueMultiple)
 			}
 		case "shape":
 			// A stair's corner has been its own state since 1.26.50. BDS
 			// 1.26.60 converts Java's shape by name, straight
 			// becoming none; without it every template stair was straight.
-			setProp(props, stairCornerState, stairCorner(v))
+			setProp(props, statename.Corner, stairCorner(v))
 		case "axis":
-			setProp(props, "pillar_axis", v)
+			setProp(props, statename.PillarAxis, v)
 		case "part":
-			setProp(props, "head_piece_bit", v == "head")
+			setProp(props, statename.HeadPieceBit, v == "head")
 		case "open":
-			setProp(props, "open_bit", v == "true")
+			setProp(props, statename.OpenBit, v == "true")
 		case "hinge":
-			setProp(props, "door_hinge_bit", v == "right")
+			setProp(props, statename.DoorHingeBit, v == "right")
 		case "occupied":
-			setProp(props, "occupied_bit", v == "true")
+			setProp(props, statename.OccupiedBit, v == "true")
 		case "powered":
-			setProp(props, "powered_bit", v == "true")
+			setProp(props, statename.PoweredBit, v == "true")
 		case "lit":
-			setProp(props, "lit", v == "true")
+			setProp(props, statename.Lit, v == "true")
 		case "hanging":
 			// Lanterns and chains hung from a ceiling.
-			setProp(props, "hanging", v == "true")
+			setProp(props, statename.Hanging, v == "true")
 		case "attached":
-			setProp(props, "attached_bit", v == "true")
+			setProp(props, statename.AttachedBit, v == "true")
 		case "has_bottle_0":
-			setProp(props, "brewing_stand_slot_a_bit", v == "true")
+			setProp(props, statename.BrewingStandSlotABit, v == "true")
 		case "has_bottle_1":
-			setProp(props, "brewing_stand_slot_b_bit", v == "true")
+			setProp(props, statename.BrewingStandSlotBBit, v == "true")
 		case "has_bottle_2":
-			setProp(props, "brewing_stand_slot_c_bit", v == "true")
+			setProp(props, statename.BrewingStandSlotCBit, v == "true")
 		case "age", "level", "layers", "rotation", "pickles", "bites", "moisture", "candles":
 			if n64, err := strconv.ParseInt(v, 10, 32); err == nil {
 				n := int32(n64)
 				switch k {
 				case "age":
-					setProp(props, "age", n)
-					setProp(props, "growth", n)
+					setProp(props, statename.Age, n)
+					setProp(props, statename.Growth, n)
 				case "level":
-					setProp(props, "fill_level", n)
+					setProp(props, statename.FillLevel, n)
 				case "layers":
-					setProp(props, "height", n-1)
+					setProp(props, statename.Height, n-1)
 				case "rotation":
-					setProp(props, "ground_sign_direction", n)
+					setProp(props, statename.GroundSignDirection, n)
 				case "pickles":
-					setProp(props, "cluster_count", n-1)
+					setProp(props, statename.ClusterCount, n-1)
 				case "bites":
-					setProp(props, "bite_counter", n)
+					setProp(props, statename.BiteCounter, n)
 				case "moisture":
-					setProp(props, "moisturized_amount", n)
+					setProp(props, statename.MoisturizedAmount, n)
 				case "candles":
-					setProp(props, "candles", n-1)
+					setProp(props, statename.Candles, n-1)
 				}
 			}
 		}
 	}
 	if f, ok := st.Props["facing"]; !ok || f == "up" {
-		setProp(props, "torch_facing_direction", "top")
+		setProp(props, statename.TorchFacingDirection, statename.ValueTop)
 	}
 	// Floor and ceiling buttons point up and down; facing only turns them.
 	if strings.HasSuffix(target, "button") {
 		switch st.Props["face"] {
 		case "floor":
-			setProp(props, "facing_direction", int32(1))
+			setProp(props, statename.FacingDirection, int32(1))
 		case "ceiling":
-			setProp(props, "facing_direction", int32(0))
+			setProp(props, statename.FacingDirection, int32(0))
 		}
 	}
 	if liquidDepth > 0 {
-		setProp(props, "liquid_depth", liquidDepth)
+		setProp(props, statename.LiquidDepth, liquidDepth)
 	}
 	if target == "lever" {
-		setProp(props, "lever_direction", leverDirection(st.Props))
-		setProp(props, "open_bit", st.Props["powered"] == "true")
+		setProp(props, statename.LeverDirection, leverDirection(st.Props))
+		setProp(props, statename.OpenBit, st.Props["powered"] == "true")
 	}
 	id, ok := l.reg.Lookup(full, props)
 	if !ok {

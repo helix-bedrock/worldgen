@@ -12,6 +12,9 @@ import (
 
 	worldgen "github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // ApplyRules runs a template's block rules on one block about to be placed
@@ -380,20 +383,20 @@ func (h *houseScan) name(p [3]int32) string {
 	if n, ok := h.names[p]; ok {
 		return n
 	}
-	return "minecraft:air"
+	return blockname.Air
 }
 
 // air reports whether p is air, cave air or structure void.
 func (h *houseScan) air(p [3]int32) bool {
 	n := h.name(p)
-	return n == "minecraft:air" || n == "minecraft:structure_void" || n == "minecraft:cave_air"
+	return n == blockname.Air || n == blockname.StructureVoid || n == "minecraft:cave_air"
 }
 
 // solid is a full block a chest may stand on or against: no glass,
 // doors, beds, plants, crops or structure markers.
 func (h *houseScan) solid(p [3]int32) bool {
 	n := h.name(p)
-	if h.air(p) || n == "minecraft:jigsaw" || n == "minecraft:structure_block" || n == "minecraft:farmland" {
+	if h.air(p) || n == blockname.Jigsaw || n == blockname.StructureBlock || n == blockname.Farmland {
 		return false
 	}
 	for _, s := range notSolidParts() {
@@ -719,7 +722,7 @@ func (l *Lib) Template(path string) *JigsawTemplate {
 		jt = &JigsawTemplate{Template: tpl}
 		for _, b := range tpl.Blocks {
 			st := tpl.Palette[b.State]
-			if st.Name != "minecraft:jigsaw" {
+			if st.Name != blockname.Jigsaw {
 				continue
 			}
 			jb := JigsawBlock{Pos: b.Pos, Facing: st.Props["facing"]}
@@ -868,7 +871,7 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 		st := t.Palette[b.State]
 		cs := conv[b.State]
 		switch st.Name {
-		case "minecraft:jigsaw":
+		case blockname.Jigsaw:
 			fs, _ := b.NBT["final_state"].(string)
 			if t.Bedrock {
 				// A name that is no Bedrock block places air, as the
@@ -881,9 +884,9 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 			} else {
 				cs = l.ParseFinalState(fs, rot)
 			}
-		case "minecraft:structure_block", "minecraft:structure_void":
+		case blockname.StructureBlock, blockname.StructureVoid:
 			// Data markers are handled by the element, not placed.
-			if st.Name == "minecraft:structure_void" {
+			if st.Name == blockname.StructureVoid {
 				continue
 			}
 			// A data marker names the mob placed there (the village
@@ -901,7 +904,7 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 		world := w.Block(x, y, z)
 		switch {
 		case len(p.Element.Rules) == 0:
-		case p.Element.Legacy && st.Name == "minecraft:jigsaw":
+		case p.Element.Legacy && st.Name == blockname.Jigsaw:
 			// A jigsaw's final state is placed apart from the template's
 			// blocks, its rules tested on a random of its own made from the
 			// same seed.
@@ -925,12 +928,12 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 			be := BlockEntity{X: x, Y: y, Z: z, Data: d}
 			if loot != "" {
 				be.LootTable = loot
-				d["LootTable"] = loot
-				d["LootTableSeed"] = int32(PositionSeed(l.seed, x, y, z))
+				d[nbtkey.LootTable] = loot
+				d[nbtkey.LootTableSeed] = int32(PositionSeed(l.seed, x, y, z))
 			} else if lt := TemplateLootTable(b.NBT); lt != "" {
 				be.LootTable = lt
-				d["LootTable"] = lt
-				d["LootTableSeed"] = int32(PositionSeed(l.seed, x, y, z))
+				d[nbtkey.LootTable] = lt
+				d[nbtkey.LootTableSeed] = int32(PositionSeed(l.seed, x, y, z))
 			}
 			w.Entity(be)
 		}
@@ -941,7 +944,7 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 // Bedrock path: Java's "minecraft:chests/ruined_portal" is
 // "loot_tables/chests/ruined_portal.json". Empty when it names none.
 func TemplateLootTable(nbt map[string]any) string {
-	lt, _ := nbt["LootTable"].(string)
+	lt, _ := nbt[nbtkey.LootTable].(string)
 	if lt == "" {
 		return ""
 	}

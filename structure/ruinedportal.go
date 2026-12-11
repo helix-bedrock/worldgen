@@ -3,6 +3,10 @@ package structure
 import (
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Ruined portals, written from BDS 1.26.52:
@@ -146,12 +150,12 @@ func portalSpread() [14]float32 {
 // portalFullStone reports the full stone blocks.
 func portalFullStone(name string) bool {
 	switch name {
-	case "minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:cracked_stone_bricks",
-		"minecraft:chiseled_stone_bricks", "minecraft:smooth_stone_double_slab",
-		"minecraft:sandstone_double_slab", "minecraft:petrified_oak_double_slab",
-		"minecraft:cobblestone_double_slab", "minecraft:brick_double_slab",
-		"minecraft:stone_brick_double_slab", "minecraft:quartz_double_slab",
-		"minecraft:nether_brick_double_slab", "minecraft:oak_double_slab", "minecraft:stone":
+	case blockname.StoneBricks, blockname.MossyStoneBricks, blockname.CrackedStoneBricks,
+		blockname.ChiseledStoneBricks, blockname.SmoothStoneDoubleSlab,
+		blockname.SandstoneDoubleSlab, blockname.PetrifiedOakDoubleSlab,
+		blockname.CobblestoneDoubleSlab, blockname.BrickDoubleSlab,
+		blockname.StoneBrickDoubleSlab, blockname.QuartzDoubleSlab,
+		blockname.NetherBrickDoubleSlab, blockname.OakDoubleSlab, blockname.Stone:
 		return true
 	}
 	return false
@@ -160,9 +164,9 @@ func portalFullStone(name string) bool {
 // portalSlabs reports the slabs.
 func portalSlabs(name string) bool {
 	switch name {
-	case "minecraft:smooth_stone_slab", "minecraft:sandstone_slab", "minecraft:petrified_oak_slab",
-		"minecraft:cobblestone_slab", "minecraft:brick_slab", "minecraft:stone_brick_slab",
-		"minecraft:quartz_slab", "minecraft:nether_brick_slab", "minecraft:oak_slab":
+	case blockname.SmoothStoneSlab, blockname.SandstoneSlab, blockname.PetrifiedOakSlab,
+		blockname.CobblestoneSlab, blockname.BrickSlab, blockname.StoneBrickSlab,
+		blockname.QuartzSlab, blockname.NetherBrickSlab, blockname.OakSlab:
 		return true
 	}
 	return false
@@ -171,11 +175,11 @@ func portalSlabs(name string) bool {
 // portalWalls reports the walls.
 func portalWalls(name string) bool {
 	switch name {
-	case "minecraft:cobblestone_wall", "minecraft:mossy_cobblestone_wall", "minecraft:granite_wall",
-		"minecraft:diorite_wall", "minecraft:andesite_wall", "minecraft:sandstone_wall",
-		"minecraft:brick_wall", "minecraft:stone_brick_wall", "minecraft:mossy_stone_brick_wall",
-		"minecraft:nether_brick_wall", "minecraft:end_stone_brick_wall", "minecraft:prismarine_wall",
-		"minecraft:red_sandstone_wall", "minecraft:red_nether_brick_wall":
+	case blockname.CobblestoneWall, blockname.MossyCobblestoneWall, blockname.GraniteWall,
+		blockname.DioriteWall, blockname.AndesiteWall, blockname.SandstoneWall,
+		blockname.BrickWall, blockname.StoneBrickWall, blockname.MossyStoneBrickWall,
+		blockname.NetherBrickWall, blockname.EndStoneBrickWall, blockname.PrismarineWall,
+		blockname.RedSandstoneWall, blockname.RedNetherBrickWall:
 		return true
 	}
 	return false
@@ -443,7 +447,7 @@ func (l *Lib) portalTemplate(s *portalSim, r *rand.MT, jt *JigsawTemplate, ox, o
 	for _, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		switch st.Name {
-		case "minecraft:structure_block", "minecraft:jigsaw", "minecraft:structure_void":
+		case blockname.StructureBlock, blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		cs := conv[tb.State]
@@ -459,15 +463,15 @@ func (l *Lib) portalTemplate(s *portalSim, r *rand.MT, jt *JigsawTemplate, ox, o
 		id, name := cs.ID, l.BlockName(cs.ID)
 		below := wet && y < s.w.Sea
 		if id == l.air && below {
-			id, name = l.water, "minecraft:water"
+			id, name = l.water, blockname.Water
 		}
 		water := l.holdsLiquid[name] && (below || cs.Water)
 		be := l.BlockEntityFor(id, st.Name, x, y, z)
-		if be != nil && be["id"] == "Chest" {
+		if be != nil && be[nbtkey.ID] == nbtkey.BlockEntityChest {
 			if lt := TemplateLootTable(tb.NBT); lt != "" {
-				be["LootTable"] = lt
+				be[nbtkey.LootTable] = lt
 			}
-			be["LootTableSeed"] = int32(r.Uint32() >> 1)
+			be[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)
 		}
 		s.put(x, y, z, id, water, be)
 	}
@@ -503,34 +507,34 @@ func (l *Lib) agePortal(s *portalSim, r *rand.MT, bb Box, ids portalIDs, moss fl
 				switch {
 				case s.w.Nether && portalFullStone(name):
 					switch name {
-					case "minecraft:stone":
-						st := l.portalStairs(r, "minecraft:polished_blackstone_stairs")
+					case blockname.Stone:
+						st := l.portalStairs(r, blockname.PolishedBlackstoneStairs)
 						s.place(x, y, z, [2]uint32{ids.blackstone, st}[r.IntN(2)])
-					case "minecraft:chiseled_stone_bricks":
+					case blockname.ChiseledStoneBricks:
 						s.place(x, y, z, ids.chiseledBlackstone)
 					default:
-						st := l.portalStairs(r, "minecraft:polished_blackstone_brick_stairs")
+						st := l.portalStairs(r, blockname.PolishedBlackstoneBrickStairs)
 						bricks := [3]uint32{ids.blackBricks, ids.crackedBlackBricks, st}
 						s.place(x, y, z, bricks[r.IntN(int32(len(bricks)))])
 					}
 				case portalFullStone(name):
 					if r.Float() >= ageStoneChance {
-						normal := [2]uint32{ids.cracked, l.portalStairs(r, "minecraft:stone_brick_stairs")}
-						mossy := [2]uint32{ids.mossyBricks, l.portalStairs(r, "minecraft:mossy_stone_brick_stairs")}
+						normal := [2]uint32{ids.cracked, l.portalStairs(r, blockname.StoneBrickStairs)}
+						mossy := [2]uint32{ids.mossyBricks, l.portalStairs(r, blockname.MossyStoneBrickStairs)}
 						s.place(x, y, z, portalPick(r, moss, normal, mossy))
 					}
-				case name == "minecraft:stone_brick_stairs":
+				case name == blockname.StoneBrickStairs:
 					st, _ := l.reg.State(b)
 					f := r.Float()
 					switch {
 					case s.w.Nether && f < stairsAgeChance:
-						s.place(x, y, z, l.state("minecraft:polished_blackstone_brick_stairs", map[string]any{
-							"weirdo_direction": st.Props["weirdo_direction"], "upside_down_bit": st.Props["upside_down_bit"]}))
+						s.place(x, y, z, l.state(blockname.PolishedBlackstoneBrickStairs, map[string]any{
+							statename.WeirdoDirection: st.Props[statename.WeirdoDirection], statename.UpsideDownBit: st.Props[statename.UpsideDownBit]}))
 					case s.w.Nether:
 						s.place(x, y, z, ids.blackSlab)
 					case f >= stairsAgeChance:
-						ms := l.state("minecraft:mossy_stone_brick_stairs", map[string]any{
-							"weirdo_direction": st.Props["weirdo_direction"], "upside_down_bit": st.Props["upside_down_bit"]})
+						ms := l.state(blockname.MossyStoneBrickStairs, map[string]any{
+							statename.WeirdoDirection: st.Props[statename.WeirdoDirection], statename.UpsideDownBit: st.Props[statename.UpsideDownBit]})
 						s.place(x, y, z, portalPick(r, moss, [2]uint32{ids.stoneSlab, ids.brickSlab}, [2]uint32{ms, ids.slabMossy}))
 					}
 				case portalSlabs(name):
@@ -547,7 +551,7 @@ func (l *Lib) agePortal(s *portalSim, r *rand.MT, bb Box, ids portalIDs, moss fl
 					case moss > r.Float():
 						s.place(x, y, z, ids.wallMossy)
 					}
-				case name == "minecraft:iron_bars":
+				case name == blockname.IronBars:
 					if s.w.Nether {
 						s.place(x, y, z, ids.chain)
 					}
@@ -555,7 +559,7 @@ func (l *Lib) agePortal(s *portalSim, r *rand.MT, bb Box, ids portalIDs, moss fl
 					if !cold && r.Float() < magmaChance {
 						s.place(x, y, z, ids.magma)
 					}
-				case name == "minecraft:obsidian":
+				case name == blockname.Obsidian:
 					if r.Float() < cryingChance {
 						s.place(x, y, z, ids.crying)
 					}
@@ -568,7 +572,7 @@ func (l *Lib) agePortal(s *portalSim, r *rand.MT, bb Box, ids portalIDs, moss fl
 					case r.Float() < lavaMagma:
 						s.place(x, y, z, ids.magma)
 					}
-				case name == "minecraft:gold_block":
+				case name == blockname.GoldBlock:
 					if r.Float() < goldVanish {
 						id := l.air
 						for _, n := range [5][3]int32{{x - 1, y, z}, {x + 1, y, z}, {x, y, z - 1}, {x, y, z + 1}, {x, y + 1, z}} {
@@ -634,7 +638,7 @@ func (l *Lib) vanillaDefault(name string) uint32 {
 func (l *Lib) portalStairs(r *rand.MT, name string) uint32 {
 	d := r.IntN(quarterTurns)
 	up := r.Float() < stairsUpChance
-	return l.state(name, map[string]any{"weirdo_direction": d, "upside_down_bit": up})
+	return l.state(name, map[string]any{statename.WeirdoDirection: d, statename.UpsideDownBit: up})
 }
 
 // portalPick draws one of normal or, with chance moss, one of mossy.

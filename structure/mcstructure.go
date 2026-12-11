@@ -10,6 +10,10 @@ import (
 	"strconv"
 
 	"github.com/helix-bedrock/worldgen/blocks"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // MCStructure is a Bedrock .mcstructure template (the format BDS's own
@@ -71,7 +75,7 @@ func (l *Lib) LoadMCStructure(path string) (*MCStructure, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcstructure %s: %w", path, err)
 	}
-	size, ok := IntList(root["size"], 3)
+	size, ok := IntList(root[nbtkey.Size], 3)
 	if !ok {
 		return nil, fmt.Errorf("mcstructure %s: bad size", path)
 	}
@@ -81,7 +85,7 @@ func (l *Lib) LoadMCStructure(path string) (*MCStructure, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcstructure %s: %w", path, err)
 	}
-	layers, _ := st["block_indices"].([]any)
+	layers, _ := st[nbtkey.BlockIndices].([]any)
 	if len(layers) == 0 {
 		return nil, fmt.Errorf("mcstructure %s: no block indices", path)
 	}
@@ -90,15 +94,15 @@ func (l *Lib) LoadMCStructure(path string) (*MCStructure, error) {
 	if len(idx) != n {
 		return nil, fmt.Errorf("mcstructure %s: %d block indices for %d cells", path, len(idx), n)
 	}
-	pal, _ := st["palette"].(map[string]any)
-	def, _ := pal["default"].(map[string]any)
-	list, _ := def["block_palette"].([]any)
+	pal, _ := st[nbtkey.Palette].(map[string]any)
+	def, _ := pal[nbtkey.DefaultPalette].(map[string]any)
+	list, _ := def[nbtkey.BlockPalette].([]any)
 	states := make([]uint32, len(list))
 	for i, e := range list {
 		states[i] = VoidCell
 		m, _ := e.(map[string]any)
-		name, _ := m["name"].(string)
-		props, _ := m["states"].(map[string]any)
+		name, _ := m[nbtkey.BlockName].(string)
+		props, _ := m[nbtkey.States].(map[string]any)
 		if props == nil {
 			props = map[string]any{}
 		}
@@ -116,7 +120,7 @@ func (l *Lib) LoadMCStructure(path string) (*MCStructure, error) {
 	if len(layers) > 1 {
 		t.wet = wetCells(layers[1], list, n)
 	}
-	pos, _ := def["block_position_data"].(map[string]any)
+	pos, _ := def[nbtkey.BlockPositionData].(map[string]any)
 	t.Extras = cellExtras(pos, t.Size, n)
 	return t, nil
 }
@@ -132,8 +136,8 @@ func wetCells(layer any, palette []any, n int) []uint64 {
 	water := make([]bool, len(palette))
 	for i, e := range palette {
 		m, _ := e.(map[string]any)
-		name, _ := m["name"].(string)
-		water[i] = name == "minecraft:water" || name == "minecraft:flowing_water"
+		name, _ := m[nbtkey.BlockName].(string)
+		water[i] = name == blockname.Water || name == blockname.FlowingWater
 	}
 	var wet []uint64
 	for i, v := range idx {
@@ -161,7 +165,7 @@ func cellExtras(pos map[string]any, size [3]int32, n int) []CellExtra {
 		}
 		i := int32(i64)
 		e := CellExtra{X: i / (size[1] * size[2]), Y: i / size[2] % size[1], Z: i % size[2]}
-		e.Entity, _ = d["block_entity_data"].(map[string]any)
+		e.Entity, _ = d[nbtkey.BlockEntityData].(map[string]any)
 		ticks, _ := d["tick_queue_data"].([]any)
 		for _, tv := range ticks {
 			if tm, ok := tv.(map[string]any); ok {
@@ -196,13 +200,13 @@ func mcStructureBody(root map[string]any) (map[string]any, error) {
 	}
 	switch comp {
 	case 0:
-		st, ok := root["structure"].(map[string]any)
+		st, ok := root[nbtkey.Structure].(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("no structure compound")
 		}
 		return st, nil
 	case 1:
-		raw, ok := root["structure"].([]byte)
+		raw, ok := root[nbtkey.Structure].([]byte)
 		if !ok || len(raw) == 0 {
 			return nil, fmt.Errorf("invalid zlib-compressed structure")
 		}
@@ -248,7 +252,7 @@ func (l *Lib) loadMCTemplate(path string) (*Template, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcstructure %s: %w", path, err)
 	}
-	size, ok := IntList(root["size"], 3)
+	size, ok := IntList(root[nbtkey.Size], 3)
 	if !ok {
 		return nil, fmt.Errorf("mcstructure %s: bad size", path)
 	}
@@ -258,7 +262,7 @@ func (l *Lib) loadMCTemplate(path string) (*Template, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcstructure %s: %w", path, err)
 	}
-	layers, _ := st["block_indices"].([]any)
+	layers, _ := st[nbtkey.BlockIndices].([]any)
 	if len(layers) == 0 {
 		return nil, fmt.Errorf("mcstructure %s: no block indices", path)
 	}
@@ -266,25 +270,25 @@ func (l *Lib) loadMCTemplate(path string) (*Template, error) {
 	if len(idx) != int(t.Size[0]*t.Size[1]*t.Size[2]) {
 		return nil, fmt.Errorf("mcstructure %s: %d block indices for size %v", path, len(idx), t.Size)
 	}
-	pal, _ := st["palette"].(map[string]any)
-	def, _ := pal["default"].(map[string]any)
-	list, _ := def["block_palette"].([]any)
+	pal, _ := st[nbtkey.Palette].(map[string]any)
+	def, _ := pal[nbtkey.DefaultPalette].(map[string]any)
+	list, _ := def[nbtkey.BlockPalette].([]any)
 	for _, e := range list {
 		m, _ := e.(map[string]any)
-		name, _ := m["name"].(string)
-		props, _ := m["states"].(map[string]any)
+		name, _ := m[nbtkey.BlockName].(string)
+		props, _ := m[nbtkey.States].(map[string]any)
 		ts := TemplateState{Name: name, Props: map[string]string{}}
-		if name == "minecraft:jigsaw" {
+		if name == blockname.Jigsaw {
 			// VERIFY: the rotation state read as the top, north first;
 			// the bastion's mob jigsaws are rollable, so it is unused.
-			f, r := NBTInt(props["facing_direction"]), NBTInt(props["rotation"])
+			f, r := NBTInt(props[statename.FacingDirection]), NBTInt(props[statename.Rotation])
 			if facings := mcJigsawFacing(); f >= 0 && f < int32(len(facings)) {
 				ts.Props["orientation"] = facings[f] + "_" + Horizontal()[r&3]
 			}
 		}
 		t.Palette = append(t.Palette, ts)
 	}
-	pos, _ := def["block_position_data"].(map[string]any)
+	pos, _ := def[nbtkey.BlockPositionData].(map[string]any)
 	for i, v := range idx {
 		k, ok := v.(int32)
 		if !ok || k < 0 || int(k) >= len(t.Palette) {
@@ -295,7 +299,7 @@ func (l *Lib) loadMCTemplate(path string) (*Template, error) {
 		z := int32(i) % t.Size[2]
 		b := TemplateBlock{Pos: [3]int32{x, y, z}, State: k}
 		if d, ok := pos[strconv.Itoa(i)].(map[string]any); ok {
-			b.NBT, _ = d["block_entity_data"].(map[string]any)
+			b.NBT, _ = d[nbtkey.BlockEntityData].(map[string]any)
 		}
 		t.Blocks = append(t.Blocks, b)
 	}
