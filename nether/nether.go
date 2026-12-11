@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/worldgen/noise"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Nether dimensions.
@@ -65,7 +67,7 @@ type Nether struct {
 	surfNoise                    surfaceNoises
 
 	deco         decoIDs
-	basaltStates []bool // by state: any basalt
+	basaltStates []bool  // by state: any basalt
 	support      []uint8 // by state: the faces that hold a block (blocks.Support)
 	blockSolid   []bool  // by state: the block's own solid flag
 	regions      sync.Pool
@@ -119,13 +121,13 @@ func New(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, opts ...O
 	}
 	n := &Nether{seed: seed, reg: reg}
 	for _, b := range []blockTarget{
-		{&n.ids.air, blockAir},
-		{&n.ids.netherrack, blockNetherrack},
-		{&n.ids.lava, blockLava},
-		{&n.ids.bedrock, "minecraft:bedrock"},
-		{&n.ids.water, blockWater},
-		{&n.ids.flowingWater, blockFlowingWater},
-		{&n.ids.flowingLava, blockFlowingLava},
+		{&n.ids.air, blockname.Air},
+		{&n.ids.netherrack, blockname.Netherrack},
+		{&n.ids.lava, blockname.Lava},
+		{&n.ids.bedrock, blockname.Bedrock},
+		{&n.ids.water, blockname.Water},
+		{&n.ids.flowingWater, blockname.FlowingWater},
+		{&n.ids.flowingLava, blockname.FlowingLava},
 	} {
 		id, ok := reg.Default(b.name)
 		if !ok {

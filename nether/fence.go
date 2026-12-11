@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"github.com/helix-bedrock/worldgen/blocks"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 func errMissing(name string) error {
@@ -35,7 +37,7 @@ func (n *Nether) loadFences() error {
 		if !ok {
 			continue
 		}
-		if s.Name == netherBrickFence {
+		if s.Name == blockname.NetherBrickFence {
 			n.fenceJoin[i] = joinNetherFence
 		}
 	}
@@ -44,9 +46,9 @@ func (n *Nether) loadFences() error {
 		for i, side := range fenceSides() {
 			props["minecraft:connection_"+side.name] = mask>>i&1 == 1
 		}
-		id, ok := n.reg.Lookup(netherBrickFence, props)
+		id, ok := n.reg.Lookup(blockname.NetherBrickFence, props)
 		if !ok {
-			return errMissing(netherBrickFence)
+			return errMissing(blockname.NetherBrickFence)
 		}
 		n.nb.fences[mask] = id
 	}
@@ -84,66 +86,6 @@ func (n *Nether) connectFences(c *Chunk, cx, cz int32, near func(cx, cz int32) *
 		c.Blocks[i] = uint16(n.nb.fences[mask])
 	}
 }
-
-// Block names the Nether loads more than once.
-const (
-	// netherBrickFence is the nether brick fence.
-	netherBrickFence = "minecraft:nether_brick_fence"
-	// blockAir is air.
-	blockAir = "minecraft:air"
-	// blockLava is still lava.
-	blockLava = "minecraft:lava"
-	// blockFlowingLava is flowing lava.
-	blockFlowingLava = "minecraft:flowing_lava"
-	// blockWater is still water.
-	blockWater = "minecraft:water"
-	// blockFlowingWater is flowing water.
-	blockFlowingWater = "minecraft:flowing_water"
-	// blockFire is fire.
-	blockFire = "minecraft:fire"
-	// blockSoulFire is soul fire.
-	blockSoulFire = "minecraft:soul_fire"
-	// blockSoulSand is soul sand.
-	blockSoulSand = "minecraft:soul_sand"
-	// blockBasalt is basalt.
-	blockBasalt = "minecraft:basalt"
-	// blockNetherrack is netherrack.
-	blockNetherrack = "minecraft:netherrack"
-	// blockNetherWart is the nether wart block.
-	blockNetherWart = "minecraft:nether_wart_block"
-	// blockWarpedWart is the warped wart block.
-	blockWarpedWart = "minecraft:warped_wart_block"
-	// blockWeepingVines is weeping vines.
-	blockWeepingVines = "minecraft:weeping_vines"
-	// blockTwistingVines is twisting vines.
-	blockTwistingVines = "minecraft:twisting_vines"
-	// blockChest is the chest.
-	blockChest = "minecraft:chest"
-	// blockNetherBrickStairs is the nether brick stairs.
-	blockNetherBrickStairs = "minecraft:nether_brick_stairs"
-	// blockBoneBlock is the bone block.
-	blockBoneBlock = "minecraft:bone_block"
-	// blockDirt is dirt.
-	blockDirt = "minecraft:dirt"
-	// blockCoarseDirt is coarse dirt.
-	blockCoarseDirt = "minecraft:coarse_dirt"
-	// blockGrass is the grass block.
-	blockGrass = "minecraft:grass_block"
-	// blockCrimsonFungus is the crimson fungus.
-	blockCrimsonFungus = "minecraft:crimson_fungus"
-	// blockWarpedFungus is the warped fungus.
-	blockWarpedFungus = "minecraft:warped_fungus"
-	// blockCrimsonRoots is crimson roots.
-	blockCrimsonRoots = "minecraft:crimson_roots"
-	// blockWarpedRoots is warped roots.
-	blockWarpedRoots = "minecraft:warped_roots"
-	// blockNetherSprouts is nether sprouts.
-	blockNetherSprouts = "minecraft:nether_sprouts"
-	// blockBrownMushroom is the brown mushroom.
-	blockBrownMushroom = "minecraft:brown_mushroom"
-	// blockRedMushroom is the red mushroom.
-	blockRedMushroom = "minecraft:red_mushroom"
-)
 
 // fenceView reads the blocks around a chunk being connected, asking for
 // each decorated neighbour at most once.

@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	worldgen "github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -86,7 +87,7 @@ func (n *Nether) loadPlantScatter(id string) (*plantScatter, error) {
 	if err := readFeature(f.Places, &sb); err != nil {
 		return nil, err
 	}
-	if len(sb.F.MayReplace) != 1 || sb.F.MayReplace[0] != blockAir {
+	if len(sb.F.MayReplace) != 1 || sb.F.MayReplace[0] != blockname.Air {
 		return nil, fmt.Errorf("worldgen: feature %s: may_replace %v not supported", f.Places, sb.F.MayReplace)
 	}
 	if p.block, ok = n.reg.Lookup(sb.F.Places.Name, sb.F.Places.States); !ok {

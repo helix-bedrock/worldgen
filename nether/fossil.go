@@ -7,6 +7,9 @@ import (
 	worldgen "github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // netherFossilCount is the number of templates, nether_fossils/fossil_1 to
@@ -55,9 +58,9 @@ func (n *Nether) loadFossils() error {
 			}
 			st := tpl.Palette[b.State]
 			switch st.Name {
-			case blockAir:
+			case blockname.Air:
 				continue
-			case blockBoneBlock:
+			case blockname.BoneBlock:
 			default:
 				return fmt.Errorf("worldgen: %s: block %s not supported", path, st.Name)
 			}
@@ -69,14 +72,14 @@ func (n *Nether) loadFossils() error {
 		}
 	}
 	for i, a := range []string{"x", "y", "z"} {
-		id, ok := n.reg.Lookup(blockBoneBlock, map[string]any{"pillar_axis": a})
+		id, ok := n.reg.Lookup(blockname.BoneBlock, map[string]any{statename.PillarAxis: a})
 		if !ok {
 			return fmt.Errorf("worldgen: bone block with axis %s missing from the block list", a)
 		}
 		f.bone[i] = id
 	}
-	for i, d := range []string{"south", "west", "north", "east"} {
-		id, ok := n.reg.Lookup("minecraft:dried_ghast", map[string]any{"minecraft:cardinal_direction": d})
+	for i, d := range []string{statename.ValueSouth, statename.ValueWest, statename.ValueNorth, statename.ValueEast} {
+		id, ok := n.reg.Lookup(blockname.DriedGhast, map[string]any{statename.CardinalDirection: d})
 		if !ok {
 			return fmt.Errorf("worldgen: dried ghast facing %s missing from the block list", d)
 		}

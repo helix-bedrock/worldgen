@@ -3,6 +3,7 @@ package nether
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/worldgen/blocks"
 )
 
@@ -36,7 +37,7 @@ func TestSupportRules(t *testing.T) {
 		}
 	}
 	// A fence joins the face of stairs that is their back.
-	stairs := look(blockNetherBrickStairs, map[string]any{"minecraft:corner": "none", "upside_down_bit": uint8(0), "weirdo_direction": int32(2)})
+	stairs := look(blockname.NetherBrickStairs, map[string]any{"minecraft:corner": "none", "upside_down_bit": uint8(0), "weirdo_direction": int32(2)})
 	if n.support[stairs]&(1<<blocks.FaceSouth) == 0 || n.support[stairs]&(1<<blocks.FaceNorth) != 0 {
 		t.Errorf("stairs facing 2: faces %06b, want the south face", n.support[stairs])
 	}

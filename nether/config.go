@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -491,8 +492,8 @@ func (n *Nether) finishChunk(c *Chunk) {
 		}
 		be.Data = maps.Clone(be.Data)
 		be.LootTable = to
-		if _, ok := be.Data["LootTable"]; ok {
-			be.Data["LootTable"] = to
+		if _, ok := be.Data[nbtkey.LootTable]; ok {
+			be.Data[nbtkey.LootTable] = to
 		}
 	}
 }

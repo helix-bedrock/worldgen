@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	worldgen "github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -90,8 +91,8 @@ func (n *Nether) loadCarver() error {
 	// BDS compares block types: lava (its liquid states included) stops a
 	// step; netherrack, dirt, coarse dirt and grass blocks are cut.
 	cuts := map[string]bool{
-		blockNetherrack: true, blockDirt: true,
-		blockCoarseDirt: true, blockGrass: true,
+		blockname.Netherrack: true, blockname.Dirt: true,
+		blockname.CoarseDirt: true, blockname.GrassBlock: true,
 	}
 	cv.lava = make([]bool, n.reg.Len())
 	cv.cuts = make([]bool, n.reg.Len())
@@ -100,7 +101,7 @@ func (n *Nether) loadCarver() error {
 		if !ok {
 			continue
 		}
-		cv.lava[i] = s.Name == blockLava || s.Name == blockFlowingLava
+		cv.lava[i] = s.Name == blockname.Lava || s.Name == blockname.FlowingLava
 		cv.cuts[i] = cuts[s.Name]
 	}
 	return nil

@@ -6,6 +6,9 @@ import (
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	"github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // fungusKind is one HugeFungusFeature registration (crimson or warped).
@@ -40,13 +43,13 @@ func (n *Nether) look(name string, props map[string]any) (uint32, error) {
 // fungusKind loads the blocks of a huge fungus with the stem and hat
 // blocks.
 func (n *Nether) fungusKind(stem, hat string, vines bool) (k fungusKind, err error) {
-	if k.stem, err = n.look(stem, map[string]any{"pillar_axis": "y"}); err != nil {
+	if k.stem, err = n.look(stem, map[string]any{statename.PillarAxis: statename.ValueY}); err != nil {
 		return k, err
 	}
 	if k.hat, err = n.look(hat, nil); err != nil {
 		return k, err
 	}
-	k.decor, err = n.look("minecraft:shroomlight", nil)
+	k.decor, err = n.look(blockname.Shroomlight, nil)
 	k.vines = vines
 	return k, err
 }
@@ -55,45 +58,45 @@ func (n *Nether) fungusKind(stem, hat string, vines bool) (k fungusKind, err err
 // them is solid.
 func replaceableBlocks() []string {
 	return []string{
-		blockAir, blockLava, blockFlowingLava, blockWater, blockFlowingWater, blockFire, blockSoulFire,
-		blockCrimsonRoots, blockWarpedRoots, blockNetherSprouts,
+		blockname.Air, blockname.Lava, blockname.FlowingLava, blockname.Water, blockname.FlowingWater, blockname.Fire, blockname.SoulFire,
+		blockname.CrimsonRoots, blockname.WarpedRoots, blockname.NetherSprouts,
 	}
 }
 
 func (n *Nether) loadFungi() error {
 	var err error
-	if n.crimson, err = n.fungusKind("minecraft:crimson_stem", blockNetherWart, true); err != nil {
+	if n.crimson, err = n.fungusKind(blockname.CrimsonStem, blockname.NetherWartBlock, true); err != nil {
 		return err
 	}
-	if n.warped, err = n.fungusKind("minecraft:warped_stem", blockWarpedWart, false); err != nil {
+	if n.warped, err = n.fungusKind(blockname.WarpedStem, blockname.WarpedWartBlock, false); err != nil {
 		return err
 	}
 	f := &n.fungi
 	for _, b := range []blockTarget{
-		{&f.crimsonNylium, "minecraft:crimson_nylium"}, {&f.warpedNylium, "minecraft:warped_nylium"},
-		{&f.crimsonFungus, blockCrimsonFungus}, {&f.warpedFungus, blockWarpedFungus},
+		{&f.crimsonNylium, blockname.CrimsonNylium}, {&f.warpedNylium, blockname.WarpedNylium},
+		{&f.crimsonFungus, blockname.CrimsonFungus}, {&f.warpedFungus, blockname.WarpedFungus},
 	} {
 		if *b.dst, err = n.look(b.name, nil); err != nil {
 			return err
 		}
 	}
 	for age := range int32(26) {
-		if f.weepingVines[age], err = n.look(blockWeepingVines, map[string]any{"weeping_vines_age": float64(age)}); err != nil {
+		if f.weepingVines[age], err = n.look(blockname.WeepingVines, map[string]any{statename.WeepingVinesAge: float64(age)}); err != nil {
 			return err
 		}
-		if f.twistingVines[age], err = n.look(blockTwistingVines, map[string]any{"twisting_vines_age": float64(age)}); err != nil {
+		if f.twistingVines[age], err = n.look(blockname.TwistingVines, map[string]any{statename.TwistingVinesAge: float64(age)}); err != nil {
 			return err
 		}
 	}
-	if f.netherWart, err = n.look(blockNetherWart, nil); err != nil {
+	if f.netherWart, err = n.look(blockname.NetherWartBlock, nil); err != nil {
 		return err
 	}
-	if f.warpedWart, err = n.look(blockWarpedWart, nil); err != nil {
+	if f.warpedWart, err = n.look(blockname.WarpedWartBlock, nil); err != nil {
 		return err
 	}
-	for _, name := range []string{blockDirt, blockGrass, "minecraft:podzol", blockCoarseDirt,
-		"minecraft:mycelium", "minecraft:dirt_with_roots", "minecraft:moss_block", "minecraft:pale_moss_block",
-		"minecraft:mud", "minecraft:muddy_mangrove_roots", "minecraft:farmland"} {
+	for _, name := range []string{blockname.Dirt, blockname.GrassBlock, blockname.Podzol, blockname.CoarseDirt,
+		blockname.Mycelium, blockname.DirtWithRoots, blockname.MossBlock, blockname.PaleMossBlock,
+		blockname.Mud, blockname.MuddyMangroveRoots, blockname.Farmland} {
 		if id, ok := n.reg.Default(name); ok {
 			f.dirt = append(f.dirt, id)
 		}
@@ -105,8 +108,8 @@ func (n *Nether) loadFungi() error {
 		replaceable[name] = true
 	}
 	nonSolid := map[string]bool{
-		blockCrimsonFungus: true, blockWarpedFungus: true, blockWeepingVines: true,
-		blockTwistingVines: true, blockBrownMushroom: true, blockRedMushroom: true,
+		blockname.CrimsonFungus: true, blockname.WarpedFungus: true, blockname.WeepingVines: true,
+		blockname.TwistingVines: true, blockname.BrownMushroom: true, blockname.RedMushroom: true,
 	}
 	for name := range replaceable {
 		nonSolid[name] = true

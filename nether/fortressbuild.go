@@ -3,6 +3,12 @@ package nether
 import (
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // fortressIDs are the blocks fortress pieces place.
@@ -16,12 +22,12 @@ type fortressIDs struct {
 func (n *Nether) loadFortressIDs() error {
 	ids := &n.nb
 	for _, b := range []blockTarget{
-		{&ids.bricks, "minecraft:nether_brick"},
-		{&ids.fence, "minecraft:nether_brick_fence"},
-		{&ids.wart, "minecraft:nether_wart"},
-		{&ids.soulSand, blockSoulSand},
-		{&ids.lava, blockLava},
-		{&ids.spawner, "minecraft:mob_spawner"},
+		{&ids.bricks, blockname.NetherBrick},
+		{&ids.fence, blockname.NetherBrickFence},
+		{&ids.wart, blockname.NetherWart},
+		{&ids.soulSand, blockname.SoulSand},
+		{&ids.lava, blockname.Lava},
+		{&ids.spawner, blockname.MobSpawner},
 	} {
 		id, ok := n.reg.Default(b.name)
 		if !ok {
@@ -30,12 +36,12 @@ func (n *Nether) loadFortressIDs() error {
 		*b.dst = id
 	}
 	var ok bool
-	if ids.chest, ok = n.reg.Lookup(blockChest, map[string]any{"minecraft:cardinal_direction": "west"}); !ok {
-		return errMissing(blockChest)
+	if ids.chest, ok = n.reg.Lookup(blockname.Chest, map[string]any{statename.CardinalDirection: statename.ValueWest}); !ok {
+		return errMissing(blockname.Chest)
 	}
 	for d := range ids.stairs {
-		if ids.stairs[d], ok = n.reg.Lookup(blockNetherBrickStairs, map[string]any{"weirdo_direction": float64(d)}); !ok {
-			return errMissing(blockNetherBrickStairs)
+		if ids.stairs[d], ok = n.reg.Lookup(blockname.NetherBrickStairs, map[string]any{statename.WeirdoDirection: float64(d)}); !ok {
+			return errMissing(blockname.NetherBrickStairs)
 		}
 	}
 	return n.loadFences()
@@ -149,8 +155,8 @@ func (b *nbBuild) chest(x, y, z int32) {
 	b.c.dropEntity(wx, wy, wz)
 	table := "loot_tables/chests/nether_bridge.json"
 	b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: wx, Y: wy, Z: wz, LootTable: table,
-		Data: map[string]any{"id": "Chest", "x": wx, "y": wy, "z": wz, "isMovable": uint8(1),
-			"LootTable": table, "LootTableSeed": int32(b.r.Uint32() >> 1)}})
+		Data: map[string]any{nbtkey.ID: nbtkey.BlockEntityChest, nbtkey.X: wx, nbtkey.Y: wy, nbtkey.Z: wz, nbtkey.IsMovable: uint8(1),
+			nbtkey.LootTable: table, nbtkey.LootTableSeed: int32(b.r.Uint32() >> 1)}})
 }
 
 func (b *nbBuild) build() {
@@ -350,8 +356,8 @@ func (b *nbBuild) buildMonsterThrone() {
 	if wx, wy, wz := b.p.worldPos(3, 5, 5); b.cbox.contains(wx, wy, wz) {
 		b.c.set(int(wx&15), int(wy), int(wz&15), b.n.nb.spawner)
 		b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: wx, Y: wy, Z: wz,
-			Data: map[string]any{"id": "MobSpawner", "x": wx, "y": wy, "z": wz, "isMovable": uint8(1),
-				"EntityIdentifier": "minecraft:blaze"}})
+			Data: map[string]any{nbtkey.ID: nbtkey.BlockEntityMobSpawner, nbtkey.X: wx, nbtkey.Y: wy, nbtkey.Z: wz, nbtkey.IsMovable: uint8(1),
+				"EntityIdentifier": entityname.Blaze}})
 	}
 	b.downArea(0, 0, 6, 6)
 }

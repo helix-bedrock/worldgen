@@ -13,6 +13,8 @@ import (
 	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Decoration is BDS's NetherGenerator postProcess: a fixed
@@ -161,22 +163,22 @@ type blockTarget struct {
 
 func (n *Nether) loadDecoIDs() error {
 	for _, b := range []blockTarget{
-		{&n.deco.fire, blockFire},
-		{&n.deco.soulFire, blockSoulFire},
-		{&n.deco.soulSoil, "minecraft:soul_soil"},
-		{&n.deco.soulSand, blockSoulSand},
-		{&n.deco.glowstone, "minecraft:glowstone"},
-		{&n.deco.basalt, blockBasalt},
-		{&n.deco.blackstone, "minecraft:blackstone"},
-		{&n.deco.brownMushroom, blockBrownMushroom},
-		{&n.deco.podzol, "minecraft:podzol"},
-		{&n.deco.mycelium, "minecraft:mycelium"},
-		{&n.deco.redMushroom, blockRedMushroom},
-		{&n.deco.goldOre, "minecraft:nether_gold_ore"},
-		{&n.deco.quartzOre, "minecraft:quartz_ore"},
-		{&n.deco.magma, "minecraft:magma"},
-		{&n.deco.gravel, "minecraft:gravel"},
-		{&n.deco.ancientDebris, "minecraft:ancient_debris"},
+		{&n.deco.fire, blockname.Fire},
+		{&n.deco.soulFire, blockname.SoulFire},
+		{&n.deco.soulSoil, blockname.SoulSoil},
+		{&n.deco.soulSand, blockname.SoulSand},
+		{&n.deco.glowstone, blockname.Glowstone},
+		{&n.deco.basalt, blockname.Basalt},
+		{&n.deco.blackstone, blockname.Blackstone},
+		{&n.deco.brownMushroom, blockname.BrownMushroom},
+		{&n.deco.podzol, blockname.Podzol},
+		{&n.deco.mycelium, blockname.Mycelium},
+		{&n.deco.redMushroom, blockname.RedMushroom},
+		{&n.deco.goldOre, blockname.NetherGoldOre},
+		{&n.deco.quartzOre, blockname.QuartzOre},
+		{&n.deco.magma, blockname.Magma},
+		{&n.deco.gravel, blockname.Gravel},
+		{&n.deco.ancientDebris, blockname.AncientDebris},
 	} {
 		id, ok := n.reg.Default(b.name)
 		if !ok {
@@ -186,7 +188,7 @@ func (n *Nether) loadDecoIDs() error {
 	}
 	n.basaltStates = make([]bool, n.reg.Len())
 	for i := range n.basaltStates {
-		if s, ok := n.reg.State(uint32(i)); ok && s.Name == blockBasalt {
+		if s, ok := n.reg.State(uint32(i)); ok && s.Name == blockname.Basalt {
 			n.basaltStates[i] = true
 		}
 	}
