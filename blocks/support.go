@@ -3,6 +3,8 @@ package blocks
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Faces as the support table numbers them: down, up, north, south, west,
@@ -64,44 +66,44 @@ func supports(rule string, p map[string]any, f int) bool {
 		return f != FaceUp
 	case "stairs":
 		if vertical {
-			return (propInt(p, "upside_down_bit") != 0) == (f == FaceUp)
+			return (propInt(p, statename.UpsideDownBit) != 0) == (f == FaceUp)
 		}
-		d := propInt(p, "weirdo_direction")
+		d := propInt(p, statename.WeirdoDirection)
 		return d >= 0 && d < 4 && eastFirst[d] == f
 	case "slab":
-		top := propString(p, "minecraft:vertical_half") == "top"
+		top := propString(p, statename.VerticalHalf) == statename.ValueTop
 		return top && f == FaceUp || !top && f == FaceDown
 	case "trapdoor":
-		open := propInt(p, "open_bit") != 0
+		open := propInt(p, statename.OpenBit) != 0
 		if vertical {
-			return !open && (propInt(p, "upside_down_bit") != 0) == (f == FaceUp)
+			return !open && (propInt(p, statename.UpsideDownBit) != 0) == (f == FaceUp)
 		}
-		d := propInt(p, "direction")
+		d := propInt(p, statename.Direction)
 		return open && d >= 0 && d < 4 && eastFirst[d]^1 == f
 	case "shelf":
-		side, ok := cardinalFace[propString(p, "minecraft:cardinal_direction")]
+		side, ok := cardinalFace[propString(p, statename.CardinalDirection)]
 		return ok && side^1 == f
 	case "chain":
-		return propString(p, "pillar_axis") == "y" && vertical
+		return propString(p, statename.PillarAxis) == statename.ValueY && vertical
 	case "rod":
-		d := propInt(p, "facing_direction")
+		d := propInt(p, statename.FacingDirection)
 		return (d == FaceDown || d == FaceUp) && vertical
 	case "skull":
-		return f == FaceDown && propInt(p, "facing_direction") == FaceUp
+		return f == FaceDown && propInt(p, statename.FacingDirection) == FaceUp
 	case "piston_arm":
-		d := propInt(p, "facing_direction")
+		d := propInt(p, statename.FacingDirection)
 		if d >= FaceNorth {
 			d ^= 1
 		}
 		return d == f
 	case "snow":
-		return propInt(p, "height") == 7
+		return propInt(p, statename.Height) == 7
 	case "grindstone":
 		switch f {
 		case FaceUp:
-			return propString(p, "attachment") == "standing"
+			return propString(p, statename.Attachment) == statename.ValueStanding
 		case FaceDown:
-			return propString(p, "attachment") == "hanging"
+			return propString(p, statename.Attachment) == statename.ValueHanging
 		}
 	}
 	return false

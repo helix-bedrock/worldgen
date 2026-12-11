@@ -1,2 +1,4 @@
-github.com/helix-bedrock/helix-data v0.0.0-20261209211041-ffab75b3f410 h1:B8kLhIcW/JvW2UApFoF7ctHIcvp8ZiO2r3Usgx/YsQg=
-github.com/helix-bedrock/helix-data v0.0.0-20261209211041-ffab75b3f410/go.mod h1:o4sa0SfKYv7oW2pBxd9nA3E10OCU/ZD5EQpV8ipH+kY=
+github.com/helix-bedrock/helix-data v0.0.0-20261211230915-87b3fcd3effe h1:4Ma4XHRiqLCLcrblXPnf/g5TBeq/nUHp1KSKFVTp/gc=
+github.com/helix-bedrock/helix-data v0.0.0-20261211230915-87b3fcd3effe/go.mod h1:Nd4A0g1qX4W+nVYEMaFk2atupQ9lcGonGNybHM/vy54=
+github.com/helix-bedrock/world v0.0.0-20261211230558-05f433b2e536 h1:gkaZ3PLErahJ6hypRlpMcJFHcxXJlbtuOleOTs0OX9Q=
+github.com/helix-bedrock/world v0.0.0-20261211230558-05f433b2e536/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=

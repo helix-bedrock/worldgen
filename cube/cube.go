@@ -3,6 +3,8 @@
 // block-state names, their steps and BDS's numeric values for them.
 package cube
 
+import "github.com/helix-bedrock/helix-data/statename"
+
 // Direction is a horizontal direction, in clockwise order from north.
 type Direction uint8
 
@@ -28,15 +30,15 @@ func LegacyDirections() [4]Direction { return [4]Direction{South, West, North, E
 func (d Direction) String() string {
 	switch d {
 	case North:
-		return "north"
+		return statename.ValueNorth
 	case East:
-		return "east"
+		return statename.ValueEast
 	case South:
-		return "south"
+		return statename.ValueSouth
 	case West:
-		return "west"
+		return statename.ValueWest
 	}
-	return "unknown"
+	return statename.ValueUnknown
 }
 
 // Opposite returns the direction facing the other way.
@@ -105,19 +107,19 @@ func Faces() [6]Face { return [6]Face{FaceDown, FaceUp, FaceNorth, FaceSouth, Fa
 func (f Face) String() string {
 	switch f {
 	case FaceDown:
-		return "down"
+		return statename.ValueDown
 	case FaceUp:
-		return "up"
+		return statename.ValueUp
 	case FaceNorth:
-		return "north"
+		return statename.ValueNorth
 	case FaceSouth:
-		return "south"
+		return statename.ValueSouth
 	case FaceWest:
-		return "west"
+		return statename.ValueWest
 	case FaceEast:
-		return "east"
+		return statename.ValueEast
 	}
-	return "unknown"
+	return statename.ValueUnknown
 }
 
 // Opposite returns the face on the other side of the block.

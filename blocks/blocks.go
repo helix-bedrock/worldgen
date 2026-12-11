@@ -12,6 +12,9 @@ import (
 	"io"
 	"slices"
 	"strconv"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // State is one block state: a block name and its properties. Property values
@@ -64,11 +67,11 @@ func Load(palette io.Reader, types io.Reader) (*Registry, error) {
 		if !ok {
 			return nil, fmt.Errorf("blocks: palette entry %d is not a compound", i)
 		}
-		name, ok := m["name"].(string)
+		name, ok := m[nbtkey.BlockName].(string)
 		if !ok {
 			return nil, fmt.Errorf("blocks: palette entry %d has no name", i)
 		}
-		props, _ := m["states"].(map[string]any)
+		props, _ := m[nbtkey.States].(map[string]any)
 		if props == nil {
 			props = map[string]any{}
 		}
@@ -133,7 +136,7 @@ func (r *Registry) LightDampening(i uint32) uint8 {
 	if int(i) < len(r.light) {
 		return r.light[i]
 	}
-	if s, ok := r.State(i); ok && s.Name == "minecraft:air" {
+	if s, ok := r.State(i); ok && s.Name == blockname.Air {
 		return 0
 	}
 	return 15
@@ -207,10 +210,10 @@ func Hash(s State) uint32 {
 	var b []byte
 	b = append(b, tagCompound, 0, 0)
 	b = append(b, tagString)
-	b = appendString(b, "name")
+	b = appendString(b, nbtkey.BlockName)
 	b = appendString(b, s.Name)
 	b = append(b, tagCompound)
-	b = appendString(b, "states")
+	b = appendString(b, nbtkey.States)
 	keys := make([]string, 0, len(s.Props))
 	for k := range s.Props {
 		keys = append(keys, k)
