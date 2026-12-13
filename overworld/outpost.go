@@ -25,8 +25,10 @@ import (
 // edge middles), the lowest raised to sea level: the tower sits between
 // the highest and lowest (or 4 under the highest when they are more than 8
 // apart), a feature at its middle and only when they are within 8.
-// No pillagers, captain, iron golems or allays are spawned; the allay
-// marker still draws its count.
+// The templates' markers place the caged iron golem, the allays (one to
+// three) and any marked pillagers or captain once, as the chunk is made;
+// the watchtower's spawn area (spawnarea.go) keeps spawning pillagers and
+// captains after that.
 // VERIFY: heights in BDS come from the live world of the first chunk that
 // builds the piece; here from the undecorated terrain.
 
