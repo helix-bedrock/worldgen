@@ -195,6 +195,10 @@ type Overworld struct {
 	// outpost start's pieces by start chunk.
 	outpostBiome []bool
 	outposts     sync.Map
+	// outpostTowers holds each outpost's watchtower box (structure.Box, its
+	// height set) by start chunk, for its spawn areas; an absent tower is
+	// stored as an empty box.
+	outpostTowers sync.Map
 	// portals holds each built ruined portal by start chunk.
 	portals sync.Map
 	// mansionBiome is the woodland mansion biome set; mansions holds each
