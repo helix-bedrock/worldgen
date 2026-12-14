@@ -9,6 +9,8 @@ import (
 
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/jigsawtable"
 )
 
 // Bastion remnants, written from BDS 1.26.52:
@@ -27,7 +29,7 @@ import (
 //   pieces all rigid; their terrain adaptation does
 //                           nothing here, as the Nether's terrain is not
 //                           adjusted around structures
-//   rules bds/bastion.json
+//   rules the bastion table of helix-data's jigsaw.json
 // Pieces go into the chunks they reach on the terrain before decoration,
 // after the ruined portals and before the fortresses (VERIFY: the order
 // where they overlap). The piglins and hoglins of the mob pieces are not
@@ -62,7 +64,7 @@ type bastion struct {
 // loadBastions loads the bastion pools and the biomes bastions stand in.
 func (n *Nether) loadBastions(biomeIDs map[string]uint32) error {
 	var err error
-	if n.bastionData, err = structure.LoadJigsawData("bastion.json", n.reg); err != nil {
+	if n.bastionData, err = structure.LoadJigsawData(jigsawtable.TableBastion, n.reg); err != nil {
 		return err
 	}
 	n.bastionBiomes = map[uint32]bool{}

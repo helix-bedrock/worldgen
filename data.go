@@ -16,7 +16,9 @@ import (
 // vanilla/ (biomes, features, feature_rules, structures, worldgen and the
 // rest, stacked as BDS stacks them), each experimental pack's own files
 // under experiments/<name>/, and the tables extracted from the BDS code
-// under bds/. All come from helix-bedrock/helix-data. It is read only.
+// (blocks.json, jigsaw.json, worldgen.json; read them through helix-data's
+// blocktable, jigsawtable and worldgentable packages). All come from
+// helix-bedrock/helix-data. It is read only.
 var Data = files.Files()
 
 // WithExperiments returns Data with the files of the named experiments put

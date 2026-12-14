@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/jigsawtable"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -508,10 +509,10 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 		return nil, err
 	}
 	o.st.SetPacks(cfg.packs, cfg.Structures.templates)
-	if o.jigsaw, err = structure.LoadJigsawData("villages.json", reg); err != nil {
+	if o.jigsaw, err = structure.LoadJigsawData(jigsawtable.TableVillages, reg); err != nil {
 		return nil, err
 	}
-	if o.city, err = structure.LoadJigsawData("ancient_city.json", reg); err != nil {
+	if o.city, err = structure.LoadJigsawData(jigsawtable.TableAncientCity, reg); err != nil {
 		return nil, err
 	}
 	o.kernel = beardKernel()

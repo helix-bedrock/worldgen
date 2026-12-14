@@ -9,9 +9,9 @@ import (
 	"sync"
 
 	"github.com/helix-bedrock/helix-data/blocktable"
+	"github.com/helix-bedrock/helix-data/jigsawtable"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
-	worldgen "github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -580,10 +580,11 @@ type jigsawDocRulePosition struct {
 	Axis      string
 }
 
-// LoadJigsawData loads a jigsaw data file from bds in helix-data (villages.json,
-// ancient_city.json). Rule outputs are looked up in reg.
+// LoadJigsawData loads one structure's table of helix-data's jigsaw.json
+// ("villages", "ancient_city", "bastion"; see the jigsawtable package). Rule
+// outputs are looked up in reg.
 func LoadJigsawData(file string, reg BlockLookup) (*JigsawData, error) {
-	raw, err := worldgen.Data.ReadFile("bds/" + file)
+	raw, err := jigsawtable.Doc(file)
 	if err != nil {
 		return nil, fmt.Errorf("worldgen: read %s: %w", file, err)
 	}

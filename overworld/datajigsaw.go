@@ -19,13 +19,14 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/jigsawtable"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Data-driven jigsaw structures, written
 // from BDS 1.26.52: trail ruins and abandoned camps from the vanilla
 // worldgen JSON files, and trial chambers, which BDS defines in code with pools built
-// (bds/trial_chambers.json).
+// (the trial_chambers table of helix-data's jigsaw.json).
 //
 //   start : the start height, then a turn
 //              (nextInt(4)) and a start element, placed at the chunk
@@ -342,7 +343,7 @@ func (o *Overworld) loadProcessors(dir string) (map[string]*processorList, error
 	return out, nil
 }
 
-// rawTrialChambers is bds/trial_chambers.json.
+// rawTrialChambers is the trial_chambers table of helix-data's jigsaw.json.
 type rawTrialChambers struct {
 	Processors map[string][]struct {
 		Block       string
@@ -402,13 +403,9 @@ func trialContents(from, to string) [][2]string {
 // loadTrialChambers builds the trial chambers from BDS's code-defined
 // settings and the extracted pools.
 func (o *Overworld) loadTrialChambers() (*djDef, error) {
-	raw, err := worldgen.Data.ReadFile("bds/trial_chambers.json")
-	if err != nil {
-		return nil, fmt.Errorf("worldgen: read trial_chambers.json: %w", err)
-	}
 	var doc rawTrialChambers
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("worldgen: parse trial_chambers.json: %w", err)
+	if err := jigsawtable.Decode(jigsawtable.TableTrialChambers, &doc); err != nil {
+		return nil, fmt.Errorf("worldgen: trial chambers: %w", err)
 	}
 	procs := map[string][]structure.BlockRule{}
 	for name, rs := range doc.Processors {

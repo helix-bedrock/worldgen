@@ -10,11 +10,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/helix-bedrock/worldgen"
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
+
+	"github.com/helix-bedrock/helix-data/worldgentable"
 )
 
 // Feature rules (behavior pack feature_rules/*.json) decide where features
@@ -316,7 +317,7 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 	for _, raw := range raws {
 		fr.read = append(fr.read, raw.Rules.Description.Identifier)
 	}
-	// Within a pass, rules run in BDS's order (bds/feature_rule_order.json):
+	// Within a pass, rules run in BDS's order (helix-data's worldgen.json):
 	// where two ore blobs overlap, the later rule's block wins. Rules the
 	// file does not list (add-on packs) keep file name order after them.
 	if err := sortRules(fr); err != nil {
@@ -328,15 +329,12 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 
 // sortRules orders every biome's rules in each pass in BDS's order.
 func sortRules(fr *featureRules) error {
-	raw, err := worldgen.Data.ReadFile("bds/feature_rule_order.json")
-	if err != nil {
-		return fmt.Errorf("worldgen: read feature rule order: %w", err)
-	}
 	var doc struct {
+		// Rules are the feature rule identifiers in the order they run.
 		Rules []string `json:"rules"`
 	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return fmt.Errorf("worldgen: parse feature rule order: %w", err)
+	if err := worldgentable.Decode(worldgentable.TableFeatureRuleOrder, &doc); err != nil {
+		return fmt.Errorf("worldgen: feature rule order: %w", err)
 	}
 	rank := make(map[string]int, len(doc.Rules))
 	for i, id := range doc.Rules {
