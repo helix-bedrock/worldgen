@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/helix-bedrock/worldgen"
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 
@@ -419,27 +419,15 @@ var crevasseGround = map[string]bool{
 
 // blockTypeFlags reads helix-data's table of BDS block type flags: the
 // block property bits and the material flag byte of each block type.
-func blockTypeFlags() (map[string]blockFlags, error) {
-	raw, err := worldgen.Data.ReadFile("bds/block_type_flags.json")
+func blockTypeFlags() (map[string]blocktable.TypeFlags, error) {
+	flags, err := blocktable.AllTypeFlags()
 	if err != nil {
 		return nil, fmt.Errorf("block type flags: %w", err)
 	}
-	var t struct {
-		Blocks map[string]blockFlags `json:"blocks"`
-	}
-	if err := json.Unmarshal(raw, &t); err != nil {
-		return nil, fmt.Errorf("block type flags: %w", err)
-	}
-	return t.Blocks, nil
+	return flags, nil
 }
 
-// blockFlags is one block type's entry in block_type_flags.json.
-type blockFlags struct {
-	Properties    uint64 `json:"properties"`
-	MaterialFlags uint8  `json:"material_flags"`
-}
-
-// Bits of blockFlags, BDS's numbering (see block_type_flags.json).
+// Bits of blocktable.TypeFlags, BDS's numbering.
 const (
 	propertyCubeShaped     = 1 << 18
 	materialNeverBuildable = 1 << 0

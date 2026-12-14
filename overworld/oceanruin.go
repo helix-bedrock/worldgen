@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	worldgen "github.com/helix-bedrock/worldgen"
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/blocks"
 
 	"github.com/helix-bedrock/worldgen/rand"
@@ -250,14 +250,11 @@ func (o *Overworld) initOceanStructures(biomeIDs map[string]uint32, n uint32) er
 // cube that blocks motion (property cube_shaped, material blocks motion and
 // is buildable) or a top-half slab.
 func (o *Overworld) loadWaterPlantRules() error {
-	raw, err := worldgen.Data.ReadFile("bds/support.json")
+	rules, err := blocktable.SupportRules()
 	if err != nil {
 		return fmt.Errorf("worldgen: read support: %w", err)
 	}
-	faces, err := o.reg.Support(raw)
-	if err != nil {
-		return fmt.Errorf("worldgen: %w", err)
-	}
+	faces := o.reg.Support(rules)
 	flags, err := blockTypeFlags()
 	if err != nil {
 		return err

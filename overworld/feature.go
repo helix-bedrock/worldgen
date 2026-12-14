@@ -1089,7 +1089,7 @@ func (o *Overworld) keepWater(c *Chunk, base *PackedChunk) {
 }
 
 // holdsWater reports whether a block keeps the water it is placed in: BDS's
-// can-contain-liquid flag (Block bit 0), from bds/liquid_holders.json
+// can-contain-liquid flag (Block bit 0), from blocks.json (liquid_holders)
 // (exported with the script API's BlockPermutation.canContainLiquid; every
 // state of a block agrees in 1.26.52).
 func (o *Overworld) holdsWater(b uint32) bool {

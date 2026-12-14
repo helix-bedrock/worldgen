@@ -1,9 +1,6 @@
 package blocks
 
 import (
-	"encoding/json"
-	"fmt"
-
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -18,29 +15,24 @@ const (
 	FaceEast
 )
 
-// Support reads helix-data's bds/support.json (raw) and returns, for every
+// Support takes helix-data's support rules (blocktable.SupportRules: each
+// block's rule by block name) and returns, for every
 // state, a bit set of the faces (1<<face) that hold a block attached to them
 // at their centre, the check plants such as seagrass make of the block below
 // and fences make of the block beside them. A block the table does not list
 // holds nothing.
-func (r *Registry) Support(raw []byte) ([]uint8, error) {
-	var t struct {
-		Rules map[string]string `json:"rules"`
-	}
-	if err := json.Unmarshal(raw, &t); err != nil {
-		return nil, fmt.Errorf("blocks: parse support: %w", err)
-	}
+func (r *Registry) Support(rules map[string]string) []uint8 {
 	out := make([]uint8, len(r.states))
 	for i, s := range r.states {
 		var m uint8
 		for f := range 6 {
-			if supports(t.Rules[s.Name], s.Props, f) {
+			if supports(rules[s.Name], s.Props, f) {
 				m |= 1 << f
 			}
 		}
 		out[i] = m
 	}
-	return out, nil
+	return out
 }
 
 // eastFirst is the side face of a direction numbered east, west, south,

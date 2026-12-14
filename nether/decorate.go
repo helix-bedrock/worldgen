@@ -1,13 +1,12 @@
 package nether
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
 	"sync/atomic"
 
-	worldgen "github.com/helix-bedrock/worldgen"
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/internal/lru"
@@ -581,27 +580,19 @@ func (c *Cache) origin(ox, oz int32) *originWrites {
 
 // loadSupport reads, for every state, the faces that hold a block attached
 // at their centre (helix-data's support table) and the block's own solid
-// flag (block_solid.json), both from BDS.
+// flag (helix-data's block_solid table), both from BDS.
 func (n *Nether) loadSupport() error {
-	raw, err := worldgen.Data.ReadFile("bds/support.json")
+	rules, err := blocktable.SupportRules()
 	if err != nil {
 		return fmt.Errorf("worldgen: read support: %w", err)
 	}
-	if n.support, err = n.reg.Support(raw); err != nil {
-		return fmt.Errorf("worldgen: %w", err)
-	}
-	raw, err = worldgen.Data.ReadFile("bds/block_solid.json")
+	n.support = n.reg.Support(rules)
+	names, err := blocktable.SolidBlocks()
 	if err != nil {
 		return fmt.Errorf("worldgen: read block solid: %w", err)
 	}
-	var t struct {
-		Solid []string `json:"solid"`
-	}
-	if err := json.Unmarshal(raw, &t); err != nil {
-		return fmt.Errorf("worldgen: parse block solid: %w", err)
-	}
-	solid := make(map[string]bool, len(t.Solid))
-	for _, name := range t.Solid {
+	solid := make(map[string]bool, len(names))
+	for _, name := range names {
 		solid[name] = true
 	}
 	n.blockSolid = make([]bool, n.reg.Len())

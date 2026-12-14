@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	worldgen "github.com/helix-bedrock/worldgen"
@@ -1069,15 +1070,11 @@ const (
 )
 
 // LoadLiquidHolders reads the blocks that can hold a liquid source
-// (canContainLiquidSource, exported from BDS 1.26.52 block states).
+// (helix-data's liquid_holders table, read from BDS).
 func LoadLiquidHolders() (map[string]bool, error) {
-	raw, err := worldgen.Data.ReadFile("bds/liquid_holders.json")
+	names, err := blocktable.LiquidHolders()
 	if err != nil {
 		return nil, fmt.Errorf("worldgen: read liquid holders: %w", err)
-	}
-	var names []string
-	if err := json.Unmarshal(raw, &names); err != nil {
-		return nil, fmt.Errorf("worldgen: parse liquid holders: %w", err)
 	}
 	m := make(map[string]bool, len(names))
 	for _, n := range names {
