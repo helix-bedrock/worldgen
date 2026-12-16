@@ -591,7 +591,9 @@ func (o *Overworld) defaultSurface(c *Chunk, mt *rand.MT, col *surfaceColumn, b 
 			if blk == o.ids.water {
 				c.put(x, ly, z, cur.sea)
 			}
-			if o.liquid(blk) || blk == o.ids.packedIce || blk == o.ids.blueIce {
+			// Water and ice-type blocks raise the water top; lava does not
+			// (matches BDS).
+			if blk == o.ids.water || blk == o.ids.flowingWater || blk == o.ids.packedIce || blk == o.ids.blueIce {
 				waterTop = max(waterTop, ly+1)
 			}
 			continue
@@ -655,46 +657,53 @@ func (o *Overworld) swampSurface(c *Chunk, mt *rand.MT, col *surfaceColumn, b *b
 }
 
 // frozenSurface raises icebergs of packed ice and snow from the sea, then
-// runs the default builder.
+// runs the default builder. Columns whose iceberg value is 1.8 or less are
+// left untouched: no default pass and no chunk random draw, so their sea
+// floor keeps bare stone (matches BDS 1.26.60; older versions ran the
+// default pass on every column).
 func (o *Overworld) frozenSurface(c *Chunk, mt *rand.MT, col *surfaceColumn, b *biomeSurface) {
 	sn := &o.surfNoise
 	x, z := float32(col.wx), float32(col.wz)
 	e := min(float32(math.Abs(float64(sn.iceSurface.Sample(x, 0, z))))*8.25, sn.icePillar.Sample(x*1.28, 0, z*1.28)*15)
-	if e > 1.8 {
-		roof := float32(math.Ceil(math.Abs(float64(sn.iceRoof.Sample(x*1.17, 0, z*1.17)*1.5))*40)) + 14
-		f := min(e*e*1.2, roof)
-		if o.temperatureAt(b, col.wx, col.wz) > 0.1 {
-			f -= 2
+	if e <= 1.8 {
+		return
+	}
+	roof := float32(math.Ceil(math.Abs(float64(sn.iceRoof.Sample(x*1.17, 0, z*1.17)*1.5))*40)) + 14
+	f := min(e*e*1.2, roof)
+	if o.temperatureAt(b, col.wx, col.wz) > 0.1 {
+		f -= 2
+	}
+	// BDS truncates the world-space bounds to integers (toward zero);
+	// top and bottom are local indexes of those, 0 when f <= 2.
+	var bottom, top int32
+	if f > 2 {
+		bottom = int32(float32(SeaLevel)-f-7) - MinY
+		top = int32(float32(SeaLevel)+f) - MinY
+	}
+	r := sn.icebergRand.AtWide(col.wx, 0, col.wz)
+	maxSnow := r.IntN(4) + 2
+	snowY := int32(seaLocal) + 18 + r.IntN(10)
+	snow := int32(0)
+	// Unlike the default pass, the iceberg walk includes the floor.
+	for ly := max(col.top+1, top+1); ly >= col.start; ly-- {
+		if ly >= Height {
+			continue
 		}
-		var bottom, top float32
-		if f > 2 {
-			bottom = float32(seaLocal) - f - 7
-			top = float32(seaLocal) + f
+		blk := c.at(col.x, ly, col.z)
+		place := false
+		if blk == o.ids.air && ly < top {
+			place = r.Float() > 0.01
+		} else if f > 2 && blk == o.ids.water && ly > bottom && ly < seaLocal {
+			place = r.Float() > 0.15
 		}
-		r := sn.icebergRand.At(col.wx, 0, col.wz)
-		maxSnow := r.IntN(4) + 2
-		snowY := int32(seaLocal) + 18 + r.IntN(10)
-		snow := int32(0)
-		for ly := max(col.top+1, int32(top)+1); ly > col.start; ly-- {
-			if ly >= Height {
-				continue
-			}
-			blk := c.at(col.x, ly, col.z)
-			place := false
-			if blk == o.ids.air && float32(ly) < top {
-				place = r.Float() > 0.01
-			} else if bottom != 0 && blk == o.ids.water && float32(ly) > bottom && ly < seaLocal {
-				place = r.Float() > 0.15
-			}
-			if !place {
-				continue
-			}
-			if snow > maxSnow || ly <= snowY {
-				c.put(col.x, ly, col.z, o.ids.packedIce)
-			} else {
-				c.put(col.x, ly, col.z, o.ids.snow)
-				snow++
-			}
+		if !place {
+			continue
+		}
+		if snow > maxSnow || ly <= snowY {
+			c.put(col.x, ly, col.z, o.ids.packedIce)
+		} else {
+			c.put(col.x, ly, col.z, o.ids.snow)
+			snow++
 		}
 	}
 	o.defaultSurface(c, mt, col, b)

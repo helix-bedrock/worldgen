@@ -112,9 +112,29 @@ func (p Positional) At(x, y, z int32) Xoroshiro {
 	return NewXoroshiro(uint64(PositionSeed(x, y, z))^p.lo, p.hi)
 }
 
+// AtWide is At with the x term of the position hash multiplied in 64 bits
+// (PositionSeedWide), as the frozen ocean iceberg pass seeds its column
+// random in BDS.
+func (p Positional) AtWide(x, y, z int32) Xoroshiro {
+	return NewXoroshiro(uint64(PositionSeedWide(x, y, z))^p.lo, p.hi)
+}
+
 // PositionSeed is the classic position hash used for per-block randomness.
+// The x term is multiplied in 32 bits and wraps for |x| >= 686, which
+// matches BDS's positional random factory.
 func PositionSeed(x, y, z int32) int64 {
-	h := int64(x*3129871) ^ int64(z)*116129781 ^ int64(y)
+	return positionMix(int64(x*3129871) ^ int64(z)*116129781 ^ int64(y))
+}
+
+// PositionSeedWide is PositionSeed with the x term multiplied in 64 bits, so
+// it never wraps. It matches BDS where the hash is written out inline on
+// 64-bit values (the frozen ocean iceberg column random).
+func PositionSeedWide(x, y, z int32) int64 {
+	return positionMix(int64(x)*3129871 ^ int64(z)*116129781 ^ int64(y))
+}
+
+// positionMix is the shared finish of the position hashes.
+func positionMix(h int64) int64 {
 	h = h*h*42317861 + h*11
 	return h >> 16
 }
