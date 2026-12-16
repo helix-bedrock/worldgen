@@ -183,8 +183,10 @@ func (t *treeFeature) megaTrunk(w *featureWorld, x, y, z, h int32, r *rand.MT) (
 			}
 		}
 	}
-	for k := int32(1); k < h-1; k++ {
-		for dx := int32(0); dx < m.width; dx++ {
+	// BDS (1.26.70) builds the middle of the trunk one x column at a time,
+	// bottom to top, z fastest; the decoration draws follow that order.
+	for dx := int32(0); dx < m.width; dx++ {
+		for k := int32(1); k < h-1; k++ {
 			for dz := int32(0); dz < m.width; dz++ {
 				px, py, pz := x+dx, y+k, z+dz
 				if b, ok := w.block(px, py, pz); !t.replaces(b, ok) {
