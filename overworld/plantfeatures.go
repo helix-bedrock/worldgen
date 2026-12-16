@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -82,14 +83,21 @@ func (o *Overworld) holdsPlant(b uint32) bool {
 }
 
 // mushroomFeature makes up to count tries around the origin; each puts the
-// mushroom into air above a block that holds it, in the dark: on soil it
-// always grows (VERIFY: the two soil lists were not read; taken to be
-// mycelium and podzol), elsewhere the spot and twelve spots around it must
-// be covered from the sky.
+// mushroom into air above a block that holds it, in the dark: on soil or on
+// a plain log it always grows (VERIFY: the soil list was not read; taken to
+// be mycelium and podzol), elsewhere the spot and twelve spots around it
+// must be covered from the sky.
 type mushroomFeature struct {
+	// block is the mushroom block state placed.
 	block uint32
+	// count is the number of tries.
 	count int
-	soil  []uint32
+	// soil are the blocks a mushroom grows on with no further check.
+	soil []uint32
+	// logs are the block names of the plain logs (any axis; not stripped
+	// logs or wood) a mushroom grows on with no cover or support check,
+	// like soil.
+	logs []string
 }
 
 func (f *mushroomFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
@@ -120,7 +128,7 @@ func (f *mushroomFeature) try(w *featureWorld, x, y, z int32) {
 	if !ok || below == w.o.ids.air {
 		return
 	}
-	if !inList(f.soil, below) {
+	if !inList(f.soil, below) && !slices.Contains(f.logs, w.o.blockName(below)) {
 		for _, c := range mushroomCover() {
 			if !covered(w, x+c[0], y, z+c[1]) {
 				return

@@ -30,8 +30,14 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	// Mushroom tries: 1, or 64 in old worlds (picks by a base
 	// game version check, as for the seagrass count).
 	soil := []uint32{o.blockID(blockname.Mycelium), o.blockID(blockname.Podzol)}
-	set.addBuiltin("minecraft:brown_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.BrownMushroom), count: 1, soil: soil})
-	set.addBuiltin("minecraft:red_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.RedMushroom), count: 1, soil: soil})
+	// Plain logs hold a mushroom with no cover or support check, so the
+	// mushrooms on fallen logs grow in the open, as in BDS.
+	logs := []string{
+		blockname.OakLog, blockname.SpruceLog, blockname.BirchLog, blockname.JungleLog,
+		blockname.AcaciaLog, blockname.DarkOakLog, blockname.MangroveLog, blockname.CherryLog,
+	}
+	set.addBuiltin("minecraft:brown_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.BrownMushroom), count: 1, soil: soil, logs: logs})
+	set.addBuiltin("minecraft:red_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.RedMushroom), count: 1, soil: soil, logs: logs})
 	set.addBuiltin("minecraft:moss_vegetation_feature", o.newMossVegetation(o.blockID))
 	set.addBuiltin("minecraft:pale_moss_vegetation_feature", o.newPaleMossVegetation(o.blockID))
 	// Large speleothems build over every pointed block (the icicle joined
