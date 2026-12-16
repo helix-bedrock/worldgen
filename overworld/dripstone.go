@@ -65,7 +65,7 @@ func (s *speleothemBlocks) growTip(w *featureWorld, x, y, z int32, up bool, heig
 	if height <= 0 {
 		return
 	}
-	if b, _ := w.block(x, y, z); !o.emptyOrWater(b) || o.isLava(b) {
+	if b, _ := w.block(x, y, z); !w.emptyOrWaterAt(x, y, z) || o.isLava(b) {
 		return
 	}
 	tip := thickTip
@@ -90,7 +90,7 @@ func (s *speleothemBlocks) growTip(w *featureWorld, x, y, z int32, up bool, heig
 	}
 	y += dy
 	for n := height; n > 1; n-- {
-		if b, _ := w.block(x, y, z); !o.emptyOrWater(b) || o.isLava(b) {
+		if b, _ := w.block(x, y, z); !w.emptyOrWaterAt(x, y, z) || o.isLava(b) {
 			return
 		}
 		th := thickMiddle
@@ -120,7 +120,6 @@ type pointedFeature struct {
 }
 
 func (f *pointedFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
-	o := w.o
 	// The tip points away from a block it can grow from: up from one
 	// below, down from one above, a coin flip when both are.
 	below, _ := w.block(x, y-1, z)
@@ -166,7 +165,7 @@ func (f *pointedFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 		ty = y + 1
 	}
 	h := int32(1)
-	if b, _ := w.block(x, ty, z); o.emptyOrWater(b) && tall < 0.2 {
+	if w.emptyOrWaterAt(x, ty, z) && tall < 0.2 {
 		h = 2
 	}
 	f.growTip(w, x, y, z, up, h, false)
@@ -176,9 +175,8 @@ func (f *pointedFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 // columnScan finds the ceiling above and the floor below (x, y, z) within
 // rng blocks through blocks that pass cont, ending at blocks that pass
 // surface. ok is false when the start itself fails cont.
-func columnScan(w *featureWorld, x, y, z, rng int32, cont, surface func(uint32) bool) (ceil, floor int32, hasCeil, hasFloor, ok bool) {
-	b, _ := w.block(x, y, z)
-	if !cont(b) {
+func columnScan(w *featureWorld, x, y, z, rng int32, cont func(x, y, z int32) bool, surface func(uint32) bool) (ceil, floor int32, hasCeil, hasFloor, ok bool) {
+	if !cont(x, y, z) {
 		return 0, 0, false, false, false
 	}
 	if i, ok := columnWalk(w, x, y, z, rng, 1, cont, surface); ok {
@@ -241,12 +239,13 @@ func newDripstoneCluster(b speleothemBlocks, stone []uint32, minH, maxH int32) *
 		minRadius: 2, maxRadius: 7, minDensity: 0.3, maxDensity: 0.7, scan: 12, sides: clusterBoth}
 }
 
-// open is the cluster's test for room to grow: air, or air and water.
-func (f *clusterFeature) open(o *Overworld) func(uint32) bool {
+// open is the cluster's test for room to grow: air, or air and water
+// (water in either block layer, as BDS reads it).
+func (f *clusterFeature) open(w *featureWorld) func(x, y, z int32) bool {
 	if f.airOnly {
-		return func(b uint32) bool { return b == o.ids.air }
+		return func(x, y, z int32) bool { b, _ := w.block(x, y, z); return b == w.o.ids.air }
 	}
-	return o.emptyOrWater
+	return w.emptyOrWaterAt
 }
 
 // randRange draws min + n with n in [0, max-min], as BDS draws a range; an
@@ -260,8 +259,8 @@ func randRange(r *rand.MT, lo, hi int32) int32 {
 
 func (f *clusterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	o := w.o
-	open := f.open(o)
-	if b, _ := w.block(x, y, z); !open(b) {
+	open := f.open(w)
+	if !open(x, y, z) {
 		return blockPos{}, false
 	}
 	height := randRange(r, f.minHeight, f.maxHeight)
@@ -356,10 +355,10 @@ func (f *clusterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 			// Since 1.26.60 each column is cut to the open blocks it has
 			// before the merge is decided.
 			if hasCeil {
-				stal = openRun(w, cx, ceil-1, cz, -1, stal, open)
+				stal = openRun(cx, ceil-1, cz, -1, stal, open)
 			}
 			if hasFloor {
-				stag = openRun(w, cx, floor+1, cz, 1, stag, open)
+				stag = openRun(cx, floor+1, cz, 1, stag, open)
 			}
 			merge := nextBool(r) && hasCeil && stal > 0 && stag > 0 && hasFloor && stal+stag == ceil-floor-1
 			if hasCeil {
@@ -374,9 +373,9 @@ func (f *clusterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 }
 
 // openRun counts the open blocks from (x, y, z) along dy, up to n.
-func openRun(w *featureWorld, x, y, z, dy, n int32, open func(uint32) bool) int32 {
+func openRun(x, y, z, dy, n int32, open func(x, y, z int32) bool) int32 {
 	for i := int32(0); i < n; i++ {
-		if b, _ := w.block(x, y+i*dy, z); !open(b) {
+		if !open(x, y+i*dy, z) {
 			return i
 		}
 	}
@@ -404,15 +403,16 @@ func (f *clusterFeature) layers(w *featureWorld, x, y, z, dy, n int32) {
 func (f *clusterFeature) canPool(w *featureWorld, x, y, z int32) bool {
 	o := w.o
 	b, _ := w.block(x, y, z)
-	if b == f.base || b == f.tip || o.isWater(b) {
+	if b == f.base || b == f.tip || o.isWater(b) || w.wetAt(x, y, z) {
 		return false
 	}
-	if a, _ := w.block(x, y+1, z); o.isWater(a) {
+	if a, _ := w.block(x, y+1, z); o.isWater(a) || w.wetAt(x, y+1, z) {
 		return false
 	}
 	for _, p := range [5][3]int32{{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}, {0, -1, 0}} {
-		n, _ := w.block(x+p[0], y+p[1], z+p[2])
-		if !inList(f.stone, n) && !o.waterMaterial(n) {
+		px, py, pz := x+p[0], y+p[1], z+p[2]
+		n, _ := w.block(px, py, pz)
+		if !inList(f.stone, n) && !o.waterMaterial(n) && !w.wetAt(px, py, pz) {
 			return false
 		}
 	}
@@ -464,10 +464,10 @@ func largeHeight(dist, radius, scale, blunt float32) float64 {
 
 func (f *largeFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	o := w.o
-	if b, _ := w.block(x, y, z); !o.emptyOrWater(b) {
+	if !w.emptyOrWaterAt(x, y, z) {
 		return blockPos{}, false
 	}
-	ceil, floor, hasCeil, hasFloor, ok := columnScan(w, x, y, z, 30, o.emptyOrWater, speleothemWall{&f.speleothemBlocks, o}.solid)
+	ceil, floor, hasCeil, hasFloor, ok := columnScan(w, x, y, z, 30, w.emptyOrWaterAt, speleothemWall{&f.speleothemBlocks, o}.solid)
 	if !ok || !hasCeil || !hasFloor {
 		return blockPos{}, false
 	}
@@ -634,12 +634,11 @@ func lerpRounded(t, lo, hi float32) float32 { return float32(float32(t*float32(h
 // columnWalk walks from (x, y, z) in steps of dy through at most rng-1
 // blocks that pass cont. It returns the steps taken and whether the block
 // it stopped at passes surface.
-func columnWalk(w *featureWorld, x, y, z, rng, dy int32, cont, surface func(uint32) bool) (int32, bool) {
+func columnWalk(w *featureWorld, x, y, z, rng, dy int32, cont func(x, y, z int32) bool, surface func(uint32) bool) (int32, bool) {
 	py := y + dy
 	var i int32
 	for i < rng-1 {
-		b, _ := w.block(x, py, z)
-		if !cont(b) {
+		if !cont(x, py, z) {
 			break
 		}
 		py += dy

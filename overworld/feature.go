@@ -530,7 +530,12 @@ type featureTrace struct {
 // overlayChunk holds one origin's placements in one chunk column: set has a
 // bit per block that was placed, blocks the placed states.
 type overlayChunk struct {
-	set    [16 * 16 * Height / 64]uint64
+	// set has a bit per Chunk index this origin wrote.
+	set [16 * 16 * Height / 64]uint64
+	// water has a bit per written Chunk index whose block also holds source
+	// water in its second layer (waterlogged).
+	water [16 * 16 * Height / 64]uint64
+	// blocks holds the state written at each set index.
 	blocks [16 * 16 * Height]uint32
 }
 
@@ -556,6 +561,7 @@ func (w *featureWorld) overlayAt(cx, cz int32, create bool) *overlayChunk {
 func (w *featureWorld) release() {
 	for k, oc := range w.overlay {
 		clear(oc.set[:])
+		clear(oc.water[:])
 		w.o.overlays.Put(oc)
 		delete(w.overlay, k)
 	}
@@ -609,6 +615,31 @@ func (w *featureWorld) block(x, y, z int32) (uint32, bool) {
 	return c.at(i), true
 }
 
+// wetAt reports whether the block at a world position also holds source water
+// in its second layer. A live world reports none.
+func (w *featureWorld) wetAt(x, y, z int32) bool {
+	if y < MinY || y >= MaxY || !w.inView(x, z) {
+		return false
+	}
+	i := int(y-MinY)<<8 | int(z&15)<<4 | int(x&15)
+	if oc := w.overlayAt(x>>4, z>>4, false); oc != nil && oc.set[i>>6]&(1<<(i&63)) != 0 {
+		return oc.water[i>>6]&(1<<(i&63)) != 0
+	}
+	if w.live != nil {
+		return false
+	}
+	c := w.chunk(x, z)
+	return c != nil && i>>6 < len(c.water) && c.water[i>>6]&(1<<(i&63)) != 0
+}
+
+// emptyOrWaterAt reports whether the block at a world position is air or
+// water in either block layer: a water-material block, or one holding water
+// in its second layer, as BDS's speleothem features test.
+func (w *featureWorld) emptyOrWaterAt(x, y, z int32) bool {
+	b, _ := w.block(x, y, z)
+	return b == w.o.ids.air || w.o.waterMaterial(b) || w.wetAt(x, y, z)
+}
+
 // shuffleRandom returns the current origin's stand-in for BDS's
 // thread-local random.
 func (w *featureWorld) shuffleRandom() *rand.MT {
@@ -628,9 +659,14 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 	if w.guard != nil && w.guard[[3]int32{x, y, z}] || !w.inView(x, z) {
 		return
 	}
-	if cur, ok := w.block(x, y, z); ok && w.o.floorBedrock(cur, y) {
+	cur, ok := w.block(x, y, z)
+	if ok && w.o.floorBedrock(cur, y) {
 		return
 	}
+	// Like BDS, a block that can hold water keeps the water it replaces
+	// (a source block, or the second layer of a waterlogged block) in its
+	// second layer.
+	wet := ok && w.o.holdsWater(b) && (cur == w.o.ids.water || w.wetAt(x, y, z))
 	if w.trace != nil && w.trace.pos == [3]int32{x, y, z} {
 		w.trace.writes = append(w.trace.writes, Explanation{Step: w.trace.step, Block: w.o.blockName(b)})
 	}
@@ -641,6 +677,10 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 	oc := w.overlayAt(x>>4, z>>4, true)
 	oc.set[oi>>6] |= 1 << (oi & 63)
 	oc.blocks[oi] = b
+	oc.water[oi>>6] &^= 1 << (oi & 63)
+	if wet {
+		w.setWet(x, y, z)
+	}
 	if b != w.o.ids.air && w.o.reg.LightDampening(b) >= 15 {
 		col := [2]int32{x, z}
 		if t, ok := w.tops[col]; !ok || y > t {
@@ -660,6 +700,10 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 func (w *featureWorld) setWet(x, y, z int32) {
 	if y < MinY || y >= MaxY {
 		return
+	}
+	oi := int(y-MinY)<<8 | int(z&15)<<4 | int(x&15)
+	if oc := w.overlayAt(x>>4, z>>4, false); oc != nil && oc.set[oi>>6]&(1<<(oi&63)) != 0 {
+		oc.water[oi>>6] |= 1 << (oi & 63)
 	}
 	if w.live != nil {
 		if n := len(w.placed.Blocks); n > 0 {
@@ -1010,12 +1054,21 @@ func (o *Overworld) stageChunk(chunkX, chunkZ int32, phase int, base *PackedChun
 		return nil
 	}
 	unpackSubs(&base.subs, scratch.Blocks[:])
+	clear(scratch.Water[:])
+	copy(scratch.Water[:], base.water)
 	o.applyOrigins(chunkX, chunkZ, scratch, base, phase, writes)
 	clear(scratch.BlockEntities)
 	clear(scratch.Ticks)
 	scratch.BlockEntities, scratch.Ticks = scratch.BlockEntities[:0], scratch.Ticks[:0]
 	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList}
 	packSubs(&p.subs, scratch.Blocks[:])
+	// The second block layer goes along: features read waterlogged blocks.
+	for _, v := range scratch.Water {
+		if v != 0 {
+			p.water = append([]uint64(nil), scratch.Water[:]...)
+			break
+		}
+	}
 	return p
 }
 
