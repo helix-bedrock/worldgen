@@ -238,10 +238,8 @@ func (f *vinesFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 			continue
 		}
 		for _, s := range vineFaces() {
-			// VERIFY: VineBlock's mayPlace for a face is taken as the
-			// single-face vine's support rule.
 			b, _ := w.block(px+s.dx, py, pz+s.dz)
-			if b == f.single.invisibleBedrock || !o.sturdyFace(b, faceUp) {
+			if b == f.single.invisibleBedrock || !o.vineSupport(b) {
 				continue
 			}
 			w.set(px, py, pz, o.withProp(f.single.vine, statename.VineDirectionBits, s.bits))
@@ -249,6 +247,15 @@ func (f *vinesFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 		}
 	}
 	return blockPos{x, y, z}, true
+}
+
+// vineSupport reports whether a vine may hang on the side of block b, as
+// the vine's own placement rule in BDS (1.26.70): the block must not be air,
+// must be cube shaped and of a material that blocks motion. Leaves pass
+// (their material blocks motion), so vines hang from tree canopies; plants,
+// liquids and thin blocks do not.
+func (o *Overworld) vineSupport(b uint32) bool {
+	return o.sturdyFace(b, faceUp) || o.hasBlockTag(b, "leaves")
 }
 
 // vinesTop is the vines feature's loop bound: the highest chunkHeight of
