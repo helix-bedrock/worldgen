@@ -301,19 +301,23 @@ func (f *aggregateFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 	return last, any
 }
 
-// sequenceFeature places each feature where the previous one ended.
+// sequenceFeature places each feature at the position the last successful
+// one returned. As in BDS, it stops with a failure while nothing has
+// succeeded yet (a failed first feature); after that a failed feature
+// neither stops it nor clears its result, so it returns the last success.
 type sequenceFeature struct {
+	// feats are the features placed in order.
 	feats []featureRef
 }
 
 func (f *sequenceFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
-	cur := blockPos{x, y, z}
+	cur, any := blockPos{x, y, z}, false
 	for _, c := range f.feats {
-		p, ok := c.place(w, cur[0], cur[1], cur[2], r)
-		if !ok {
+		if p, ok := c.place(w, cur[0], cur[1], cur[2], r); ok {
+			cur, any = p, true
+		} else if !any {
 			return blockPos{}, false
 		}
-		cur = p
 	}
 	return cur, true
 }
@@ -591,6 +595,9 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 	}
 	n := int32(math.Round(float64(f.iterations.eval(env))))
 	base := [3]int32{x, y, z}
+	// As in BDS the scatter returns the position the last successful
+	// placement returned, and fails when none succeeded.
+	var last blockPos
 	placed := false
 	for i := n - 1; i >= 0; i-- {
 		var pos [3]int32
@@ -606,11 +613,11 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 			}
 			pos[a] = base[a] + ax.sample(r)
 		}
-		if _, ok := f.feat.place(w, pos[0], pos[1], pos[2], r); ok {
-			placed = true
+		if p, ok := f.feat.place(w, pos[0], pos[1], pos[2], r); ok {
+			last, placed = p, true
 		}
 	}
-	return blockPos{x, y, z}, placed
+	return last, placed
 }
 
 // searchFeature tries its feature at each position of a volume along an
