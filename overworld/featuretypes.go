@@ -437,13 +437,23 @@ type scatterAxis struct {
 // same chance/iteration/distribution machinery as feature rules, drawing
 // from the feature random it is given.
 type scatterFeature struct {
-	feat       featureRef
+	// feat is the places_feature placed at each position.
+	feat featureRef
+	// iterations is how many positions are tried (Molang, rounded).
 	iterations molang
-	num, den   int32
-	percent    molang
-	order      [3]int
-	axes       [3]scatterAxis
-	toFloor    bool
+	// num and den are a fraction scatter_chance (num in den); den is 0 when
+	// the chance is a percent instead.
+	num, den int32
+	// percent is a percent scatter_chance (Molang, 100 = always).
+	percent molang
+	// order is the axis draw order (0 x, 1 y, 2 z): coordinate_eval_order,
+	// xzy when the feature gives none, as for feature rules.
+	order [3]int
+	// axes are the x, y and z offset distributions.
+	axes [3]scatterAxis
+	// toFloor is project_input_to_floor: the input drops to the first
+	// non-air block below first.
+	toFloor bool
 }
 
 // rawScatterFeature is the JSON of a minecraft:scatter_feature.
@@ -474,7 +484,7 @@ func (o *Overworld) parseScatter(raw json.RawMessage, set *featureSet) (placer, 
 	if d := r.Dist; d != nil {
 		r.Iterations, r.Scatter, r.Order, r.X, r.Y, r.Z = d.Iterations, d.Scatter, d.Order, d.X, d.Y, d.Z
 	}
-	f := &scatterFeature{feat: featureRef{r.Places, set}, order: [3]int{0, 1, 2}, toFloor: r.ToFloor, percent: molangNum(100)}
+	f := &scatterFeature{feat: featureRef{r.Places, set}, order: defaultOrder(), toFloor: r.ToFloor, percent: molangNum(100)}
 	var err error
 	if f.iterations, err = molangValue(r.Iterations, 1); err != nil {
 		return nil, nil //nolint:nilerr // a rule whose Molang is not supported yet is skipped
@@ -554,10 +564,10 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 			y--
 		}
 	}
-	env := &molangEnv{biomeTags: w.biomeTags(x, y, z)}
-	if w.pop != nil {
-		env.random = w.pop.Float
-	}
+	// Math.random in the scatter's own Molang (iterations, chance) draws
+	// from the feature random, before the positions, as BDS does; only the
+	// rule-level Molang uses the population random.
+	env := &molangEnv{biomeTags: w.biomeTags(x, y, z), random: r.Float}
 	if f.den > 0 {
 		if f.num != f.den && r.IntN(f.den) >= f.num {
 			return blockPos{}, false
