@@ -53,7 +53,7 @@ func (o *Overworld) PlaceFeature(id string, x, y, z int32, r *rand.MT, w LiveWor
 		return Placed{}, false
 	}
 	fw := &featureWorld{o: o, ox: x >> 4, oz: z >> 4, lastX: math.MaxInt32, live: w, biomeSource: true,
-		overlay: map[[2]int32]*overlayChunk{}, tops: map[[2]int32]int32{}}
+		overlay: map[[2]int32]*overlayChunk{}}
 	defer fw.release()
 	defer func() {
 		if rec := recover(); rec != nil {

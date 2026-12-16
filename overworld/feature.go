@@ -518,14 +518,12 @@ type featureWorld struct {
 
 	// overlay holds the current origin's placements, one array per chunk
 	// column they touch (a map lookup per block read was most of the
-	// decoration time); tops is the highest opaque block each placement put
-	// in a column.
+	// decoration time).
 	overlay  map[[2]int32]*overlayChunk
 	lastOvX  int32
 	lastOvZ  int32
 	lastOv   *overlayChunk
 	lastOvOK bool
-	tops     map[[2]int32]int32
 	// trace, for Explain, records the writes to one position.
 	trace *featureTrace
 	// live, set by PlaceFeature, is the running world read in place of the
@@ -695,12 +693,6 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 	if wet {
 		w.setWet(x, y, z)
 	}
-	if b != w.o.ids.air && w.o.reg.LightDampening(b) >= 15 {
-		col := [2]int32{x, z}
-		if t, ok := w.tops[col]; !ok || y > t {
-			w.tops[col] = y
-		}
-	}
 	if sx, sz := x>>4-w.ox+1, z>>4-w.oz+1; uint32(sx) < 4 && uint32(sz) < 4 {
 		l := &w.slots[sx*4+sz]
 		l.pos = append(l.pos, uint32(oi))
@@ -808,7 +800,7 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 		return nil
 	}
 	w := &featureWorld{o: o, ox: ox, oz: oz, neighbour: neighbour, lastX: math.MaxInt32,
-		overlay: map[[2]int32]*overlayChunk{}, tops: map[[2]int32]int32{}, trace: tr}
+		overlay: map[[2]int32]*overlayChunk{}, trace: tr}
 	defer w.release()
 	o.decorateFrom(w, ox, oz, origin)
 	n := 0
@@ -911,7 +903,10 @@ func (o *Overworld) takenByEarlierOrigin(c *Chunk, base *PackedChunk, i uint32) 
 
 // heightmap is the y above the highest block of a column that is fully
 // opaque (light dampening 15), as BDS's height map: air, plants, snow
-// layers, leaves and water do not count.
+// layers, leaves and water do not count. It is the undecorated terrain's:
+// BDS updates a chunk's height map on block changes only once the chunk is
+// fully loaded, so blocks placed while decorating (tree trunks, fallen
+// logs) never raise it.
 func (w *featureWorld) heightmap(x, z int32) int32 {
 	h := int32(MinY)
 	if w.live != nil {
@@ -928,9 +923,6 @@ func (w *featureWorld) heightmap(x, z int32) int32 {
 				break
 			}
 		}
-	}
-	if t, ok := w.tops[[2]int32{x, z}]; ok && t+1 > h {
-		h = t + 1
 	}
 	return h
 }
