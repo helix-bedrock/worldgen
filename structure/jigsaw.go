@@ -938,6 +938,7 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 				d[nbtkey.LootTableSeed] = int32(PositionSeed(l.seed, x, y, z))
 			}
 			TemplateSpawnerConfigs(b.NBT, d)
+			TemplateVaultConfig(b.NBT, d)
 			w.Entity(be)
 		}
 	}
@@ -960,6 +961,51 @@ func TemplateSpawnerConfigs(nbt, d map[string]any) {
 		if v, ok := nbt[k].(string); ok && v != "" {
 			d[k] = v
 		}
+	}
+}
+
+// The keys of a template vault's config.
+const (
+	// vaultConfig is the compound holding a vault's key item and loot table.
+	vaultConfig = "config"
+	// vaultKeyItem is the config's key item: {id, count} in a template.
+	vaultKeyItem = "key_item"
+	// vaultLootTable is the config's loot table, a template names it as
+	// "minecraft:chests/trial_chambers/reward".
+	vaultLootTable = "loot_table"
+	// templateItemID and templateItemCount are a template item's name and count.
+	templateItemID    = "id"
+	templateItemCount = "count"
+)
+
+// TemplateVaultConfig copies the config a template vault's NBT gives (its key
+// item and reward loot table) into the placed block entity's data d, the key
+// item as a saved Bedrock item ({Name, Count, Damage}) and the loot table as a
+// Bedrock path ("loot_tables/chests/trial_chambers/reward.json"). Other
+// blocks' NBT has no config compound.
+func TemplateVaultConfig(nbt, d map[string]any) {
+	c, ok := nbt[vaultConfig].(map[string]any)
+	if !ok {
+		return
+	}
+	out := map[string]any{}
+	if k, ok := c[vaultKeyItem].(map[string]any); ok {
+		if id, ok := k[templateItemID].(string); ok && id != "" {
+			count := uint8(1)
+			switch n := k[templateItemCount].(type) {
+			case int32:
+				count = uint8(min(max(n, 1), 255)) //nolint:gosec // clamped to a stack count
+			case uint8:
+				count = max(n, 1)
+			}
+			out[vaultKeyItem] = map[string]any{nbtkey.Name: id, nbtkey.Count: count, nbtkey.Damage: int16(0)}
+		}
+	}
+	if lt := TemplateLootTable(map[string]any{nbtkey.LootTable: c[vaultLootTable]}); lt != "" {
+		out[vaultLootTable] = lt
+	}
+	if len(out) > 0 {
+		d[vaultConfig] = out
 	}
 }
 
