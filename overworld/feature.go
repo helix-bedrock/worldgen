@@ -1066,7 +1066,7 @@ func (o *Overworld) stageChunk(chunkX, chunkZ int32, phase int, base *PackedChun
 	clear(scratch.BlockEntities)
 	clear(scratch.Ticks)
 	scratch.BlockEntities, scratch.Ticks = scratch.BlockEntities[:0], scratch.Ticks[:0]
-	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList}
+	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList, base: base}
 	packSubs(&p.subs, scratch.Blocks[:])
 	// The second block layer goes along: features read waterlogged blocks.
 	for _, v := range scratch.Water {

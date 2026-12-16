@@ -256,6 +256,23 @@ func (f *vinesFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 // VERIFY: BDS adds the dimension's minimum height to a chunk field; it is
 // taken to be the highest block.
 func (w *featureWorld) chunkTop(x, z int32) int32 {
+	return w.chunkTopWhere(x, z, false)
+}
+
+// chunkHeight is the chunk height BDS's double plant feature gates on, for
+// the chunk holding a column: the y above the highest block of the chunk as
+// generated, raised to the y (not the y above) of every block decoration has
+// placed in it so far; MinY when the chunk is empty. gdb traces of the birch
+// forest and flower forest foliage (1.26.70): undecorated chunks topped by
+// grass at y 64 give 65, a chunk whose highest block is a leaf placed at y 120
+// gives 120.
+func (w *featureWorld) chunkHeight(x, z int32) int32 {
+	return w.chunkTopWhere(x, z, true)
+}
+
+// chunkTopWhere is chunkTop, or chunkHeight when placed is set: then a
+// block decoration placed counts at its own y rather than the y above it.
+func (w *featureWorld) chunkTopWhere(x, z int32, placed bool) int32 {
 	if w.live != nil {
 		// A live world gives no chunk tops; its height map is the nearest it has.
 		return w.live.Height(x, z)
@@ -264,8 +281,15 @@ func (w *featureWorld) chunkTop(x, z int32) int32 {
 	if c == nil {
 		return MinY
 	}
+	base := c
+	if c.base != nil {
+		base = c.base
+	}
 	oc := w.overlayAt(x>>4, z>>4, false)
 	cx, cz := x&^15, z&^15
+	// best is the highest placed block found so far, which a generated block
+	// one lower still beats.
+	best := int32(MinY)
 	for s := Height/16 - 1; s >= 0; s-- {
 		sub := &c.subs[s]
 		empty := sub.idx == nil && sub.wide == nil && uint32(sub.one) == w.o.ids.air
@@ -281,14 +305,27 @@ func (w *featureWorld) chunkTop(x, z int32) int32 {
 			continue
 		}
 		for y := int32(MinY + s*16 + 15); y >= int32(MinY+s*16); y-- {
+			if y+1 <= best {
+				return best
+			}
 			for i := range int32(256) {
-				if b, ok := w.block(cx+i&15, y, cz+i>>4); ok && b != w.o.ids.air {
+				b, ok := w.block(cx+i&15, y, cz+i>>4)
+				if !ok || b == w.o.ids.air {
+					continue
+				}
+				if !placed {
 					return y + 1
 				}
+				j := int(y-MinY)<<8 | int(i)
+				if (oc != nil && oc.set[j>>6]&(1<<(j&63)) != 0) || base.at(j) != b {
+					best = max(best, y)
+					continue
+				}
+				return y + 1
 			}
 		}
 	}
-	return MinY
+	return best
 }
 
 // fireflyBushFeature is BDS's FireflyBushClusterFeature (place): up to
@@ -373,11 +410,9 @@ func (doublePlantFeature) place(w *featureWorld, x, y, z int32, r *rand.MT, plan
 	top := int32(0)
 	for cx := (x - 7) >> 4; cx <= (x+7)>>4; cx++ {
 		for cz := (z - 7) >> 4; cz <= (z+7)>>4; cz++ {
-			// BDS's chunk height here is the y of the highest non-air block,
-			// one below chunkTop: a chunk topped at y 120 stops an origin at
-			// y 125 (gdb trace of the flower forest foliage feature).
-			if t := w.chunkTop(cx<<4, cz<<4); t != MinY {
-				top = max(top, t-1)
+			// See chunkHeight for which height this is.
+			if t := w.chunkHeight(cx<<4, cz<<4); t != MinY {
+				top = max(top, t)
 			}
 		}
 	}

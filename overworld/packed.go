@@ -26,6 +26,9 @@ type PackedChunk struct {
 	entities []structure.EntitySpawn
 	// ticks are the terrain's pending fluid ticks still on their block.
 	ticks []Tick
+	// base is, for a chunk staged for a decoration phase, the chunk before
+	// any feature ran (see stageChunk); nil when this is that chunk.
+	base *PackedChunk
 }
 
 type packedSub struct {
