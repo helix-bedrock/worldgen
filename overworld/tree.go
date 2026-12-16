@@ -104,6 +104,8 @@ type decoration struct {
 	c     chance
 	block uint32 // base state; vines get their direction bits per side
 	vine  bool
+	// steps is num_steps: how many blocks the column continues past its
+	// first block (0 when absent, so a one-block column).
 	steps intRange
 	dir   int32 // 0 down, 1 up, 2 outward
 }
@@ -127,7 +129,7 @@ func (o *Overworld) parseDecoration(raw *rawDecoration) (decoration, error) {
 	if !ok {
 		return decoration{}, fmt.Errorf("decoration block %s missing", b.Name)
 	}
-	d := decoration{set: true, c: raw.Chance, block: id, vine: b.Name == blockname.Vine, steps: intRange{1, 1}}
+	d := decoration{set: true, c: raw.Chance, block: id, vine: b.Name == blockname.Vine, steps: intRange{0, 0}}
 	if raw.Steps != nil {
 		d.steps = *raw.Steps
 	}
@@ -180,7 +182,9 @@ func (d *decoration) applyMask(w *featureWorld, x, y, z int32, r *rand.MT, m sid
 				block = id
 			}
 		}
-		n := d.steps.min
+		// As in BDS the column is its first block plus num_steps more,
+		// stopping at the first spot that is not air.
+		n := 1 + d.steps.min
 		if d.steps.max > d.steps.min {
 			n += r.IntN(d.steps.max - d.steps.min + 1)
 		}
