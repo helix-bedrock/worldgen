@@ -91,9 +91,13 @@ func (c molangCall) eval(env *molangEnv) float32 {
 		if env.random != nil {
 			f = env.random()
 		}
-		// VERIFY: assumed low + (high - low) * f; the op 33 handler was not
-		// read.
-		return lo + (hi-lo)*f
+		// BDS swaps the bounds when low > high and blends them as
+		// (1-f)*low + high*f in float; the conversions keep each product
+		// rounded to float32 on its own (no fused multiply-add).
+		if lo > hi {
+			lo, hi = hi, lo
+		}
+		return float32((1-f)*lo) + float32(hi*f)
 	case "query.noise":
 		if env.noise == nil {
 			return 0

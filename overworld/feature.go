@@ -491,7 +491,9 @@ type featureWorld struct {
 	lastX     int32
 	lastZ     int32
 	lastChunk *PackedChunk
-	// pop is the current origin's population random (see decorateFrom).
+	// pop is the current origin's rule random: a population random
+	// seeded fresh for the rule loop, which math.random in the rules'
+	// Molang draws from (see decorateFrom).
 	pop *rand.MT
 	// shuffle stands for the thread-local random BDS seeds from the OS for
 	// multiface direction shuffles; it is seeded per origin so output stays
@@ -1174,11 +1176,13 @@ func chunkBiomes(c *Chunk) []uint32 {
 // holds.
 func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedChunk) {
 	pop := populationSeed(o.seed, ox, oz)
-	// One population random runs the lakes and dungeons and then
-	// math.random in the rules' Molang (it is the random BDS passes to the
-	// rule loop).
+	// The lakes and dungeons draw from their own population random. The
+	// rule loop gets a second random freshly seeded with the same
+	// population seed: math.random in the rules' Molang draws from it, one
+	// draw per call, starting at its first output in every chunk (matches
+	// BDS).
 	popMT := rand.NewMT(pop)
-	w.pop = popMT
+	w.pop = rand.NewMT(pop)
 	w.shuffleOK = false
 	w.traceStep("lakes and dungeons")
 	o.lakesAndDungeons(w, ox, oz, popMT)
@@ -1221,7 +1225,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 					}
 				}
 				if r.iterMolang != nil {
-					env := &molangEnv{originX: float32(ox * 16), originZ: float32(oz * 16), noise: o.queryNoise, random: popMT.Float}
+					env := &molangEnv{originX: float32(ox * 16), originZ: float32(oz * 16), noise: o.queryNoise, random: w.pop.Float}
 					n = int32(math.Round(float64(r.iterMolang.eval(env))))
 					if r.forceN {
 						n = r.iterations
