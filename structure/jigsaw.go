@@ -937,7 +937,28 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 				d[nbtkey.LootTable] = lt
 				d[nbtkey.LootTableSeed] = int32(PositionSeed(l.seed, x, y, z))
 			}
+			TemplateSpawnerConfigs(b.NBT, d)
 			w.Entity(be)
+		}
+	}
+}
+
+// The keys of a template trial spawner's config names.
+const (
+	// trialNormalConfig names the config a trial spawner runs normally.
+	trialNormalConfig = "normal_config"
+	// trialOminousConfig names the config it runs while ominous.
+	trialOminousConfig = "ominous_config"
+)
+
+// TemplateSpawnerConfigs copies the config names a template trial spawner's NBT
+// gives ("minecraft:trial_chamber/melee/zombie/normal") into the placed block
+// entity's data d, as strings: the engine turns a name into the config it
+// stands for when it loads the spawner. Other blocks' NBT has no such names.
+func TemplateSpawnerConfigs(nbt, d map[string]any) {
+	for _, k := range [...]string{trialNormalConfig, trialOminousConfig} {
+		if v, ok := nbt[k].(string); ok && v != "" {
+			d[k] = v
 		}
 	}
 }
