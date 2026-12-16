@@ -572,7 +572,14 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 	// from the feature random, before the positions, as BDS does; only the
 	// rule-level Molang uses the population random.
 	fx, fy, fz := float32(x), float32(y), float32(z)
-	env := &molangEnv{originX: fx, originY: fy, originZ: fz, biomeTags: w.biomeTags(x, y, z), random: r.Float}
+	env := &molangEnv{originX: fx, originY: fy, originZ: fz, random: r.Float}
+	// The first scatter of a biome and pass evaluates its Molang without
+	// biome tags; it then gives later scatters the biome lookup (see
+	// featureWorld.biomeSource).
+	if w.biomeSource {
+		env.biomeTags = w.biomeTags(x, y, z)
+	}
+	w.biomeSource = true
 	if f.den > 0 {
 		if f.num != f.den && r.IntN(f.den) >= f.num {
 			return blockPos{}, false

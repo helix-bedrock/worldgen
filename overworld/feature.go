@@ -500,6 +500,13 @@ type featureWorld struct {
 	// last scatter feature placed, which BDS writes into the same Molang
 	// variables and never restores (see scatterFeature.place).
 	origin [3]int32
+	// biomeSource reports whether a scatter feature has been placed in the
+	// current biome and pass. BDS's rule Molang environment starts without
+	// the block source its biome-tag queries read; a scatter's place sets it
+	// only after copying the environment for its own expressions, so the
+	// first scatter of each biome and pass sees every query.has_biome_tag
+	// as false (and a chance built from them as 0, drawing nothing).
+	biomeSource bool
 	// shuffle stands for the thread-local random BDS seeds from the OS for
 	// multiface direction shuffles; it is seeded per origin so output stays
 	// reproducible (see shuffleRandom).
@@ -1216,6 +1223,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 			// the y of rules in xyz order does for z.
 			var world [3]int32
 			w.origin = [3]int32{ox * 16, 0, oz * 16}
+			w.biomeSource = false
 			for _, r := range o.rules.byBiome[b][pass] {
 				w.traceStep(r.id)
 				seed := ruleSeed(pop, r.hash)
