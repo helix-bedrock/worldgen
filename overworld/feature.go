@@ -495,6 +495,11 @@ type featureWorld struct {
 	// seeded fresh for the rule loop, which math.random in the rules'
 	// Molang draws from (see decorateFrom).
 	pop *rand.MT
+	// origin is variable.originx/y/z of the rule Molang: the chunk origin
+	// (y 0) at the start of each biome and pass, then the position of the
+	// last scatter feature placed, which BDS writes into the same Molang
+	// variables and never restores (see scatterFeature.place).
+	origin [3]int32
 	// shuffle stands for the thread-local random BDS seeds from the OS for
 	// multiface direction shuffles; it is seeded per origin so output stays
 	// reproducible (see shuffleRandom).
@@ -1210,6 +1215,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 			// evaluated before another reads that axis' previous value, as
 			// the y of rules in xyz order does for z.
 			var world [3]int32
+			w.origin = [3]int32{ox * 16, 0, oz * 16}
 			for _, r := range o.rules.byBiome[b][pass] {
 				w.traceStep(r.id)
 				seed := ruleSeed(pop, r.hash)
@@ -1225,7 +1231,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 					}
 				}
 				if r.iterMolang != nil {
-					env := &molangEnv{originX: float32(ox * 16), originZ: float32(oz * 16), noise: o.queryNoise, random: w.pop.Float}
+					env := &molangEnv{originX: float32(w.origin[0]), originY: float32(w.origin[1]), originZ: float32(w.origin[2]), noise: o.queryNoise, random: w.pop.Float}
 					n = int32(math.Round(float64(r.iterMolang.eval(env))))
 					if r.forceN {
 						n = r.iterations
