@@ -360,18 +360,24 @@ func (f *fireflyBushFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 }
 
 // doublePlantFeature is BDS's DoublePlantFeature placing a given plant:
-// when the origin is no more than four blocks above the top of the chunks within
-// seven blocks, 64 tries in a box seven blocks out and three up and down for the
-// plant in air.
+// when the origin is no more than four blocks above the highest block of the
+// chunks within seven blocks, 64 tries in a box seven blocks out and three up and
+// down for the plant in air.
 type doublePlantFeature struct{}
 
+// place runs the feature at (x, y, z) with the feature random r for the block
+// plant (any state; the upper_block_bit is set per half) and reports whether
+// any try placed the plant.
 func (doublePlantFeature) place(w *featureWorld, x, y, z int32, r *rand.MT, plant uint32) bool {
 	o := w.o
 	top := int32(0)
 	for cx := (x - 7) >> 4; cx <= (x+7)>>4; cx++ {
 		for cz := (z - 7) >> 4; cz <= (z+7)>>4; cz++ {
+			// BDS's chunk height here is the y of the highest non-air block,
+			// one below chunkTop: a chunk topped at y 120 stops an origin at
+			// y 125 (gdb trace of the flower forest foliage feature).
 			if t := w.chunkTop(cx<<4, cz<<4); t != MinY {
-				top = max(top, t)
+				top = max(top, t-1)
 			}
 		}
 	}
@@ -425,6 +431,9 @@ type forestFoliageFeature struct {
 	plants [3]uint32
 }
 
+// place runs the feature for the chunk whose corner is (x, z): the group
+// count draw, then per group a plant draw and five double plant tries, each
+// try drawn even when an earlier one placed. It always succeeds.
 func (f *forestFoliageFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	var dp doublePlantFeature
 	for n := r.IntN(5) - f.fewer; n > 0; n-- {
