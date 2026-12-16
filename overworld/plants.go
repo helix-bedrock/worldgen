@@ -205,11 +205,14 @@ func (f *podzolAreaFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 	return blockPos{x, y, z}, placed
 }
 
-// vinesFeature is BDS's VinesFeature (place): from y 64 up to the top
-// of the chunk, a vine in each air block that has a support beside it (tried
-// with faces north, south, west, east); a block in the way moves the column up
-// to three blocks sideways.
+// vinesFeature matches BDS's vines feature: from y 64 up to the highest
+// chunk height (see chunkHeight) of the chunks holding the columns within
+// three blocks of the origin, a vine in each air block that has a support
+// beside it (tried with faces north, south, west, east); a block in the way
+// moves the column up to three blocks sideways from the origin.
 type vinesFeature struct {
+	// single is the single-face vine feature whose vine block and support
+	// rule this feature uses.
 	single *vinesSingleFaceFeature
 }
 
@@ -226,10 +229,7 @@ func vineFaces() [4]vineFace {
 
 func (f *vinesFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	o := w.o
-	top := w.chunkTop(x, z)
-	if top == MinY {
-		top = MaxY
-	}
+	top := w.vinesTop(x, z)
 	px, pz := x, z
 	for py := int32(64); py < top; py++ {
 		if b, ok := w.block(px, py, pz); !ok || b != o.ids.air {
@@ -251,12 +251,23 @@ func (f *vinesFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 	return blockPos{x, y, z}, true
 }
 
-// chunkTop is the y above the highest non-air block of the chunk holding a
-// column, or MinY when it is empty.
-// VERIFY: BDS adds the dimension's minimum height to a chunk field; it is
-// taken to be the highest block.
-func (w *featureWorld) chunkTop(x, z int32) int32 {
-	return w.chunkTopWhere(x, z, false)
+// vinesTop is the vines feature's loop bound: the highest chunkHeight of
+// the chunks holding the columns within three blocks of a column. Missing
+// chunks and heights at or below 0 are skipped; with none left it is the
+// world's top, as in BDS.
+func (w *featureWorld) vinesTop(x, z int32) int32 {
+	top := int32(0)
+	for cx := (x - 3) >> 4; cx <= (x+3)>>4; cx++ {
+		for cz := (z - 3) >> 4; cz <= (z+3)>>4; cz++ {
+			if h := w.chunkHeight(cx<<4, cz<<4); h > top {
+				top = h
+			}
+		}
+	}
+	if top == 0 {
+		return MaxY
+	}
+	return top
 }
 
 // chunkHeight is the chunk height BDS's double plant feature gates on, for
@@ -267,12 +278,6 @@ func (w *featureWorld) chunkTop(x, z int32) int32 {
 // grass at y 64 give 65, a chunk whose highest block is a leaf placed at y 120
 // gives 120.
 func (w *featureWorld) chunkHeight(x, z int32) int32 {
-	return w.chunkTopWhere(x, z, true)
-}
-
-// chunkTopWhere is chunkTop, or chunkHeight when placed is set: then a
-// block decoration placed counts at its own y rather than the y above it.
-func (w *featureWorld) chunkTopWhere(x, z int32, placed bool) int32 {
 	if w.live != nil {
 		// A live world gives no chunk tops; its height map is the nearest it has.
 		return w.live.Height(x, z)
@@ -312,9 +317,6 @@ func (w *featureWorld) chunkTopWhere(x, z int32, placed bool) int32 {
 				b, ok := w.block(cx+i&15, y, cz+i>>4)
 				if !ok || b == w.o.ids.air {
 					continue
-				}
-				if !placed {
-					return y + 1
 				}
 				j := int(y-MinY)<<8 | int(i)
 				if (oc != nil && oc.set[j>>6]&(1<<(j&63)) != 0) || base.at(j) != b {
