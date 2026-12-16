@@ -160,16 +160,29 @@ func (o *Overworld) withProp(b uint32, prop string, v any) uint32 {
 // ceiling and places a feature there (SnapToSurfaceFeature,
 // with the column scan).
 type snapToSurfaceFeature struct {
-	feat       featureRef
-	rng        int32
-	ceiling    bool
+	// feat is the feature placed at the snapped position.
+	feat featureRef
+	// rng is vertical_search_range: the most blocks the scan walks.
+	rng int32
+	// ceiling is set for surface "ceiling" (scan toward a ceiling).
+	ceiling bool
+	// horizontal is set for surface "wall": the four horizontal directions
+	// are tried in a shuffled order.
 	horizontal bool
+	// coinFlip is set for surface "random_horizontal", which despite its
+	// name matches BDS by drawing one boolean per placement: true snaps to
+	// a ceiling, false to a floor.
+	coinFlip bool
 	// allowAir, allowNonAir and allowWater are allow_air_placement (default
 	// true), allow_non_air_placement and allow_underwater_placement
 	// (default false), from the constructor.
 	allowAir, allowNonAir, allowWater bool
 	surfaces                          blockMatcher
 }
+
+// nextBooleanBit is the bit of one random draw that BDS's random boolean
+// reads (bit 27).
+const nextBooleanBit = 1 << 27
 
 // rawSnapToSurface is the JSON of a minecraft:snap_to_surface_feature.
 type rawSnapToSurface struct {
@@ -193,11 +206,12 @@ func (o *Overworld) parseSnapToSurface(raw json.RawMessage, set *featureSet) (pl
 	case "ceiling":
 		f.ceiling = true
 	case "floor", "":
-	case "random_horizontal":
+	case "wall":
 		f.horizontal = true
+	case "random_horizontal":
+		f.coinFlip = true
 	default:
-		// random draws a vertical direction the runtime does not model
-		// yet; no vanilla feature uses it.
+		// BDS rejects any other surface value.
 		return nil, nil
 	}
 	return f, nil
@@ -239,8 +253,12 @@ func (f *snapToSurfaceFeature) place(w *featureWorld, x, y, z int32, r *rand.MT)
 	} else {
 		// From air the scan heads toward the surface; from inside the
 		// ground it heads away from it, to the open block next to it.
+		ceiling := f.ceiling
+		if f.coinFlip {
+			ceiling = r.Uint32()&nextBooleanBit != 0
+		}
 		face := faceDown
-		if f.ceiling != (b != o.ids.air && !o.waterMaterial(b)) {
+		if ceiling != (b != o.ids.air && !o.waterMaterial(b)) {
 			face = faceUp
 		}
 		p, ok = f.scan(w, x, y, z, face)
