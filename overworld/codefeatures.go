@@ -20,7 +20,7 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	set.addBuiltin("minecraft:sand_feature", &discFeature{block: o.ids.sand, replace: dirt, radius: 7})
 	set.addBuiltin("minecraft:gravel_feature", &discFeature{block: o.ids.gravel, replace: dirt, radius: 6})
 	set.addBuiltin("minecraft:reeds_feature", &reedsFeature{reeds: o.blockID(blockname.Reeds), farmland: o.blockID(blockname.Farmland), frostedIce: o.blockID(blockname.FrostedIce)})
-	set.addBuiltin("minecraft:pumpkin_feature", &pumpkinFeature{pumpkin: o.blockID(blockname.Pumpkin), count: 96})
+	set.addBuiltin("minecraft:pumpkin_feature", o.newPumpkinFeature())
 	// Block piles of village streets.
 	set.addBuiltin("minecraft:hay_pile_feature", &pileFeature{block: o.blockID(blockname.HayBlock), kind: pileHay})
 	set.addBuiltin("minecraft:melon_pile_feature", &pileFeature{block: o.blockID(blockname.MelonBlock)})
@@ -338,14 +338,29 @@ func (f *reedsFeature) mayPlace(w *featureWorld, x, y, z int32) bool {
 	return false
 }
 
-// pumpkinFeature is BDS's PumpkinFeature: tries at the
-// position and around it for pumpkins on grass. BDS rolls a direction and
-// a growth stage only for blocks with those states; the pumpkin has
-// neither (it uses cardinal_direction), so it is placed in its default
-// state with no draws.
+// pumpkinFeature matches BDS's pumpkin patch: tries at the position and
+// around it for pumpkins on grass. Each placed pumpkin gets a random
+// cardinal_direction (one draw, only when the try places).
 type pumpkinFeature struct {
-	pumpkin uint32
-	count   int32
+	// pumpkins are the pumpkin states by cardinal_direction, in the
+	// state's value order (south, west, north, east).
+	pumpkins [4]uint32
+	// count is the number of tries.
+	count int32
+}
+
+// newPumpkinFeature builds the pumpkin patch with BDS's 96 tries.
+func (o *Overworld) newPumpkinFeature() *pumpkinFeature {
+	f := &pumpkinFeature{count: 96}
+	def := o.blockID(blockname.Pumpkin)
+	for d := range 4 {
+		id, ok := o.reg.Lookup(blockname.Pumpkin, map[string]any{statename.CardinalDirection: cardinalNames[d]})
+		if !ok {
+			id = def
+		}
+		f.pumpkins[d] = id
+	}
+	return f
 }
 
 func (f *pumpkinFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
@@ -353,7 +368,7 @@ func (f *pumpkinFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 	for range f.count {
 		if b, ok := w.block(px, py, pz); ok && b == w.o.ids.air {
 			if below, ok := w.block(px, py-1, pz); ok && below == w.o.ids.grass {
-				w.set(px, py, pz, f.pumpkin)
+				w.set(px, py, pz, f.pumpkins[r.IntN(4)])
 			}
 		}
 		dx := drawDiff(r, 7)
