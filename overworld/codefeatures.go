@@ -27,14 +27,16 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	set.addBuiltin("minecraft:snow_pile_feature", &pileFeature{block: o.blockID(blockname.Snow)})
 	set.addBuiltin("minecraft:ice_pile_feature", &pileFeature{block: o.blockID(blockname.PackedIce), kind: pileIce, other: o.blockID(blockname.BlueIce)})
 	set.addBuiltin("minecraft:pumpkin_pile_feature", &pileFeature{block: o.blockID(blockname.Pumpkin), kind: pilePumpkin, other: o.blockID(blockname.CarvedPumpkin)})
-	// Mushroom tries: 1, or 64 in old worlds (picks by a base
-	// game version check, as for the seagrass count).
+	// Mushroom tries: 1, as BDS uses for worlds of base game version
+	// 1.21.60 or newer (older or unversioned worlds get 64).
 	soil := []uint32{o.blockID(blockname.Mycelium), o.blockID(blockname.Podzol)}
 	// Plain logs hold a mushroom with no cover or support check, so the
-	// mushrooms on fallen logs grow in the open, as in BDS.
+	// mushrooms on fallen logs grow in the open, as in BDS. The list is
+	// BDS's ten plain logs; stripped logs, wood and stems are not in it.
 	logs := []string{
 		blockname.OakLog, blockname.SpruceLog, blockname.BirchLog, blockname.JungleLog,
 		blockname.AcaciaLog, blockname.DarkOakLog, blockname.MangroveLog, blockname.CherryLog,
+		blockname.PaleOakLog, blockname.PoplarLog,
 	}
 	set.addBuiltin("minecraft:brown_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.BrownMushroom), count: 1, soil: soil, logs: logs})
 	set.addBuiltin("minecraft:red_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.RedMushroom), count: 1, soil: soil, logs: logs})
