@@ -933,10 +933,24 @@ func (w *featureWorld) heightmap(x, z int32) int32 {
 // water's surface and can only sink as deep as its trunk allows, and a forest
 // tree under a neighbour's canopy starts on the ground and grows through it.
 func (w *featureWorld) sunlitHeight(x, z int32) int32 {
+	c := w.chunk(x, z)
 	for y := int32(MaxY - 1); y >= MinY; y-- {
-		b, ok := w.block(x, y, z)
-		if !ok {
+		var b uint32
+		switch {
+		case w.live != nil:
+			var ok bool
+			if b, ok = w.live.Block(x, y, z); !ok {
+				return MinY
+			}
+		case c == nil || !w.inView(x, z):
 			return MinY
+		default:
+			// The chunk as this origin found it: blocks its own features
+			// placed do not count, as BDS does not update a generating
+			// chunk's height map (gdb: an old
+			// growth birch tree starts on the ground beside the fallen log
+			// the same pass laid, not on top of it).
+			b = c.at(int(y-MinY)<<8 | int(z&15)<<4 | int(x&15))
 		}
 		if n := w.o.blockName(b); (w.o.reg.LightDampening(b) != 0 && !strings.HasSuffix(n, "leaves")) || isHalfSlab(n) {
 			return y + 1
