@@ -730,8 +730,36 @@ func quotedArgs(s string) []string {
 
 // rawBlockDescriptor is the object form of a block descriptor.
 type rawBlockDescriptor struct {
+	// Name is the block name; empty for a tag query.
 	Name string `json:"name"`
+	// Tags is a Molang tag query such as query.any_tag('dirt').
 	Tags string `json:"tags"`
+	// States are the block states the descriptor requires; a descriptor
+	// with states matches its own block only, never a legacy family.
+	States json.RawMessage `json:"states"`
+}
+
+// legacyFamily lists the blocks a name-only descriptor of an old umbrella
+// name also matches: every block that was one data value of that block
+// before the split, as BDS registers them. A descriptor with states, or
+// any other name, matches only its own block. Only families checked
+// against BDS are listed. Ore replace rules do not use it: BDS's ores
+// replace only the plain block.
+func legacyFamily(name string) []string {
+	if name == blockname.Stone {
+		return []string{blockname.Stone, blockname.Granite, blockname.PolishedGranite, blockname.Diorite,
+			blockname.PolishedDiorite, blockname.Andesite, blockname.PolishedAndesite}
+	}
+	return nil
+}
+
+// addName adds a name-only descriptor to the matcher, with its legacy
+// family when it has one.
+func (m blockMatcher) addName(name string) {
+	m.names[name] = true
+	for _, n := range legacyFamily(name) {
+		m.names[n] = true
+	}
 }
 
 // parseMatcher reads a list of block descriptors: names, {"name": ...} or
@@ -741,14 +769,17 @@ func parseMatcher(raw []json.RawMessage) blockMatcher {
 	for _, e := range raw {
 		var s string
 		if json.Unmarshal(e, &s) == nil {
-			m.names[s] = true
+			m.addName(s)
 			continue
 		}
 		var d rawBlockDescriptor
 		if json.Unmarshal(e, &d) != nil {
 			continue
 		}
-		if d.Name != "" {
+		switch {
+		case d.Name != "" && len(d.States) == 0:
+			m.addName(d.Name)
+		case d.Name != "":
 			m.names[d.Name] = true
 		}
 		for _, t := range quotedArgs(d.Tags) {
