@@ -3,6 +3,7 @@ package overworld
 import (
 	"math"
 
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/noise"
 	"github.com/helix-bedrock/worldgen/overworld/terrain"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -111,10 +112,15 @@ func (o *Overworld) fillBiomes(chunkX, chunkZ int32, c *Chunk) {
 		for j := range int32(zoomXZ) {
 			x, z := x0+8*i, z0+8*j
 			col := o.column(x>>2, z>>2)
+			// Each lookup of a column starts from the result of the one
+			// 8 blocks below it, so of two biomes at the same climate
+			// distance the lower one's wins (matches BDS). Columns start
+			// fresh.
+			var hint biome.Hint
 			for k := range int32(zoomY) {
 				y := y0 + 8*k
 				n := (i*zoomXZ+j)*zoomY + k
-				grid[n] = uint16(o.biomeIn(col, float32(y)))
+				grid[n] = uint16(o.biomeInHint(col, float32(y), &hint))
 				jr.Seed(rand.BlockSeed(x>>3, y>>3, z>>3) ^ seed)
 				for a := range 3 {
 					offs[n][a] = (jr.Float() - 0.5) * 0.9

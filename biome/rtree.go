@@ -179,6 +179,35 @@ func (t *Tree) Search(target [7]int64) (uint32, bool) {
 	return leaf.biome, true
 }
 
+// Hint carries the entry the previous lookup found into the next one. BDS
+// starts every biome lookup from the previous result and only replaces it by
+// a strictly nearer entry, so of two entries at the same distance the one
+// found before wins. The zero Hint starts with no entry. A Hint must not be
+// shared between goroutines.
+type Hint struct {
+	// leaf is the entry the last SearchHint returned, nil before the first.
+	leaf *node
+}
+
+// SearchHint is Search started from the entry in h, which it then updates
+// to the entry found: a tie with the previous result keeps the previous
+// result (matches BDS).
+func (t *Tree) SearchHint(target [7]int64, h *Hint) (uint32, bool) {
+	if t.root == nil {
+		return 0, false
+	}
+	bestDist := int64(math.MaxInt64)
+	if h.leaf != nil {
+		bestDist = dist(&h.leaf.space, &target)
+	}
+	leaf, _ := search(t.root, &target, h.leaf, bestDist)
+	if leaf == nil {
+		return 0, false
+	}
+	h.leaf = leaf
+	return leaf.biome, true
+}
+
 func search(n *node, target *[7]int64, best *node, bestDist int64) (*node, int64) {
 	if n.leaf {
 		return n, dist(&n.space, target)
