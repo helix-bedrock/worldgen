@@ -1,6 +1,9 @@
 package overworld
 
-import "github.com/helix-bedrock/worldgen/rand"
+import (
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/worldgen/rand"
+)
 
 // Forest rocks of the giant taigas, written from BDS 1.26.52: legacy:forest_rock_feature
 // (LegacyForestRockFeature, place) drops zero to two rocks at random spots
@@ -36,16 +39,23 @@ func (f *legacyForestRockFeature) place(w *featureWorld, x, y, z int32, r *rand.
 }
 
 // blockBlobFeature is three overlapping balls of one block, each a little off the last,
-// on the first grass, dirt or stone below the origin.
-// VERIFY: the ground list is taken as grass, the dirt tag and stone,
-// as in Java's old block blob.
+// on the first grass block, dirt or stone below the origin.
 type blockBlobFeature struct {
-	block  uint32
+	// block is the block the balls are made of.
+	block uint32
+	// radius is the base ball radius; each axis adds 0 or 1.
 	radius int32
 }
 
+// ground reports whether the blob may rest on b: exactly grass_block,
+// dirt or stone, as in BDS. Podzol, coarse dirt and the other dirt-tag
+// blocks do not stop the walk down.
 func (f *blockBlobFeature) ground(w *featureWorld, b uint32) bool {
-	return b == w.o.ids.grass || b == w.o.ids.stone || w.o.hasBlockTag(b, "dirt")
+	switch w.o.blockName(b) {
+	case blockname.GrassBlock, blockname.Dirt, blockname.Stone:
+		return true
+	}
+	return false
 }
 
 func (f *blockBlobFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
