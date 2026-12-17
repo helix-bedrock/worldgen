@@ -47,12 +47,13 @@ type blockBlobFeature struct {
 	radius int32
 }
 
-// ground reports whether the blob may rest on b: exactly grass_block,
-// dirt or stone, as in BDS. Podzol, coarse dirt and the other dirt-tag
-// blocks do not stop the walk down.
+// ground reports whether the blob may rest on b: grass_block, dirt,
+// coarse dirt or stone, as in BDS. Coarse dirt counts because it was a kind
+// of dirt before blocks were split; podzol, rooted dirt and the other
+// dirt-tag blocks do not stop the walk down.
 func (f *blockBlobFeature) ground(w *featureWorld, b uint32) bool {
 	switch w.o.blockName(b) {
-	case blockname.GrassBlock, blockname.Dirt, blockname.Stone:
+	case blockname.GrassBlock, blockname.Dirt, blockname.CoarseDirt, blockname.Stone:
 		return true
 	}
 	return false
