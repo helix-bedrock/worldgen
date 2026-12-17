@@ -828,6 +828,9 @@ type singleBlockFeature struct {
 	// enforce_placement_rules or enforce_survivability_rules.
 	soil bool
 	sand bool
+	// tall is set for a two-block plant placed with
+	// enforce_placement_rules: BDS also wants air or water right above it.
+	tall bool
 	// hangs is set for blocks that need a sturdy block above (spore
 	// blossom).
 	hangs      bool
@@ -929,6 +932,7 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 			f.sand = true
 		case soilPlants[name]:
 			f.soil = true
+			f.tall = r.Placement && doublePlants[name]
 		case name == blockname.SporeBlossom:
 			f.hangs = true
 		}
@@ -965,6 +969,13 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 		}
 	}
 	return f, nil
+}
+
+// doublePlants are the two-block plants: their placement rule also needs
+// air or water above the lower half.
+var doublePlants = map[string]bool{
+	blockname.LargeFern: true, blockname.TallGrass: true, blockname.Sunflower: true,
+	blockname.Lilac: true, blockname.RoseBush: true, blockname.Peony: true,
 }
 
 // soilPlants are the plants whose placement rule wants a dirt-tagged block
@@ -1030,6 +1041,12 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 			return blockPos{}, false
 		}
 		if f.sand && !w.o.deadBushSoil(below) {
+			return blockPos{}, false
+		}
+	}
+	if f.tall {
+		above, ok := w.block(x, y+1, z)
+		if !ok || (above != w.o.ids.air && above != w.o.ids.water && above != w.o.ids.flowingWater) {
 			return blockPos{}, false
 		}
 	}
