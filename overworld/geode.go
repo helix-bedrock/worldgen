@@ -158,10 +158,12 @@ type geodeOp struct {
 	b       uint32
 }
 
-// insideStructure reports whether a block is inside a structure piece BDS
-// knows when placing a geode.
-// VERIFY: BDS asks the dimension for the structure at the position;
-// taken here as ancient city and mineshaft piece boxes.
+// insideStructure reports whether a block is inside a structure BDS knows
+// when placing a geode. A mineshaft counts with its whole box (the box
+// around all its pieces), not only its piece boxes: BDS 1.26.70 rejects a
+// geode whose origin lies in that box between the corridors.
+// VERIFY: ancient cities are still taken as piece boxes, and other
+// structure types are not checked.
 func (o *Overworld) insideStructure(x, y, z int32) bool {
 	p := [3]int32{x, y, z}
 	in := false
@@ -179,13 +181,8 @@ func (o *Overworld) insideStructure(x, y, z int32) bool {
 	for sx := cx - msReach; sx <= cx+msReach; sx++ {
 		for sz := cz - msReach; sz <= cz+msReach; sz++ {
 			ms := o.mineshaftAt(sx, sz)
-			if ms == nil || !ms.bb.Contains(p) {
-				continue
-			}
-			for _, q := range ms.pieces {
-				if q.bb.Contains(p) {
-					return true
-				}
+			if ms != nil && ms.bb.Contains(p) {
+				return true
 			}
 		}
 	}
