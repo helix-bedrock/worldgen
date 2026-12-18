@@ -534,6 +534,10 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			setProp(props, statename.PoweredBit, v == "true")
 		case "lit":
 			setProp(props, statename.Lit, v == "true")
+		case "ominous":
+			// Trial chamber vaults and spawners: the ominous reward vault
+			// keeps its ominous state, as in BDS.
+			setProp(props, statename.Ominous, v == "true")
 		case "hanging":
 			// Lanterns and chains hung from a ceiling.
 			setProp(props, statename.Hanging, v == "true")
