@@ -1099,31 +1099,6 @@ func structureCells(s *djStructure) map[[3]int32]bool {
 	return cells
 }
 
-// campCells lists the cells of the abandoned camps whose box comes within
-// 16 blocks of chunk (cx, cz), the reach of a tree from a neighbour; nil
-// when there are none.
-func (o *Overworld) campCells(cx, cz int32) map[[3]int32]bool {
-	var cells map[[3]int32]bool
-	area := structure.NewBox(cx*16-16, MinY, cz*16-16, cx*16+31, MaxY-1, cz*16+31)
-	for _, d := range o.dataJigsaws {
-		if d.kind != "abandoned_camp" {
-			continue
-		}
-		d.near(o, cx, cz, func(s *djStructure) {
-			if !s.bb.Intersects(area) {
-				return
-			}
-			if cells == nil {
-				cells = map[[3]int32]bool{}
-			}
-			for c := range structureCells(s) {
-				cells[c] = true
-			}
-		})
-	}
-	return cells
-}
-
 // JigsawPieces returns the pieces, in assembly order, of the first
 // data-driven jigsaw structure whose id contains id (such as
 // "trial_chambers") that reaches chunk (cx, cz), if any. It is meant for

@@ -1212,10 +1212,8 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 	o.villageFeatures(w, ox, oz, pop)
 	w.traceStep("structure features")
 	o.dataJigsawFeatures(w, ox, oz, pop)
-	// No rule's feature may change an abandoned camp's cells either (a
-	// Helix rule: BDS lets nearby trees grow into a camp).
-	w.guard = o.campCells(ox, oz)
-	defer func() { w.guard = nil }()
+	// Rule features may write into an abandoned camp's cells, its air
+	// included, like BDS (a bamboo stalk in a camp's air stays).
 	bs := origin.biomeList
 	single := len(bs) == 1
 	var rule, feat rand.MT
