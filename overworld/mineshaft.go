@@ -1,6 +1,8 @@
 package overworld
 
 import (
+	"strings"
+
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -1028,9 +1030,10 @@ func (b *msBuild) pillar(x, y, z int32) {
 		}
 		if up {
 			s := b.get(x, y+j, z)
-			// VERIFY: BDS tests the block's hanging support;
-			// a fully opaque block is assumed to hold a chain.
-			if !b.replaceableForPillar(s) && o.reg.LightDampening(s) >= 15 {
+			// Like BDS, any block that can hold a chain from below ends
+			// the scan, the corridor's own support fence included: then
+			// the fence is set again and no log goes down.
+			if !b.replaceableForPillar(s) && b.holdsChain(s) {
 				b.set(x, y+1, z, b.fence)
 				for yy := y + 2; yy < y+j; yy++ {
 					b.set(x, yy, z, b.chain)
@@ -1040,6 +1043,27 @@ func (b *msBuild) pillar(x, y, z int32) {
 			up = b.replaceableForPillar(s) && j < 21 && y+j < MaxY-1
 		}
 	}
+}
+
+// holdsChain reports whether block s can hang a chain from its bottom face
+// for a pillar's upward scan (matches BDS): a block with a sturdy bottom,
+// a fence or a wall, but never a fence gate or a block that falls.
+// VERIFY: BDS asks each block for center support on its bottom face; told
+// apart by name here (see sturdyFace).
+func (b *msBuild) holdsChain(s uint32) bool {
+	name := strings.TrimPrefix(b.o.blockName(s), "minecraft:")
+	switch name {
+	case "sand", "red_sand", "gravel", "suspicious_sand", "suspicious_gravel", "anvil", "chipped_anvil",
+		"damaged_anvil", "dragon_egg", "scaffolding":
+		return false
+	}
+	switch {
+	case strings.HasSuffix(name, "_fence_gate"), strings.HasSuffix(name, "_concrete_powder"):
+		return false
+	case strings.HasSuffix(name, "_fence"), strings.HasSuffix(name, "_wall"):
+		return true
+	}
+	return b.o.sturdyFace(s, 0)
 }
 
 // Mineshaft is where a mineshaft is: its start room and the box around
