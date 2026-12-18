@@ -126,11 +126,16 @@ func (f *deadBushFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blo
 	return blockPos{x, y, z}, true
 }
 
-// deadBushSoil is DeadBushBlock's mayPlaceOn: sand, terracotta or
-// dirt.
-// VERIFY: BDS checks a block list and two tags; read here as these three.
+// deadBushSoil is the dead bush's ground test, as in BDS: a dirt-tag
+// block other than farmland, a sand-tag block, plain terracotta
+// (hardened_clay) or one of the 16 coloured terracottas (not glazed).
 func (o *Overworld) deadBushSoil(b uint32) bool {
-	return o.hasBlockTag(b, "sand") || strings.HasSuffix(o.blockName(b), "terracotta") || o.hasBlockTag(b, "dirt")
+	n := o.blockName(b)
+	switch {
+	case o.hasBlockTag(b, "dirt") && n != blockname.Farmland, o.hasBlockTag(b, "sand"), n == blockname.HardenedClay:
+		return true
+	}
+	return strings.HasSuffix(n, "_terracotta") && !strings.HasSuffix(n, "_glazed_terracotta")
 }
 
 // bambooFeature is BDS's BambooFeature (place): a thick bamboo stalk
