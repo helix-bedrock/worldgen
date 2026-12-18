@@ -589,6 +589,9 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 	if liquidDepth > 0 {
 		setProp(props, statename.LiquidDepth, liquidDepth)
 	}
+	if target == "vine" {
+		setProp(props, statename.VineDirectionBits, vineBits(st.Props))
+	}
 	if target == "lever" {
 		setProp(props, statename.LeverDirection, leverDirection(st.Props))
 		setProp(props, statename.OpenBit, st.Props["powered"] == "true")
@@ -601,6 +604,19 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		water = true
 	}
 	return id, water, true
+}
+
+// vineBits turns a Java vine's side properties into Bedrock's
+// vine_direction_bits: south 1, west 2, north 4, east 8 (Java's ceiling
+// side "up" has no Bedrock bit and is dropped).
+func vineBits(p map[string]string) int32 {
+	bits := int32(0)
+	for i, side := range [4]string{"south", "west", "north", "east"} {
+		if p[side] == "true" {
+			bits |= 1 << i
+		}
+	}
+	return bits
 }
 
 // alwaysInWater reports whether a Java block always holds water without a
