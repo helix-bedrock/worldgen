@@ -48,15 +48,21 @@ import (
 type djDef struct {
 	id string
 	// sk is the structure kind, for the Config's gates.
-	sk                  structKind
-	pools               map[string]*structure.Pool
-	start               string
-	maxDepth            int
-	maxH, maxV          int32
-	padBottom, padTop   int32
-	minY0, maxY0        int32 // the start height range, absolute
-	project             bool  // raise the start to the world surface
-	bury                bool
+	sk                structKind
+	pools             map[string]*structure.Pool
+	start             string
+	maxDepth          int
+	maxH, maxV        int32
+	padBottom, padTop int32
+	minY0, maxY0      int32 // the start height range, absolute
+	project           bool  // raise the start to the world surface
+	// bury marks structures whose terrain grows around their pieces
+	// (Java's "bury" adaptation, as Helix fills it).
+	bury bool
+	// encapsulate marks structures whose pieces are wrapped in solid
+	// ground and whose jigsaw connections add a beard (trial chambers);
+	// see encapsulation.
+	encapsulate         bool
 	beard               bool     // beard_thin
 	biomeTags           []string // every one must match
 	biomes              []bool   // instead of biomeTags
@@ -89,6 +95,10 @@ type djStructure struct {
 	// start is the start position: the start piece's centre at the start
 	// height (what BDS's locate reports).
 	start [3]int32
+	// junctions are the jigsaw connections as terrain beards: two per
+	// placed child (one at each side), at the owning piece's ground
+	// height. See encapsulation.
+	junctions [][3]int32
 }
 
 // djSetJSON is a vanilla minecraft:structure_set file.
@@ -418,7 +428,7 @@ func (o *Overworld) loadTrialChambers() (*djDef, error) {
 		}
 	}
 	d := &djDef{id: "minecraft:trial_chambers", kind: "trial_chambers", start: "minecraft:trial_chambers/chamber/end",
-		maxDepth: 20, maxH: 116, maxV: 116, padBottom: 10, padTop: 10, minY0: -40, maxY0: -20, bury: true,
+		maxDepth: 20, maxH: 116, maxV: 116, padBottom: 10, padTop: 10, minY0: -40, maxY0: -20, encapsulate: true,
 		spacing: 34, separation: 12, salt: 94251327, pools: map[string]*structure.Pool{}}
 	elements := trialElements{procs: procs, byKey: map[string]*structure.Element{}}
 	for _, p := range doc.Pools {
@@ -551,6 +561,9 @@ type djAssembly struct {
 	pools  map[string]string // bound aliases
 	pieces []*structure.Piece
 	queue  []djState
+	// junctions collects the structure's jigsaw junctions as pieces are
+	// placed.
+	junctions [][3]int32
 }
 
 func (a *djAssembly) pool(name string) *structure.Pool {
@@ -702,7 +715,7 @@ func (d *djDef) assembleOne(o *Overworld, cx, cz int32) *djStructure {
 		a.queue = append(a.queue[:best], a.queue[best+1:]...)
 		a.children(q)
 	}
-	s := &djStructure{pieces: a.pieces, bb: p.BB, start: [3]int32{mx, y, mz}}
+	s := &djStructure{pieces: a.pieces, bb: p.BB, start: [3]int32{mx, y, mz}, junctions: a.junctions}
 	for _, q := range a.pieces[1:] {
 		s.bb = structure.NewBox(min(s.bb.X0, q.BB.X0), min(s.bb.Y0, q.BB.Y0), min(s.bb.Z0, q.BB.Z0),
 			max(s.bb.X1, q.BB.X1), max(s.bb.Y1, q.BB.Y1), max(s.bb.Z1, q.BB.Z1))
@@ -776,6 +789,16 @@ func (a *djAssembly) fit(q djState, j structure.JigsawBlock, target [3]int32, re
 				// ground, as for villages.
 				// VERIFY: for data-driven structures.
 				cand.Ground = cj.Pos[1]
+				if !q.p.Element.TerrainMatching && !el.TerrainMatching {
+					// Two rigid pieces share one ground height: the child
+					// keeps the parent's (matches BDS's trial chambers).
+					cand.Ground = q.p.BB.Y0 + q.p.Ground - bb.Y0
+				}
+				// One junction on each side of the connection: the parent's
+				// at the target block, the child's at the parent's jigsaw.
+				a.junctions = append(a.junctions,
+					[3]int32{target[0], q.p.BB.Y0 + q.p.Ground, target[2]},
+					[3]int32{j.Pos[0], bb.Y0 + cand.Ground, j.Pos[2]})
 				a.pieces = append(a.pieces, cand)
 				if cand.Depth <= a.d.maxDepth {
 					a.queue = append(a.queue, djState{cand, region, j.PlacePrio})
@@ -853,7 +876,7 @@ func (o *Overworld) plainHeightMap(cx, cz int32) *[256]int16 {
 	c := new(Chunk)
 	g := new(grids)
 	o.fillDensity(cx, cz, &cols, g)
-	o.fillBlocksAdj(cx, cz, g, newAquifer(o, cx, cz), c, nil, nil)
+	o.fillBlocksAdj(cx, cz, g, newAquifer(o, cx, cz), c, nil, nil, nil)
 	h := new([256]int16)
 	for i := range h {
 		h[i] = MinY
@@ -870,7 +893,7 @@ func (o *Overworld) plainHeightMap(cx, cz int32) *[256]int16 {
 // buryBoxes lists the piece boxes of buried structures near chunk
 // (cx, cz), for the terrain fill.
 // VERIFY: pieces are registered within 12 blocks of the chunk, as the
-// city's beards are; trial chambers' encapsulate is taken as bury.
+// city's beards are.
 func (o *Overworld) buryBoxes(cx, cz int32) []structure.Box {
 	var out []structure.Box
 	area := structure.NewBox(cx*16-12, MinY, cz*16-12, cx*16+27, MaxY-1, cz*16+27)

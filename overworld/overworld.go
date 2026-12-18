@@ -228,6 +228,9 @@ type Overworld struct {
 	plainHeights lru.LRU[*[256]int16]
 	// kernel is the beard kernel of terrain adjustments.
 	kernel []float32
+	// encTable is the falloff table of terrain encapsulation
+	// (encapsulateTable).
+	encTable []float32
 	// mineshafts holds assembled mineshafts by start chunk.
 	mineshafts sync.Map
 	// deepDark is the deep dark's biome ID; no mineshaft piece is built
@@ -516,6 +519,7 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 		return nil, err
 	}
 	o.kernel = beardKernel()
+	o.encTable = encapsulateTable()
 	for _, load := range []func() (*djDef, error){o.loadTrailRuins, o.loadTrialChambers, o.loadAbandonedCamps} {
 		d, err := load()
 		if err != nil {
