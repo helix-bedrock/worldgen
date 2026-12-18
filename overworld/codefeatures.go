@@ -594,9 +594,9 @@ func drawDiff(r *rand.MT, mask uint32) int32 {
 
 // grassDiscFeature is BDS's DiscFeature (place), registered as
 // minecraft:grass_disc_feature: a disc of grass blocks, radius 2 to
-// radius-1, through the dirt-tagged blocks two above to two below the
-// origin; grass with something on top becomes dirt.
-// VERIFY: the third accepted block is taken as mud.
+// radius-1, through the dirt, grass and mud blocks two above to two below
+// the origin (only these blocks, not the dirt tag: muddy mangrove roots stay);
+// grass with something on top becomes dirt.
 type grassDiscFeature struct {
 	grass, dirt, mud uint32
 	radius           int32
@@ -611,7 +611,7 @@ func (f *grassDiscFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 			}
 			for by := y - 2; by <= y+2; by++ {
 				b, ok := w.block(bx, by, bz)
-				if !ok || !(b == f.grass || b == f.mud || w.o.hasBlockTag(b, "dirt")) {
+				if !ok || !(b == f.grass || b == f.mud || b == f.dirt) {
 					continue
 				}
 				put := f.grass
