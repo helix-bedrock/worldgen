@@ -130,9 +130,9 @@ func (o *Overworld) villageBeards(chunkX, chunkZ int32) []beardBox {
 				continue
 			}
 			for _, p := range v.pieces {
-				// Feature pieces get no beard (BDS registers only pieces
-				// whose element places a template).
-				if p.Element.TerrainMatching || p.Element.Feature != "" {
+				// Feature pieces get a beard too, from their empty box at
+				// the feature position (seen in BDS for a desert cactus).
+				if p.Element.TerrainMatching {
 					continue
 				}
 				if (p.BB.X0-12)>>4 <= chunkX && chunkX <= (p.BB.X1+12)>>4 &&
