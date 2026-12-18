@@ -694,14 +694,16 @@ func (o *Overworld) solidMaterial(b uint32) bool {
 	}
 	name := o.blockName(b)
 	// Carpets are not solid either: a mangrove's moss carpet on its roots
-	// leaves above_top_solid at the carpet's own y in BDS.
+	// leaves above_top_solid at the carpet's own y in BDS. A hanging
+	// mangrove propagule (a plant) does not stop that scan either.
 	if soilPlants[name] || o.hasBlockTag(b, "leaves") || strings.HasSuffix(name, "_carpet") {
 		return false
 	}
 	switch name {
 	case blockname.SnowLayer, blockname.Vine, blockname.Seagrass, blockname.Kelp,
 		blockname.Waterlily, blockname.Deadbush, blockname.Reeds, blockname.Web,
-		blockname.Fire, blockname.Torch, blockname.BrownMushroom, blockname.RedMushroom:
+		blockname.Fire, blockname.Torch, blockname.BrownMushroom, blockname.RedMushroom,
+		blockname.MangrovePropagule:
 		return false
 	}
 	return true
