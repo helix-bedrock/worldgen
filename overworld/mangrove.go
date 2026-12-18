@@ -338,7 +338,10 @@ func (t *treeFeature) mangroveCanopy(w *featureWorld, spots []blockPos, r *rand.
 			py := p[1] + e - r.IntN(ch)
 			g := r.IntN(cr)
 			pz := p[2] + g - r.IntN(cr)
-			if t.acaciaFree(w, px, py, pz) {
+			// A spot that already holds this leaf block (from an earlier
+			// attempt) does not change, and BDS lists only changed blocks for
+			// the shuffle, vines and propagules below.
+			if cur, ok := w.block(px, py, pz); ok && cur != m.leaves[i] && t.acaciaFree(w, px, py, pz) {
 				w.set(px, py, pz, m.leaves[i])
 				placed = append(placed, blockPos{px, py, pz})
 			}
@@ -358,11 +361,10 @@ func (t *treeFeature) mangroveCanopy(w *featureWorld, spots []blockPos, r *rand.
 	if !m.hasHanging {
 		return
 	}
-	// Hanging propagules: two air blocks below a leaf, and none next to
-	// another (BDS defaults, as Java's attached-to-leaves decorator:
-	// 2 empty blocks, exclusion radius 1 across and 0 up).
-	// VERIFY: the three numbers are read as Java's; their BDS fields
-	// were not traced to a constructor.
+	// Hanging propagules: two air blocks below a leaf, and none within one
+	// block of another, as in BDS (its defaults: 2 empty blocks, and each
+	// placed propagule takes the 3x3x3 box around it, so a later leaf one
+	// level above or below it is skipped without a chance draw).
 	taken := map[blockPos]bool{}
 	for _, p := range placed {
 		below := blockPos{p[0], p[1] - 1, p[2]}
@@ -383,8 +385,10 @@ func (t *treeFeature) mangroveCanopy(w *featureWorld, spots []blockPos, r *rand.
 			continue
 		}
 		for dx := int32(-1); dx <= 1; dx++ {
-			for dz := int32(-1); dz <= 1; dz++ {
-				taken[blockPos{below[0] + dx, below[1], below[2] + dz}] = true
+			for dy := int32(-1); dy <= 1; dy++ {
+				for dz := int32(-1); dz <= 1; dz++ {
+					taken[blockPos{below[0] + dx, below[1] + dy, below[2] + dz}] = true
+				}
 			}
 		}
 		w.set(below[0], below[1], below[2], m.hanging)
