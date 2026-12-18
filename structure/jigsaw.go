@@ -511,12 +511,19 @@ type ConvertedState struct {
 
 // JigsawBlock is a jigsaw block of a template, with its joint settings.
 type JigsawBlock struct {
-	Pos        [3]int32
-	Facing     string
-	Top        string // the front_top orientation's top, for aligned joints
-	Aligned    bool   // the joint must keep its top
-	SelPrio    int32  // selection_priority: tried first when higher
-	PlacePrio  int32  // placement_priority: its child is expanded first when higher
+	// Pos is the jigsaw's block position: template-local in a template,
+	// world position once placed.
+	Pos [3]int32
+	// Facing is the direction the jigsaw's front points (north, up...).
+	Facing  string
+	Top     string // the front_top orientation's top, for aligned joints
+	Aligned bool   // the joint must keep its top
+	// Joint is the raw joint tag ("aligned", "rollable" or "" when the
+	// template has none); classic villages read a missing joint as rollable.
+	Joint     string
+	SelPrio   int32 // selection_priority: tried first when higher
+	PlacePrio int32 // placement_priority: its child is expanded first when higher
+	// Attachment is the attachement_type tag, else the name tag.
 	Attachment string
 	// name and target are the jigsaw's own name and the name it joins.
 	Name, Target string
@@ -735,6 +742,7 @@ func (l *Lib) Template(path string) *JigsawTemplate {
 			}
 			// Joints are rollable unless named aligned; vertical ones
 			// default to aligned.
+			jb.Joint, _ = b.NBT["joint"].(string)
 			switch b.NBT["joint"] {
 			case "aligned":
 				jb.Aligned = true

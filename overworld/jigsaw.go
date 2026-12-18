@@ -48,7 +48,9 @@ func (o *Overworld) assembleJigsaw(start *structure.Pool, pos [3]int32, rotation
 	}
 	p := &structure.Piece{Element: el, Template: tpl, Pos: pos, Rotation: rotation}
 	p.BB = structure.TemplateBox(tpl.Template, pos, rotation)
-	cx, cz := (p.BB.X0+p.BB.X1)/2, (p.BB.Z0+p.BB.Z1)/2
+	// The ground is probed at the box's middle column, rounded up as BDS
+	// does: min + (max - min + 1) / 2.
+	cx, cz := p.BB.X0+(p.BB.X1-p.BB.X0+1)/2, p.BB.Z0+(p.BB.Z1-p.BB.Z0+1)/2
 	// Ground level delta 1: the bottom layer replaces the surface block.
 	dy := height(cx, cz) - 1 - p.BB.Y0
 	p.Pos[1] += dy
@@ -117,10 +119,11 @@ func (a *jigsawAssembly) fit(p *structure.Piece, j structure.JigsawBlock, pool *
 			cjs := cand.PlacedJigsaws()
 			structure.Shuffle(cjs, a.r)
 			for _, cj := range cjs {
-				if cj.Facing != structure.Opposite(j.Facing) || cj.Attachment != j.Attachment {
+				if cj.Facing != structure.Opposite(j.Facing) || classicName(cj) != classicTarget(j) {
 					continue
 				}
-				if (j.Facing == "up" || j.Facing == "down") && j.Aligned && villageTop(j, p.Rotation) != villageTop(cj, rot) {
+				// A missing joint is rollable here, also for vertical jigsaws.
+				if (j.Facing == "up" || j.Facing == "down") && j.Joint == "aligned" && villageTop(j, p.Rotation) != villageTop(cj, rot) {
 					continue
 				}
 				off := [3]int32{target[0] - cj.Pos[0], target[1] - cj.Pos[1], target[2] - cj.Pos[2]}
@@ -178,6 +181,24 @@ func (a *jigsawAssembly) fit(p *structure.Piece, j structure.JigsawBlock, pool *
 		}
 	}
 	return false
+}
+
+// classicName is the name a classic village jigsaw is joined by: its name
+// tag, else its attachment type, as BDS reads it.
+func classicName(j structure.JigsawBlock) string {
+	if j.Name != "" {
+		return j.Name
+	}
+	return j.Attachment
+}
+
+// classicTarget is the name a classic village jigsaw joins: its target tag,
+// else its own name.
+func classicTarget(j structure.JigsawBlock) string {
+	if j.Target != "" {
+		return j.Target
+	}
+	return classicName(j)
 }
 
 // villageTop is the top of a vertical jigsaw turned by rot: an old
@@ -240,7 +261,7 @@ func (o *Overworld) villageAt(cx, cz int32) *village {
 		if abandoned {
 			name = "minecraft:village/abandoned/" + kind + "/town_centers"
 		}
-		pieces := o.assembleJigsaw(o.jigsaw.Pools[name], [3]int32{cx * 16, y, cz * 16}, rotation, 6, &r, o.surfaceNoStructures)
+		pieces := o.assembleJigsaw(o.jigsaw.Pools[name], [3]int32{cx * 16, y, cz * 16}, rotation, 6, &r, o.villageHeight)
 		if len(pieces) > 0 {
 			vil = &village{pieces: pieces, bb: pieces[0].BB}
 			for _, p := range pieces[1:] {
@@ -253,6 +274,12 @@ func (o *Overworld) villageAt(cx, cz int32) *village {
 	v, _ := o.villages.LoadOrStore([2]int32{cx, cz}, vil)
 	vil, _ = v.(*village)
 	return vil
+}
+
+// villageHeight is the ground height a village is assembled on: the terrain
+// height without structures, never below the sea level, as BDS clamps it.
+func (o *Overworld) villageHeight(x, z int32) int32 {
+	return max(o.surfaceNoStructures(x, z), o.seaLevel)
 }
 
 // placeVillages writes the parts of nearby villages inside chunk (cx, cz)

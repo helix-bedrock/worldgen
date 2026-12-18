@@ -120,7 +120,7 @@ world seed and the template instead, so the same seed always gives the same colo
 
 | What | Status |
 | --- | --- |
-| Villages (all biome types and farm kinds, with loot chests; ground raised and cut under the houses as BDS does) | Close (placement matches BDS; the assembly follows BDS and the first pieces of a compared village match, but it drifts at one decoration, where BDS places a lamp and worldgen hay) |
+| Villages (all biome types and farm kinds, with loot chests; ground raised and cut under the houses as BDS does) | Close (placement matches BDS; every piece of a compared desert village equals BDS's: template, turn, position; other village kinds not yet compared piece by piece) |
 | Mineshafts (normal and badlands; cobwebs, rails, torches, cave spider spawners; fences joined to their walls) | Close |
 | Ancient cities, with the cave around them and their sculk | Close (the jigsaw rotation order and the block rules' random now follow BDS, as checked on bastions) |
 | Mineshaft minecarts with chests | Not yet |
