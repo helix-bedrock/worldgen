@@ -63,16 +63,29 @@ const (
 	// distAboveTopSolid is query.above_top_solid(variable.worldx,
 	// variable.worldz).
 	distAboveTopSolid
+	// distMolang is any other Molang expression (axis.expr), such as the
+	// mangrove swamp's math.max(query.above_top_solid(...),
+	// query.heightmap(...) - 4). Its value is the absolute coordinate.
+	distMolang
 )
 
 // molang reports whether BDS evaluates the axis as Molang. A rule with any
 // Molang axis takes BDS's slow path, which also stores each coordinate in
 // variable.worldx/y/z as it goes.
-func (a axis) molang() bool { return a.kind == distHeightmap || a.kind == distAboveTopSolid }
+func (a axis) molang() bool {
+	return a.kind == distHeightmap || a.kind == distAboveTopSolid || a.kind == distMolang
+}
 
+// axis is one coordinate of a feature rule's distribution.
 type axis struct {
-	kind     distKind
+	// kind is how the coordinate is drawn or computed.
+	kind distKind
+	// min and max are the distribution's extent ([min, max) for uniform),
+	// or the value of a constant axis.
 	min, max int32
+	// expr is the expression of a distMolang axis, src its source text.
+	expr molang
+	src  string
 }
 
 // featureRule is one feature_rules file resolved against the features.
@@ -282,7 +295,7 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 		good := true
 		for i, a := range []json.RawMessage{r.Distribution.X, r.Distribution.Y, r.Distribution.Z} {
 			var ok bool
-			if rule.axes[i], ok = parseAxis(a); !ok {
+			if rule.axes[i], ok = parseAxis(a, i == 1); !ok {
 				good = false
 			}
 		}
@@ -383,7 +396,10 @@ type rawAxisDistribution struct {
 	Extent       []json.RawMessage `json:"extent"`
 }
 
-func parseAxis(raw json.RawMessage) (axis, bool) {
+// parseAxis reads one distribution axis. expr allows any other Molang
+// expression (distMolang); only the y axis gets that, since vanilla data
+// uses it only there and the x and z forms are not checked against BDS.
+func parseAxis(raw json.RawMessage, expr bool) (axis, bool) {
 	if v, ok := constInt(raw); ok {
 		return axis{kind: distConstant, min: v, max: v}, true
 	}
@@ -394,6 +410,11 @@ func parseAxis(raw json.RawMessage) (axis, bool) {
 			return axis{kind: distHeightmap}, true
 		case "query.above_top_solid(variable.worldx,variable.worldz)":
 			return axis{kind: distAboveTopSolid}, true
+		}
+		if expr {
+			if m, err := parseMolang(s); err == nil {
+				return axis{kind: distMolang, expr: m, src: s}, true
+			}
 		}
 	}
 	var a rawAxisDistribution
@@ -1259,6 +1280,9 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 				w.featSeed = seed
 				base := [3]int32{ox * 16, 0, oz * 16}
 				slow := r.axes[0].molang() || r.axes[1].molang() || r.axes[2].molang()
+				// env is the Molang environment of distMolang axes.
+				env := molangEnv{originX: float32(base[0]), originY: float32(base[1]), originZ: float32(base[2]),
+					heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid}
 				for i := n - 1; i >= 0; i-- {
 					var pos [3]int32
 					for _, a := range r.order {
@@ -1267,6 +1291,9 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 							pos[a] = w.heightmap(world[0], world[2])
 						case distAboveTopSolid:
 							pos[a] = w.aboveTopSolid(world[0], world[2])
+						case distMolang:
+							env.worldX, env.worldY, env.worldZ = float32(world[0]), float32(world[1]), float32(world[2])
+							pos[a] = int32(math.Round(float64(r.axes[a].expr.eval(&env))))
 						default:
 							pos[a] = base[a] + r.axes[a].sample(&rule)
 						}

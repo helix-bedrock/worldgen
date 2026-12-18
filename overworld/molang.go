@@ -10,7 +10,8 @@ import (
 // molang is a parsed Molang expression, as far as vanilla feature data
 // uses it: numbers, + - * /, comparisons, && || !, ?:, parentheses,
 // query.has_biome_tag('...'), query.any_tag('...') (block tag lists),
-// variable.is_legacy and the position variables variable.originx/y/z and
+// math.ceil, math.floor, math.max, math.min, math.random, query.noise,
+// query.heightmap and query.above_top_solid, variable.is_legacy and the position variables variable.originx/y/z and
 // variable.worldx/y/z. Anything else fails to parse, and the feature that
 // uses it is not loaded.
 type molang interface {
@@ -31,6 +32,12 @@ type molangEnv struct {
 	// which scatter features share through their copied
 	// context.
 	random func() float32
+	// heightmap is query.heightmap(x, z): the column's height map y. Nil
+	// where no world is at hand (it then reads 0).
+	heightmap func(x, z int32) int32
+	// aboveTopSolid is query.above_top_solid(x, z): the y above the
+	// column's highest solid block. Nil where no world is at hand.
+	aboveTopSolid func(x, z int32) int32
 }
 
 type molangVar uint8
@@ -103,6 +110,22 @@ func (c molangCall) eval(env *molangEnv) float32 {
 			return 0
 		}
 		return env.noise(c.args[0].eval(env), c.args[1].eval(env))
+	case "math.max":
+		return max(c.args[0].eval(env), c.args[1].eval(env))
+	case "math.min":
+		return min(c.args[0].eval(env), c.args[1].eval(env))
+	case "query.heightmap", "query.above_top_solid":
+		q := env.heightmap
+		if c.fn == "query.above_top_solid" {
+			q = env.aboveTopSolid
+		}
+		if q == nil {
+			return 0
+		}
+		// The arguments are block coordinates; BDS floors them to a column.
+		x := int32(math.Floor(float64(c.args[0].eval(env))))
+		z := int32(math.Floor(float64(c.args[1].eval(env))))
+		return float32(q(x, z))
 	}
 	return 0
 }
@@ -322,7 +345,8 @@ func (p *molangParser) unary() (molang, error) {
 			return mv.v, nil
 		}
 	}
-	for fn, n := range map[string]int{"math.ceil": 1, "math.floor": 1, "math.random": 2, "query.noise": 2} {
+	for fn, n := range map[string]int{"math.ceil": 1, "math.floor": 1, "math.max": 2, "math.min": 2, "math.random": 2,
+		"query.noise": 2, "query.heightmap": 2, "query.above_top_solid": 2} {
 		if !p.eat(fn + "(") {
 			continue
 		}

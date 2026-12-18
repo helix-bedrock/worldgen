@@ -57,8 +57,9 @@ type jsonRule struct {
 	Z          *jsonAxis `json:"z,omitempty"`
 }
 
-// jsonAxis is "heightmap", "above_top_solid", a number, or [min, max) as
-// a two-number list.
+// jsonAxis is "heightmap", "above_top_solid", another Molang expression
+// (its value is the absolute coordinate), a number, or [min, max) as a
+// two-number list.
 type jsonAxis struct{ a Axis }
 
 func (j *jsonAxis) UnmarshalJSON(b []byte) error {
@@ -70,7 +71,11 @@ func (j *jsonAxis) UnmarshalJSON(b []byte) error {
 		case "above_top_solid":
 			j.a = AboveTopSolid()
 		default:
-			return fmt.Errorf("axis %q is not heightmap or above_top_solid", s)
+			m, err := parseMolang(s)
+			if err != nil {
+				return fmt.Errorf("axis %q is not heightmap, above_top_solid or Molang: %w", s, err)
+			}
+			j.a = Axis{set: true, a: axis{kind: distMolang, expr: m, src: s}}
 		}
 		return nil
 	}
@@ -93,6 +98,8 @@ func (j jsonAxis) MarshalJSON() ([]byte, error) {
 		return json.Marshal("heightmap")
 	case distAboveTopSolid:
 		return json.Marshal("above_top_solid")
+	case distMolang:
+		return json.Marshal(j.a.a.src)
 	case distConstant:
 		return json.Marshal(j.a.a.min)
 	}

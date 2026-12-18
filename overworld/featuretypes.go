@@ -548,7 +548,7 @@ func parseScatterAxis(raw json.RawMessage) (scatterAxis, bool) {
 	if len(raw) == 0 {
 		return scatterAxis{}, true
 	}
-	if a, ok := parseAxis(raw); ok {
+	if a, ok := parseAxis(raw, false); ok {
 		return scatterAxis{axis: a}, true
 	}
 	var g rawScatterGrid
