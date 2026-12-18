@@ -177,7 +177,11 @@ type snapToSurfaceFeature struct {
 	// true), allow_non_air_placement and allow_underwater_placement
 	// (default false), from the constructor.
 	allowAir, allowNonAir, allowWater bool
-	surfaces                          blockMatcher
+	// embed is embed_in_surface (default false): the snapped position is
+	// the surface block itself instead of the open block next to it.
+	embed bool
+	// surfaces is allowed_surface_blocks: the blocks the scan may end on.
+	surfaces blockMatcher
 }
 
 // nextBooleanBit is the bit of one random draw that BDS's random boolean
@@ -192,6 +196,7 @@ type rawSnapToSurface struct {
 	Air      *bool             `json:"allow_air_placement"`
 	NonAir   bool              `json:"allow_non_air_placement"`
 	Water    bool              `json:"allow_underwater_placement"`
+	Embed    bool              `json:"embed_in_surface"`
 	Surfaces []json.RawMessage `json:"allowed_surface_blocks"`
 }
 
@@ -201,7 +206,7 @@ func (o *Overworld) parseSnapToSurface(raw json.RawMessage, set *featureSet) (pl
 		return nil, err
 	}
 	f := &snapToSurfaceFeature{feat: featureRef{r.Feature, set}, rng: r.Range, allowAir: r.Air == nil || *r.Air,
-		allowNonAir: r.NonAir, allowWater: r.Water, surfaces: parseMatcher(r.Surfaces)}
+		allowNonAir: r.NonAir, allowWater: r.Water, embed: r.Embed, surfaces: parseMatcher(r.Surfaces)}
 	switch r.Surface {
 	case "ceiling":
 		f.ceiling = true
@@ -275,7 +280,8 @@ func faceStep() [6][3]int32 {
 }
 
 // scan walks from (x, y, z) toward face (with the column scan)
-// and returns the open block next to the surface it finds.
+// and returns the open block next to the surface it finds (the surface block
+// itself when embedding).
 func (f *snapToSurfaceFeature) scan(w *featureWorld, x, y, z int32, face int) (blockPos, bool) {
 	o := w.o
 	b, ok := w.block(x, y, z)
@@ -304,7 +310,11 @@ func (f *snapToSurfaceFeature) scan(w *featureWorld, x, y, z int32, face int) (b
 	if b, ok := w.block(p[0], p[1], p[2]); !ok || !s.surface(b) {
 		return blockPos{}, false
 	}
-	if solid {
+	// i counts the steps through open (or, from inside the ground, solid)
+	// blocks; one more step reaches the surface from the open side or the
+	// open block from the ground side. Embedding flips that: it ends on the
+	// surface block itself (matches BDS: solid start XOR embed adds one).
+	if solid != f.embed {
 		i++
 	}
 	return blockPos{x + st[0]*i, y + st[1]*i, z + st[2]*i}, true
