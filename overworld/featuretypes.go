@@ -844,6 +844,13 @@ type singleBlockFeature struct {
 	// rotated holds the block turned to each direction 0-3 when it auto
 	// rotates toward the side it attaches to (cocoa).
 	rotated []uint32
+	// deny is may_not_attach_to per neighbour, in the order BDS tests them:
+	// above, below, the four same-y diagonals, then north, east, south and
+	// west. Each holds the neighbour's own list joined with "all" (and
+	// "sides" for the four horizontal ones); an empty matcher never fails.
+	deny [10]blockMatcher
+	// hasDeny is set when the feature has may_not_attach_to.
+	hasDeny bool
 	// choices is set when places_block is a weighted list of more than one
 	// block.
 	choices []weightedBlock
@@ -873,6 +880,73 @@ type rawSingleBlock struct {
 		West   json.RawMessage `json:"west"`
 		East   json.RawMessage `json:"east"`
 	} `json:"may_attach_to"`
+	Deny *rawDenyAttach `json:"may_not_attach_to"`
+}
+
+// rawDenyAttach is the JSON of may_not_attach_to: block lists per side; a
+// neighbour matching its list fails the placement.
+type rawDenyAttach struct {
+	// All applies to every neighbour.
+	All json.RawMessage `json:"all"`
+	// Sides applies to the four horizontal neighbours.
+	Sides json.RawMessage `json:"sides"`
+	// Diagonal applies to the four same-y diagonal neighbours.
+	Diagonal json.RawMessage `json:"diagonal"`
+	// Top is the list for the block above.
+	Top json.RawMessage `json:"top"`
+	// Bottom is the list for the block below.
+	Bottom json.RawMessage `json:"bottom"`
+	// North is the list for the block at z-1.
+	North json.RawMessage `json:"north"`
+	// South is the list for the block at z+1.
+	South json.RawMessage `json:"south"`
+	// West is the list for the block at x-1.
+	West json.RawMessage `json:"west"`
+	// East is the list for the block at x+1.
+	East json.RawMessage `json:"east"`
+}
+
+// denyOffsets are the neighbours may_not_attach_to tests, in BDS's order:
+// above, below, the four same-y diagonals, north, east, south, west.
+func denyOffsets() [10][3]int32 {
+	return [10][3]int32{{0, 1, 0}, {0, -1, 0}, {-1, 0, -1}, {1, 0, -1}, {-1, 0, 1}, {1, 0, 1},
+		{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}}
+}
+
+// parseDeny builds the per-neighbour lists of may_not_attach_to (see
+// singleBlockFeature.deny).
+func (f *singleBlockFeature) parseDeny(r *rawDenyAttach) {
+	f.hasDeny = true
+	side := func(raw json.RawMessage) blockMatcher {
+		m, _ := parseAttachSide(raw)
+		return m
+	}
+	all, sides, diag := side(r.All), side(r.Sides), side(r.Diagonal)
+	own := [10]json.RawMessage{r.Top, r.Bottom, nil, nil, nil, nil, r.North, r.East, r.South, r.West}
+	for i, raw := range own {
+		m := side(raw).union(all)
+		switch {
+		case i >= 2 && i < 6:
+			m = m.union(diag)
+		case i >= 6:
+			m = m.union(sides)
+		}
+		f.deny[i] = m
+	}
+}
+
+// denied reports whether a neighbour of (x, y, z) matches its
+// may_not_attach_to list.
+func (f *singleBlockFeature) denied(w *featureWorld, x, y, z int32) bool {
+	for i, d := range denyOffsets() {
+		if f.deny[i].empty() {
+			continue
+		}
+		if b, ok := w.block(x+d[0], y+d[1], z+d[2]); ok && f.deny[i].match(w.o, b) {
+			return true
+		}
+	}
+	return false
 }
 
 // rawWeightedBlock is one entry of a weighted places_block list.
@@ -936,6 +1010,9 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 		case name == blockname.SporeBlossom:
 			f.hangs = true
 		}
+	}
+	if r.Deny != nil {
+		f.parseDeny(r.Deny)
 	}
 	if r.Attach != nil {
 		f.hasAttach = true
@@ -1002,6 +1079,11 @@ func sideOffsets() [6][3]int32 {
 }
 
 func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
+	// A neighbour on a may_not_attach_to list fails before the draw (matches
+	// BDS: jungle grass and ferns next to podzol take no draw).
+	if f.hasDeny && f.denied(w, x, y, z) {
+		return blockPos{}, false
+	}
 	// BDS picks the block from its places_block list with one draw, even
 	// when the list has a single entry (: nextInt of the summed
 	// weights, before the attach and replace checks).
