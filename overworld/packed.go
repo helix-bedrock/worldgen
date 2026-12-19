@@ -24,8 +24,16 @@ type PackedChunk struct {
 	blockEntities []structure.BlockEntity
 	// entities are the mobs structures placed in the chunk.
 	entities []structure.EntitySpawn
-	// ticks are the terrain's pending fluid ticks still on their block.
-	ticks []Tick
+	// ticks are the terrain's pending fluid ticks still on their block, packed
+	// (see packedTick) in their order: the block of each is the one at its
+	// spot, and tickX, tickZ are the world block coordinates of the chunk's
+	// corner. Generated terrain holds thousands of fluid ticks per chunk, so
+	// this takes 4 bytes a tick instead of a Tick's 20.
+	ticks        []packedTick
+	tickX, tickZ int32
+	// wideTicks holds the ticks instead when one does not fit a packedTick:
+	// outside the chunk, or with a delay of 1<<15 ticks or more.
+	wideTicks []Tick
 	// base is, for a chunk staged for a decoration phase, the chunk before
 	// any feature ran (see stageChunk); nil when this is that chunk.
 	base *PackedChunk
@@ -81,7 +89,7 @@ func Pack(c *Chunk) *PackedChunk {
 	if len(c.Entities) > 0 {
 		p.entities = append([]structure.EntitySpawn(nil), c.Entities...)
 	}
-	p.ticks = liveTicks(c)
+	p.packTicks(c)
 	packSubs(&p.subs, c.Blocks[:])
 	packSubs(&p.biomes, c.Biomes[:])
 	return p
@@ -174,7 +182,14 @@ func (p *PackedChunk) Unpack(c *Chunk) {
 	copy(c.Water[:], p.water)
 	c.BlockEntities = c.BlockEntities[:0]
 	c.Entities = append(c.Entities[:0], p.entities...)
-	c.Ticks = append(c.Ticks[:0], p.ticks...)
+	c.Ticks = append(c.Ticks[:0], p.wideTicks...)
+	for _, t := range p.ticks {
+		i := int(t & packedTickIndex)
+		c.Ticks = append(c.Ticks, Tick{
+			X: p.tickX + int32(i&15), Y: int32(i>>8 + MinY), Z: p.tickZ + int32(i>>4&15),
+			Block: p.at(i), Delay: int32(t >> packedTickDelayShift),
+		})
+	}
 	for _, be := range p.blockEntities {
 		// Each chunk gets its own data: servers fill chests in it.
 		be.Data = maps.Clone(be.Data)
@@ -184,15 +199,56 @@ func (p *PackedChunk) Unpack(c *Chunk) {
 	unpackSubs(&p.biomes, c.Biomes[:])
 }
 
-// liveTicks returns a copy of c's pending ticks whose block is still in
-// place, or nil: a carver or structure that replaced the fluid made its tick
-// one that would never run.
-func liveTicks(c *Chunk) []Tick {
-	var out []Tick
+// packedTick is a pending tick inside a PackedChunk: the Chunk index of its
+// block in the low packedTickDelayShift bits and its delay above them.
+type packedTick uint32
+
+const (
+	// packedTickDelayShift is where a packedTick's delay starts; the Chunk
+	// index (under 16*16*Height = 98,304) fits below it.
+	packedTickDelayShift = 17
+	// packedTickIndex masks a packedTick's Chunk index.
+	packedTickIndex = 1<<packedTickDelayShift - 1
+	// packedTickMaxDelay is the longest delay a packedTick holds.
+	packedTickMaxDelay = 1<<(32-packedTickDelayShift) - 1
+)
+
+// packTicks keeps c's pending ticks whose block is still in place; a carver or
+// structure that replaced the fluid made its tick one that would never run.
+// They are packed when all fit a packedTick, and kept whole otherwise.
+func (p *PackedChunk) packTicks(c *Chunk) {
+	live, fits := 0, true
 	for _, t := range c.Ticks {
-		if c.Block(int(t.X&15), int(t.Y), int(t.Z&15)) == t.Block {
-			out = append(out, t)
+		if c.Block(int(t.X&15), int(t.Y), int(t.Z&15)) != t.Block {
+			continue
+		}
+		if live == 0 {
+			p.tickX, p.tickZ = t.X&^15, t.Z&^15
+		}
+		live++
+		if t.X&^15 != p.tickX || t.Z&^15 != p.tickZ || t.Y < MinY || t.Y >= MinY+Height || t.Delay < 0 || t.Delay > packedTickMaxDelay {
+			fits = false
 		}
 	}
-	return out
+	if live == 0 {
+		p.tickX, p.tickZ = 0, 0
+		return
+	}
+	if !fits {
+		p.tickX, p.tickZ = 0, 0
+		p.wideTicks = make([]Tick, 0, live)
+		for _, t := range c.Ticks {
+			if c.Block(int(t.X&15), int(t.Y), int(t.Z&15)) == t.Block {
+				p.wideTicks = append(p.wideTicks, t)
+			}
+		}
+		return
+	}
+	p.ticks = make([]packedTick, 0, live)
+	for _, t := range c.Ticks {
+		if c.Block(int(t.X&15), int(t.Y), int(t.Z&15)) == t.Block {
+			i := (int(t.Y)-MinY)<<8 | int(t.Z&15)<<4 | int(t.X&15)
+			p.ticks = append(p.ticks, packedTick(i)|packedTick(t.Delay)<<packedTickDelayShift) //nolint:gosec // index and delay checked above
+		}
+	}
 }
