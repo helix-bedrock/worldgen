@@ -704,6 +704,9 @@ func (f *vinesSingleFaceFeature) place(w *featureWorld, x, y, z int32, r *rand.M
 type mossVegetationFeature struct {
 	plants []weightedBlock
 	double map[uint32]bool
+	// sided is the carpet whose placement then rolls one boolean per
+	// horizontal side for a topper, as BDS does; 0 when none.
+	sided uint32
 }
 
 func (o *Overworld) newMossVegetation(id func(string) uint32) *mossVegetationFeature {
@@ -717,7 +720,7 @@ func (o *Overworld) newMossVegetation(id func(string) uint32) *mossVegetationFea
 // newPaleMossVegetation is the pale garden's vegetation feature:
 // pale moss carpet 25, short grass 25, tall grass 10.
 func (o *Overworld) newPaleMossVegetation(id func(string) uint32) *mossVegetationFeature {
-	f := &mossVegetationFeature{double: map[uint32]bool{id(blockname.TallGrass): true}}
+	f := &mossVegetationFeature{double: map[uint32]bool{id(blockname.TallGrass): true}, sided: id(blockname.PaleMossCarpet)}
 	f.plants = []weightedBlock{{id(blockname.PaleMossCarpet), 25}, {id(blockname.ShortGrass), 25}, {id(blockname.TallGrass), 10}}
 	return f
 }
@@ -736,6 +739,15 @@ func (f *mossVegetationFeature) place(w *featureWorld, x, y, z int32, r *rand.MT
 		w.set(x, y+1, z, o.withProp(plant, statename.UpperBlockBit, true))
 	}
 	w.set(x, y, z, plant)
+	if f.sided != 0 && plant == f.sided {
+		// Matches BDS: a placed pale moss carpet draws one boolean for
+		// each horizontal side of a topper. The pale garden's carpets
+		// sit in the open, where no side is kept, so the draws only
+		// advance the random.
+		for i := 0; i < 4; i++ {
+			r.Uint32()
+		}
+	}
 	return blockPos{x, y, z}, true
 }
 
