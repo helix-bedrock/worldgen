@@ -929,7 +929,8 @@ func (o *Overworld) takenByEarlierOrigin(c *Chunk, base *PackedChunk, i uint32) 
 // terrain's:
 // BDS updates a chunk's height map on block changes only once the chunk is
 // fully loaded, so blocks placed while decorating (tree trunks, fallen
-// logs) never raise it.
+// logs, seagrass in the water) never raise or lower it, including those
+// earlier origins placed in this chunk.
 func (w *featureWorld) heightmap(x, z int32) int32 {
 	h := int32(MinY)
 	if w.live != nil {
@@ -938,6 +939,9 @@ func (w *featureWorld) heightmap(x, z int32) int32 {
 		c := w.chunk(x, z)
 		if c == nil {
 			return MinY
+		}
+		if c.base != nil {
+			c = c.base
 		}
 		lx, lz := int(x&15), int(z&15)
 		for y := MaxY - 1; y >= MinY; y-- {
