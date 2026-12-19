@@ -49,6 +49,25 @@ func (e *End) placeCrystals(cx, cz int32, c *Chunk) {
 	}
 }
 
+// SpikeCount is how many obsidian pillars the End has.
+func (e *End) SpikeCount() int { return spikeCount }
+
+// Spike returns obsidian pillar i (0 to SpikeCount-1, in the order the dragon's respawn
+// rebuilds them) as the respawn builds it again: its blocks, cage and bedrock top included,
+// in placing order, the middle of its top block (top) and where its crystal's feet go. ok
+// is false for an i out of range. It is safe for concurrent use.
+func (e *End) Spike(i int) (blocks []PodiumBlock, top [3]int32, crystal [3]float32, ok bool) {
+	if i < 0 || i >= spikeCount {
+		return nil, top, crystal, false
+	}
+	s := e.spikes[i]
+	e.spikeBlocks(s, func(x, y, z int32, b uint32) {
+		blocks = append(blocks, PodiumBlock{X: x, Y: y, Z: z, ID: b})
+	})
+	blocks = append(blocks, PodiumBlock{X: s.x, Y: s.height, Z: s.z, ID: e.deco.bedrock})
+	return blocks, [3]int32{s.x, s.height, s.z}, [3]float32{float32(s.x) + 0.5, float32(s.height + 1), float32(s.z) + 0.5}, true
+}
+
 // PodiumBlock is one block of the exit portal.
 type PodiumBlock struct {
 	X, Y, Z int32

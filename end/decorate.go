@@ -428,7 +428,10 @@ func (e *End) decorate(r *region, ox, oz int32) {
 // bottom up to its height, the square around it cleared of everything
 // from spikeClearFrom to spikeClearAbove above the top, and the cage of a
 // guarded one.
-func (e *End) placeSpike(r *region, s spike) {
+func (e *End) placeSpike(r *region, s spike) { e.spikeBlocks(s, r.set) }
+
+// spikeBlocks gives every block placeSpike sets to set, in its order.
+func (e *End) spikeBlocks(s spike, set func(x, y, z int32, b uint32)) {
 	top := s.height + spikeClearAbove
 	for x := s.x - s.radius; x <= s.x+s.radius; x++ {
 		for y := min(int32(0), top); y <= max(top, 0); y++ {
@@ -436,9 +439,9 @@ func (e *End) placeSpike(r *region, s spike) {
 				dx, dz := x-s.x, z-s.z
 				switch {
 				case dx*dx+dz*dz <= s.radius*s.radius+1 && y < s.height:
-					r.set(x, y, z, e.deco.obsidian)
+					set(x, y, z, e.deco.obsidian)
 				case y >= spikeClearFrom:
-					r.set(x, y, z, e.ids.air)
+					set(x, y, z, e.ids.air)
 				}
 			}
 		}
@@ -462,7 +465,7 @@ func (e *End) placeSpike(r *region, s spike) {
 						join |= 1 << d
 					}
 				}
-				r.set(s.x+dx, s.height+dy, s.z+dz, e.deco.ironBars[join])
+				set(s.x+dx, s.height+dy, s.z+dz, e.deco.ironBars[join])
 			}
 		}
 	}
