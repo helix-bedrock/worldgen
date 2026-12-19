@@ -9,9 +9,9 @@ import (
 // PackedChunk is an undecorated chunk stored compactly for TerrainCache and
 // Decorate's neighbour reads. A sub-chunk (16x16x16) of one block, such as
 // the air above the terrain, is just that block; any other holds a palette
-// and one byte per block, or two bytes in the rare case of more than 256
-// states. A typical chunk takes about a fifth of a Chunk's memory, and a
-// read is still two array lookups. It is immutable once made, so it may be
+// and half a byte per block (up to 16 states), one byte, or two bytes in the
+// rare case of more than 256 states. A typical chunk takes about a tenth of a
+// Chunk's memory, and a read is still two array lookups. It is immutable once made, so it may be
 // read from many goroutines.
 type PackedChunk struct {
 	subs   [Height / subChunkHeight]packedSub
@@ -42,7 +42,7 @@ type PackedChunk struct {
 type packedSub struct {
 	one     uint16 // the block, when the sub-chunk is a single block
 	palette []uint16
-	idx     []uint8  // palette index per block; nil if single or wide
+	idx     []uint8  // palette index per block, two a byte (low nibble first) when it is half a sub-chunk long; nil if single or wide
 	wide    []uint16 // states per block, when the palette is over 256
 }
 
@@ -64,6 +64,10 @@ func (p *PackedChunk) Biome(x, y, z int) uint32 {
 
 // at returns the value at Chunk index i of a sub-chunk.
 func (s *packedSub) at(i int) uint16 {
+	if len(s.idx) == subChunkBlocks/2 {
+		i &= subChunkBlocks - 1
+		return s.palette[s.idx[i>>1]>>(i&1<<2)&15]
+	}
 	if s.idx != nil {
 		return s.palette[s.idx[i&(subChunkBlocks-1)]]
 	}
@@ -101,58 +105,60 @@ func Pack(c *Chunk) *PackedChunk {
 const bytePaletteSize = 256
 
 func packSubs(subs *[Height / subChunkHeight]packedSub, src []uint16) {
-	var single [Height / subChunkHeight]bool
-	mixed := 0
-	for s := range subs {
-		vals := src[s<<subChunkShift : (s+1)<<subChunkShift]
-		single[s] = true
-		for _, b := range vals {
-			if b != vals[0] {
-				single[s] = false
-				mixed++
-				break
-			}
-		}
-	}
-	// The index arrays of all sub-chunks share one allocation.
-	slab := make([]uint8, mixed<<subChunkShift)
 	var pal [bytePaletteSize]uint16
+	var scratch [subChunkBlocks]uint8
 	for s := range subs {
 		vals := src[s<<subChunkShift : (s+1)<<subChunkShift]
-		if single[s] {
+		subs[s] = packedSub{}
+		n := paletteOf(vals, &pal, &scratch)
+		switch {
+		case n == 1:
 			subs[s].one = vals[0]
-			continue
-		}
-		idx := slab[:subChunkBlocks:subChunkBlocks]
-		pal[0] = vals[0]
-		n, last, lastIdx := 1, vals[0], uint8(0)
-		ok := true
-		for j, b := range vals {
-			if b != last {
-				k := 0
-				for k < n && pal[k] != b {
-					k++
-				}
-				if k == n {
-					if n == len(pal) {
-						ok = false
-						break
-					}
-					pal[n] = b
-					n++
-				}
-				last, lastIdx = b, uint8(k)
-			}
-			idx[j] = lastIdx
-		}
-		if !ok {
+		case n > bytePaletteSize:
 			subs[s].wide = append([]uint16(nil), vals...)
-			continue
+		case n <= nibblePaletteSize:
+			subs[s].palette = append([]uint16(nil), pal[:n]...)
+			idx := make([]uint8, subChunkBlocks/2)
+			for j := range idx {
+				idx[j] = scratch[2*j] | scratch[2*j+1]<<4
+			}
+			subs[s].idx = idx
+		default:
+			subs[s].palette = append([]uint16(nil), pal[:n]...)
+			subs[s].idx = append([]uint8(nil), scratch[:]...)
 		}
-		slab = slab[subChunkBlocks:]
-		subs[s].palette = append([]uint16(nil), pal[:n]...)
-		subs[s].idx = idx
 	}
+}
+
+// nibblePaletteSize is the most states a sub-chunk palette indexed by four
+// bits can hold. Most sub-chunks of terrain hold no more (stone, deepslate,
+// ores, dirt, gravel, air, water), so their indices take half the memory.
+const nibblePaletteSize = 16
+
+// paletteOf fills pal with the distinct values of vals in order of first
+// appearance and idx with each value's palette index, and returns how many
+// there are. Past bytePaletteSize it stops and returns bytePaletteSize+1.
+func paletteOf(vals []uint16, pal *[bytePaletteSize]uint16, idx *[subChunkBlocks]uint8) int {
+	pal[0] = vals[0]
+	n, last, lastIdx := 1, vals[0], uint8(0)
+	for j, b := range vals {
+		if b != last {
+			k := 0
+			for k < n && pal[k] != b {
+				k++
+			}
+			if k == n {
+				if n == len(pal) {
+					return bytePaletteSize + 1
+				}
+				pal[n] = b
+				n++
+			}
+			last, lastIdx = b, uint8(k) //nolint:gosec // k < bytePaletteSize
+		}
+		idx[j] = lastIdx
+	}
+	return n
 }
 
 // unpackSubs writes packed sub-chunks back into dst (Chunk index order).
@@ -161,6 +167,10 @@ func unpackSubs(subs *[Height / subChunkHeight]packedSub, dst []uint16) {
 		sub := &subs[s]
 		d := dst[s<<subChunkShift : (s+1)<<subChunkShift]
 		switch {
+		case len(sub.idx) == subChunkBlocks/2:
+			for j, k := range sub.idx {
+				d[2*j], d[2*j+1] = sub.palette[k&15], sub.palette[k>>4]
+			}
 		case sub.idx != nil:
 			for j, k := range sub.idx {
 				d[j] = sub.palette[k]
