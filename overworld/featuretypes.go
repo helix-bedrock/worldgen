@@ -600,10 +600,21 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 	var last blockPos
 	placed := false
 	for i := n - 1; i >= 0; i-- {
-		var pos [3]int32
+		pos := base
 		idx := i
 		for _, a := range f.order {
 			ax := f.axes[a]
+			// A height query is an offset like any other axis: BDS adds
+			// it to the input position, so a scatter at a rule's
+			// heightmap y with a heightmap y axis starts twice as high.
+			switch ax.kind {
+			case distHeightmap:
+				pos[a] = base[a] + w.heightmap(pos[0], pos[2])
+				continue
+			case distAboveTopSolid:
+				pos[a] = base[a] + w.aboveTopSolid(pos[0], pos[2])
+				continue
+			}
 			if ax.grid {
 				rng := ax.max - ax.min + 1
 				v := ax.offset + ax.step*idx
