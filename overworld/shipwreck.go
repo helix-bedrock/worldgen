@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/nbtkey"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -26,7 +27,10 @@ import (
 //     its footprint, 2 lower (4 for upside-down ships); a beached ship is
 //     never below sea level;
 //   - a supply or treasure chest is kept only half the time (nextInt(10)
-//     >= 5); the map chest always is.
+//     >= 5); the map chest always is;
+//   - a stair's corner comes from the ship's stairs beside it (Java's
+//     stair shape rule), not from the template, whose stairs all say
+//     outer_right (checked against a BDS world: all 96 stairs of a ship).
 //
 // VERIFY: the wood families (BDS checks block types by list: the stairs,
 // doors and trapdoors read cleanly; the fourth list is taken as stripped
@@ -127,6 +131,8 @@ type shipwreck struct {
 	// stays; seeds are the kept chests' loot seeds.
 	keep  []bool
 	seeds []int32
+	// corners is the corner of each stair, by template block index.
+	corners map[int]string
 	// area is the ship's footprint (all heights); mid is the part of it
 	// whose floor sets the height, and deep the extra drop.
 	area structure.Box
@@ -238,6 +244,7 @@ func (o *Overworld) layShip(sx, sz int32) *shipwreck {
 	if idx >= shipUprightTemplates {
 		s.deep = shipUpsideDownDrop
 	}
+	s.corners = o.shipCorners(jt, s.rot)
 	e := structure.RotatePos([3]int32{jt.Template.Size[0] - 1, 0, jt.Template.Size[2] - 1}, s.rot)
 	s.area = structure.NewBox(min(s.x, s.x+e[0]), MinY, min(s.z, s.z+e[2]), max(s.x, s.x+e[0]), MaxY-1, max(s.z, s.z+e[2]))
 	// The chest rolls and loot seeds follow the placement.
@@ -324,7 +331,7 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 	jt := o.st.Template(s.path)
 	conv := o.st.TemplateStates(jt, s.rot)
 	var markers []shipMarker
-	for _, tb := range jt.Template.Blocks {
+	for i, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		rp := structure.RotatePos(tb.Pos, s.rot)
 		pos := [3]int32{s.x + rp[0], y + rp[1], s.z + rp[2]}
@@ -342,6 +349,9 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 			continue
 		}
 		id := o.shipWood(cs.ID, s.woods)
+		if c, ok := s.corners[i]; ok {
+			id = o.withCorner(id, c)
+		}
 		name := o.blockName(id)
 		below := !s.beached && pos[1] < SeaLevel
 		if id == o.ids.air && below {
@@ -407,6 +417,108 @@ func (b *scBuild) shipChest(pos [3]int32, name string, keep bool, seed int32) {
 			be.Data[nbtkey.LootTableSeed] = seed
 		}
 	}
+}
+
+// shipStair is a stair of a turned ship template: the side its back faces
+// (weirdo_direction: 0 east, 1 west, 2 south, 3 north) and its upside down
+// bit.
+type shipStair struct {
+	dir int32
+	up  any
+}
+
+// stairOf reads a stair's direction and half; ok is false for any other
+// block.
+func (o *Overworld) stairOf(id uint32) (shipStair, bool) {
+	if !strings.HasSuffix(o.blockName(id), "_stairs") {
+		return shipStair{}, false
+	}
+	st, ok := o.reg.State(id)
+	if !ok {
+		return shipStair{}, false
+	}
+	var d int32
+	switch v := st.Props[statename.WeirdoDirection].(type) {
+	case int32:
+		d = v
+	case uint8:
+		d = int32(v)
+	default:
+		return shipStair{}, false
+	}
+	return shipStair{dir: d, up: st.Props[statename.UpsideDownBit]}, true
+}
+
+// shipCorners gives every stair of a template turned rot its corner from
+// the stairs beside it, by template block index: Java's stair shape rule.
+// A stair in front of it (the side its back faces) at the same half and
+// turned across makes an outer corner, unless the stair on that one's
+// other side faces the same way; failing that, such a stair behind it
+// makes an inner corner; else none. Left means the other stair faces the
+// side counter-clockwise of this one.
+func (o *Overworld) shipCorners(jt *structure.JigsawTemplate, rot int) map[int]string {
+	conv := o.st.TemplateStates(jt, rot)
+	stairs := map[[3]int32]shipStair{}
+	at := make(map[int][3]int32)
+	for i, tb := range jt.Template.Blocks {
+		cs := conv[tb.State]
+		if !cs.OK {
+			continue
+		}
+		if st, ok := o.stairOf(cs.ID); ok {
+			p := structure.RotatePos(tb.Pos, rot)
+			stairs[p] = st
+			at[i] = p
+		}
+	}
+	// Offsets, opposite and counter-clockwise side by weirdo_direction.
+	off := [4][2]int32{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	opp := [4]int32{1, 0, 3, 2}
+	ccw := [4]int32{3, 2, 0, 1}
+	near := func(p [3]int32, d int32) (shipStair, bool) {
+		n, ok := stairs[[3]int32{p[0] + off[d][0], p[1], p[2] + off[d][1]}]
+		return n, ok
+	}
+	// takes reports whether the stair beside p on side d lets p turn.
+	takes := func(p [3]int32, s shipStair, d int32) bool {
+		n, ok := near(p, d)
+		return !ok || n.dir != s.dir || n.up != s.up
+	}
+	corners := make(map[int]string, len(at))
+	for i, p := range at {
+		s := stairs[p]
+		c := "none"
+		if f, ok := near(p, s.dir); ok && f.up == s.up && f.dir/2 != s.dir/2 && takes(p, s, opp[f.dir]) {
+			c = "outer_right"
+			if f.dir == ccw[s.dir] {
+				c = "outer_left"
+			}
+		} else if b, ok := near(p, opp[s.dir]); ok && b.up == s.up && b.dir/2 != s.dir/2 && takes(p, s, b.dir) {
+			c = "inner_right"
+			if b.dir == ccw[s.dir] {
+				c = "inner_left"
+			}
+		}
+		corners[i] = c
+	}
+	return corners
+}
+
+// withCorner is a stair with its corner set to c.
+func (o *Overworld) withCorner(id uint32, c string) uint32 {
+	st, ok := o.reg.State(id)
+	if !ok {
+		return id
+	}
+	props := make(map[string]any, len(st.Props))
+	for k, v := range st.Props {
+		props[k] = v
+	}
+	props[statename.Corner] = c
+	if nid, ok := o.reg.Lookup(st.Name, props); ok {
+		return nid
+	}
+	return id
 }
 
 // shipWood turns an oak or dark oak stairs, door, trapdoor or stripped log
