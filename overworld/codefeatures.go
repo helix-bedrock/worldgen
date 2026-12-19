@@ -491,9 +491,10 @@ func (f *kelpFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPo
 		return blockPos{}, false
 	}
 	maxAge := int32(len(f.ages))
-	// The checks below ask for water material (BDS reads material type
-	// 5), which kelp and seagrass have too.
-	wet := o.waterMaterial
+	// The checks below ask for water or kelp. Seagrass does not count: in
+	// BDS worlds kelp never grows out of a seagrass block, the climb passes
+	// it and the kelp then has no ground (checked against a lukewarm ocean).
+	wet := func(b uint32) bool { return o.isWater(b) || f.isKelp(b) }
 	px, pz := x, z
 	for range f.count {
 		py := y
