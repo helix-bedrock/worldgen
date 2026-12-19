@@ -46,3 +46,32 @@ func TestLocateSkip(t *testing.T) {
 		t.Errorf("skipping village %d %d found %+v", first.X, first.Z, next)
 	}
 }
+
+// TestLocateBiomeMatchesBDS checks LocateBiome against /locate biome run on BDS 1.26.70 in
+// a world with locateSeed, from the origin given.
+func TestLocateBiomeMatchesBDS(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(locateSeed, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		biome string
+		x, z  int32
+		want  [3]int32
+	}{
+		{"plains", 0, 0, [3]int32{-32, 63, -32}}, {"desert", 0, 0, [3]int32{1632, 66, 1248}},
+		{"deep_dark", 0, 0, [3]int32{-288, -59, -208}}, {"ocean", 0, 0, [3]int32{-96, 63, -32}},
+		{"forest", 0, 0, [3]int32{32, 72, -96}}, {"river", 0, 0, [3]int32{-224, 63, 32}},
+		{"lush_caves", 0, 0, [3]int32{-1008, 5, -1264}}, {"cherry_grove", 0, 0, [3]int32{-160, 103, -224}},
+		{"mushroom_island", 0, 0, [3]int32{2464, 64, -3552}}, {"plains", 1000, 1000, [3]int32{712, 63, 392}},
+		{"mushroom_island", 1952, -4000, [3]int32{1920, 63, -4032}}, {"mushroom_island", 2000, -3000, [3]int32{1968, 71, -3992}},
+		{"cherry_grove", -500, 300, [3]int32{-916, 104, -436}}, {"swampland", 3000, 3000, [3]int32{408, 63, 3672}},
+		{"jungle", -2000, 1000, [3]int32{-4144, 85, -1336}}, {"deep_ocean", 1984, -3968, [3]int32{992, 63, -4064}},
+	} {
+		x, y, z, ok := o.LocateBiome(ids[c.biome], c.x, c.z)
+		if !ok || [3]int32{x, y, z} != c.want {
+			t.Errorf("%s from %d %d: got %d %d %d (found %v), BDS says %v", c.biome, c.x, c.z, x, y, z, ok, c.want)
+		}
+	}
+}

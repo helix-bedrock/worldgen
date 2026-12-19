@@ -141,7 +141,8 @@ world seed and the template instead, so the same seed always gives the same colo
 | Trial chambers (all chamber kinds, copper bulb aging, buried shell; spawners and vaults have no mob or loot data yet) | Close (placement matches BDS; the first 26 pieces of a compared chamber match, copper bulbs and pots match; BDS then makes 3 random draws worldgen does not, at or before a failed entrance cap, so the rest of the layout differs) |
 
 Every structure can be found as BDS's `/locate structure` finds it (`Locate` of each dimension: the same search order,
-radius and reported spot); for one seed all 21 structures of the three dimensions give BDS 1.26.70's answers.
+radius and reported spot); for one seed all 21 structures of the three dimensions give BDS 1.26.70's answers. Overworld
+biomes are found as `/locate biome` finds them (`LocateBiome`): 16 searches from 7 places match BDS 1.26.70.
 
 Structure chests, dispensers and suspicious sand carry their loot table, but the loot is not filled in yet, so chests are empty in
 game.
