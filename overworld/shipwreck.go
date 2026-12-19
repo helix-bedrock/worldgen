@@ -22,7 +22,7 @@ import (
 //     must be the start's own biome, and no ship starts within 5 chunks of
 //     an ocean monument; deep warm oceans have none;
 //   - each ship draws a pair of woods: its oak and dark oak stairs, doors,
-//     trapdoors and stripped logs turn into them;
+//     trapdoors, stripped logs, planks, slabs and fences turn into them;
 //   - the ship sits at the average floor height over the middle half of
 //     its footprint, 2 lower (4 for upside-down ships); a beached ship is
 //     never below sea level;
@@ -32,9 +32,6 @@ import (
 //     stair shape rule), not from the template, whose stairs all say
 //     outer_right (checked against a BDS world: all 96 stairs of a ship).
 //
-// VERIFY: the wood families (BDS checks block types by list: the stairs,
-// doors and trapdoors read cleanly; the fourth list is taken as stripped
-// logs). Planks, slabs and fences keep their wood.
 // VERIFY: markers handled in template order.
 
 // Shipwreck placement: linear spread. Worlds with the legacy
@@ -521,8 +518,9 @@ func (o *Overworld) withCorner(id uint32, c string) uint32 {
 	return id
 }
 
-// shipWood turns an oak or dark oak stairs, door, trapdoor or stripped log
-// into the ship's woods, keeping its states.
+// shipWood turns an oak or dark oak stairs, door, trapdoor, stripped log,
+// planks, slab, double slab or fence into the ship's woods, keeping its
+// states.
 func (o *Overworld) shipWood(id uint32, woods [2]uint8) uint32 {
 	name := strings.TrimPrefix(o.blockName(id), "minecraft:")
 	family := ""
@@ -535,6 +533,14 @@ func (o *Overworld) shipWood(id uint32, woods [2]uint8) uint32 {
 		family = "trapdoor"
 	case "stripped_oak_log", "stripped_dark_oak_log":
 		family = "stripped"
+	case "oak_planks", "dark_oak_planks":
+		family = "planks"
+	case "oak_slab", "dark_oak_slab":
+		family = "slab"
+	case "oak_double_slab", "dark_oak_double_slab":
+		family = "double_slab"
+	case "oak_fence", "dark_oak_fence":
+		family = "fence"
 	default:
 		return id
 	}
@@ -559,6 +565,9 @@ func (o *Overworld) shipWood(id uint32, woods [2]uint8) uint32 {
 		}
 	case "stripped":
 		to = "stripped_" + w + "_log"
+	default:
+		// The blocks that were one block with a wood_type state.
+		to = w + "_" + family
 	}
 	st, ok := o.reg.State(id)
 	if !ok {
