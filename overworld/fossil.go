@@ -178,11 +178,10 @@ func (f *fossilFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 	if empty > f.maxEmpty {
 		return blockPos{}, false
 	}
-	// BDS clips the template to the position's chunk, from y 0 to 319.
-	// VERIFY: the fixed heights look like old-world leftovers; read
-	// literally, no fossil block is placed below y 0.
+	// BDS clips the template to the position's chunk over the whole world
+	// height: the deepslate fossils sit below y 0.
 	cx, cz := x>>4, z>>4
-	clip := structure.NewBox(cx*16, 0, cz*16, cx*16+15, 319, cz*16+15)
+	clip := structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)
 	conv := o.st.TemplateStates(jt, rot)
 	seed := w.featSeed
 	for pass := range 2 {
