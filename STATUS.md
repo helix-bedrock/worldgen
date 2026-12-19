@@ -142,7 +142,8 @@ world seed and the template instead, so the same seed always gives the same colo
 
 Every structure can be found as BDS's `/locate structure` finds it (`Locate` of each dimension: the same search order,
 radius and reported spot); for one seed all 21 structures of the three dimensions give BDS 1.26.70's answers. Overworld
-biomes are found as `/locate biome` finds them (`LocateBiome`): 16 searches from 7 places match BDS 1.26.70.
+biomes are found as `/locate biome` finds them (`LocateBiome`): 16 searches from 7 places match BDS 1.26.70, and two
+in the Nether.
 
 Structure chests, dispensers and suspicious sand carry their loot table, but the loot is not filled in yet, so chests are empty in
 game.
