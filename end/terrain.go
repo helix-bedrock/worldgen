@@ -119,12 +119,29 @@ func clampIsland(v float32) float32 {
 	return max(v, islandMin)
 }
 
-// terrain fills c with end stone where the density is positive. Every
-// product is converted to float32 on its own so that no compiler fuses it
-// into the next addition: BDS rounds each step.
+// terrain fills c with end stone where the density is positive.
 func (e *End) terrain(cx, cz int32, c *Chunk) {
+	var d [gridXZ * gridY * gridXZ]float32
+	e.density(cx, cz, &d)
+	e.fill(&d, c)
+}
+
+// ChunkHasLand reports whether chunk (cx, cz) has end stone at y 1 or higher from the
+// terrain alone, without building the chunk: the test BDS's end gateways use when they
+// look for land to put a new gateway on (BDS takes the highest end stone's y and wants it
+// above 0). Decoration (islands, chorus, gateways) is not counted.
+func (e *End) ChunkHasLand(cx, cz int32) bool {
+	var d [gridXZ * gridY * gridXZ]float32
+	e.density(cx, cz, &d)
+	return e.fill(&d, nil)
+}
+
+// density works out the grid densities of chunk (cx, cz) into d. Every product is
+// converted to float32 on its own so that no compiler fuses it into the next addition:
+// BDS rounds each step.
+func (e *End) density(cx, cz int32, d *[gridXZ * gridY * gridXZ]float32) {
 	const size = gridXZ * gridY * gridXZ
-	var sel, lo, hi, d [size]float32
+	var sel, lo, hi [size]float32
 	x0, z0 := float32(2*cx), float32(2*cz)
 	e.selector.AddGridN(sel[:], gridXZ, gridY, x0, 0, z0, selectorXZ, selectorY)
 	e.minLimit.AddGridN(lo[:], gridXZ, gridY, x0, 0, z0, limitXZ, limitY)
@@ -153,7 +170,6 @@ func (e *End) terrain(cx, cz int32, c *Chunk) {
 			}
 		}
 	}
-	e.fill(&d, c)
 }
 
 // corner is the density at grid corner (gx, j, gz).
@@ -162,8 +178,10 @@ func corner(d *[gridXZ * gridY * gridXZ]float32, gx, gz, j int) float32 {
 }
 
 // fill lerps the grid densities d across each cell and sets end stone
-// where the result is positive.
-func (e *End) fill(d *[gridXZ * gridY * gridXZ]float32, c *Chunk) {
+// where the result is positive. With c nil it sets nothing and stops at the
+// first such block above y 0; it reports whether there was one.
+func (e *End) fill(d *[gridXZ * gridY * gridXZ]float32, c *Chunk) bool {
+	land := false
 	for gx := range gridXZ - 1 {
 		for gz := range gridXZ - 1 {
 			for j := range gridY - 1 {
@@ -185,6 +203,13 @@ func (e *End) fill(d *[gridXZ * gridY * gridXZ]float32, c *Chunk) {
 						dy := float32(float32(tx*bu)+au) - lo
 						for yi := range cellY {
 							if float32(dy*(float32(yi)/cellY))+lo > 0 {
+								if c == nil {
+									if j*cellY+yi > 0 {
+										return true
+									}
+									continue
+								}
+								land = true
 								c.set(gx*cellXZ+xi, j*cellY+yi, gz*cellXZ+zi, e.ids.endStone)
 							}
 						}
@@ -193,4 +218,5 @@ func (e *End) fill(d *[gridXZ * gridY * gridXZ]float32, c *Chunk) {
 			}
 		}
 	}
+	return land
 }

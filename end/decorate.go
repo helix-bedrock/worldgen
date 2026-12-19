@@ -480,6 +480,30 @@ func cageBar(dx, dy, dz int32) bool {
 // smallIsland is a small floating island (EndIslandFeature): end
 // stone disks, each smaller than the one above it.
 func (e *End) smallIsland(r *region, x, y, z int32, mt *rand.MT) {
+	islandShape(mt, func(dx, dy, dz int32) { r.set(x+dx, y+dy, z+dz, e.ids.endStone) })
+}
+
+// GatewayIsland lays out the small floating island BDS builds for a new end gateway
+// that has nothing to stand on, centred on (x, y, z): set is called with each end stone
+// block's position, top layer first. BDS seeds its random numbers from the position, so
+// the same centre always gives the same island.
+func GatewayIsland(x, y, z int32, set func(x, y, z int32)) {
+	islandShape(rand.NewMT(islandSeed(x, y, z)), func(dx, dy, dz int32) { set(x+dx, y+dy, z+dz) })
+}
+
+// islandSeed is the random seed BDS takes from an island's centre: three hash-combine
+// steps with the golden ratio constant, the first two in 64 bits.
+func islandSeed(x, y, z int32) uint32 {
+	const k = 0x9E3779B9
+	c := uint64(int64(x)) + k
+	h := ((c >> 2) + k + (c << 6) + uint64(int64(y))) ^ c
+	return (uint32(h>>2) + k + uint32(z) + uint32(h)<<6) ^ uint32(h)
+}
+
+// islandShape is a small island's shape (EndIslandFeature): end stone discs from the
+// centre down, the first 4 to 6 blocks across in radius, each next one 0.5 or 1.5
+// smaller, until the radius is 0.5 or less. set gets each block's offset.
+func islandShape(mt *rand.MT, set func(dx, dy, dz int32)) {
 	rad := float32(mt.IntN(3)) + 4
 	for dy := int32(0); rad > 0.5; dy-- {
 		lo := int32(math.Floor(float64(-rad)))
@@ -488,7 +512,7 @@ func (e *End) smallIsland(r *region, x, y, z int32, mt *rand.MT) {
 		for dx := lo; dx <= hi; dx++ {
 			for dz := lo; dz <= hi; dz++ {
 				if lim >= float32(dx*dx+dz*dz) {
-					r.set(x+dx, y+dy, z+dz, e.ids.endStone)
+					set(dx, dy, dz)
 				}
 			}
 		}
