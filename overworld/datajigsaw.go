@@ -99,6 +99,9 @@ type djStructure struct {
 	// placed child (one at each side), at the owning piece's ground
 	// height. See encapsulation.
 	junctions [][3]int32
+	// id is the structure's identifier, the variant a structure set
+	// picked (minecraft:abandoned_camp_taiga): the name /locate finds it by.
+	id string
 }
 
 // djSetJSON is a vanilla minecraft:structure_set file.
@@ -715,7 +718,7 @@ func (d *djDef) assembleOne(o *Overworld, cx, cz int32) *djStructure {
 		a.queue = append(a.queue[:best], a.queue[best+1:]...)
 		a.children(q)
 	}
-	s := &djStructure{pieces: a.pieces, bb: p.BB, start: [3]int32{mx, y, mz}, junctions: a.junctions}
+	s := &djStructure{pieces: a.pieces, bb: p.BB, start: [3]int32{mx, y, mz}, junctions: a.junctions, id: d.id}
 	for _, q := range a.pieces[1:] {
 		s.bb = structure.NewBox(min(s.bb.X0, q.BB.X0), min(s.bb.Y0, q.BB.Y0), min(s.bb.Z0, q.BB.Z0),
 			max(s.bb.X1, q.BB.X1), max(s.bb.Y1, q.BB.Y1), max(s.bb.Z1, q.BB.Z1))
