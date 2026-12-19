@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/worldgentable"
 )
 
@@ -1000,7 +1001,9 @@ func (w *featureWorld) aboveTopSolid(x, z int32) int32 {
 		if !ok {
 			return MinY
 		}
-		if w.o.solidMaterial(b) {
+		// A lily pad's material blocks motion, so unlike other plants it
+		// stops the scan, as in BDS.
+		if w.o.solidMaterial(b) || w.o.blockName(b) == blockname.Waterlily {
 			return y + 1
 		}
 	}
