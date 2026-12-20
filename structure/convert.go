@@ -596,6 +596,16 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		setProp(props, statename.LeverDirection, leverDirection(st.Props))
 		setProp(props, statename.OpenBit, st.Props["powered"] == "true")
 	}
+	// A door keeps its facing in the lower half and its hinge in the upper
+	// half only; BDS leaves the other state of each half at its default
+	// (upper halves face south, lower halves have hinge 0).
+	if strings.HasSuffix(target, "_door") && !strings.Contains(target, "trapdoor") {
+		if st.Props["half"] == "upper" {
+			props[statename.CardinalDirection] = ds.Props[statename.CardinalDirection]
+		} else {
+			props[statename.DoorHingeBit] = ds.Props[statename.DoorHingeBit]
+		}
+	}
 	id, ok := l.reg.Lookup(full, props)
 	if !ok {
 		id = def
