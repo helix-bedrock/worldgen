@@ -1,6 +1,11 @@
 package overworld
 
-import "github.com/helix-bedrock/helix-data/blockname"
+import (
+	"strings"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+)
 
 // The freeze pass BDS runs at the end of decoration:
 // per column, water at the top freezes to ice and a snow layer
@@ -91,10 +96,11 @@ func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk) {
 	}
 }
 
-// snowCanStand is the snow layer's placement rule for the block below:
-// leaves, or a full solid block that
-// is not ice or packed ice.
-// VERIFY: "full top face" is approximated by the solid-material list.
+// snowCanStand is the snow layer's placement rule for the block below, as
+// BDS's: leaves, or a block whose top face gives full support and that is
+// not ice, a fence, a wall or a fence gate. A path, a bottom-half stair and
+// a bottom slab have no full top; an upside-down stair and a top slab do.
+// VERIFY: other full-top blocks are approximated by the solid-material list.
 func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 	if y-1 < MinY {
 		return false
@@ -109,11 +115,39 @@ func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 	}
 	// A campfire's top is not full: BDS leaves the abandoned camp's
 	// campfire at -846 70 2226 bare on the comparison seed.
-	switch o.blockName(b) {
-	case blockname.Campfire, blockname.SoulCampfire:
+	name := o.blockName(b)
+	switch name {
+	case blockname.Campfire, blockname.SoulCampfire, blockname.GrassPath:
 		return false
 	}
+	switch {
+	case strings.HasSuffix(name, "_fence"), strings.HasSuffix(name, "fence_gate"), strings.HasSuffix(name, "_wall"):
+		return false
+	case strings.HasSuffix(name, "_stairs"):
+		return o.stateTrue(b, statename.UpsideDownBit)
+	case strings.HasSuffix(name, "_slab") && !strings.Contains(name, "double_"):
+		st, ok := o.reg.State(b)
+		return ok && st.Props[statename.VerticalHalf] == statename.ValueTop
+	}
 	return o.solidMaterial(b)
+}
+
+// stateTrue reports whether a block's boolean state prop is set; BDS keeps
+// such states as a byte, older tables as a bool or an int.
+func (o *Overworld) stateTrue(b uint32, prop string) bool {
+	st, ok := o.reg.State(b)
+	if !ok {
+		return false
+	}
+	switch v := st.Props[prop].(type) {
+	case bool:
+		return v
+	case uint8:
+		return v != 0
+	case int32:
+		return v != 0
+	}
+	return false
 }
 
 // snowReplaces reports whether a snow layer may take a block's place: air,
