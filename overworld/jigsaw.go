@@ -112,6 +112,10 @@ func (a *jigsawAssembly) fit(p *structure.Piece, j structure.JigsawBlock, pool *
 		}
 		tpl := a.o.elementTemplate(el)
 		if tpl == nil {
+			// A template that does not exist (the plains houses pool
+			// names one with a typo) still shuffles its turns, then has
+			// no jigsaw to join.
+			a.rotations()
 			continue
 		}
 		for _, rot := range a.rotations() {
