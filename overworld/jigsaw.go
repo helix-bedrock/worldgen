@@ -578,7 +578,8 @@ func (o *Overworld) NearestVillage(x, z int32, kind string, maxRings int32) (vx,
 // in piece order, with the structure post-process random: a Mersenne
 // Twister seeded with the chunk's population seed. A template piece before
 // them draws one number per chest it places in the chunk, for the chest's
-// loot seed, as dataJigsawFeatures does for camps.
+// loot seed, as dataJigsawFeatures does for camps, then fills its foundation
+// (foundationFill) with the same random.
 // VERIFY: the order of villages against other structures in the chunk.
 func (o *Overworld) villageFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 	if o.jigsaw == nil {
@@ -597,13 +598,17 @@ func (o *Overworld) villageFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 			}
 			for _, p := range v.pieces {
 				if p.Element.Feature == "" {
-					if n := chestsInChunk(p, ox, oz); n > 0 {
-						if r == nil {
-							r = rand.NewMT(pop)
-						}
-						for range n {
-							r.Uint32()
-						}
+					if !p.BB.Intersects(chunkBox) {
+						continue
+					}
+					if r == nil {
+						r = rand.NewMT(pop)
+					}
+					for range chestsInChunk(p, ox, oz) {
+						r.Uint32()
+					}
+					if !p.Element.TerrainMatching {
+						o.foundationFill(w, p, ox, oz, r)
 					}
 					continue
 				}
@@ -654,4 +659,59 @@ func (o *Overworld) VillagePieces(cx, cz int32) []PieceInfo {
 			Rotation: p.Rotation, Depth: p.Depth})
 	}
 	return out
+}
+
+// foundationFill fills under template piece p in chunk (cx, cz) as BDS does
+// after placing a jigsaw piece: for each column of the piece's bottom layer
+// in the chunk (x outer, z inner) whose block is not air and not leaves, it
+// draws n = nextInt(3) from r and fills the support block down through air
+// and liquids, at most n+2 blocks below that layer, stopping at the first
+// other block. The support block is the biome's top material, with a grass
+// block turned into dirt. The draws are shared with the structure's later
+// pieces in the chunk. Terrain-matching pieces (streets) get no fill.
+func (o *Overworld) foundationFill(w *featureWorld, p *structure.Piece, cx, cz int32, r *rand.MT) {
+	x0, x1 := max(p.BB.X0, cx*16), min(p.BB.X1, cx*16+15)
+	z0, z1 := max(p.BB.Z0, cz*16), min(p.BB.Z1, cz*16+15)
+	y := max(p.BB.Y0, MinY)
+	for x := x0; x <= x1; x++ {
+		for z := z0; z <= z1; z++ {
+			b, ok := w.block(x, y, z)
+			if !ok || b == o.ids.air || strings.Contains(o.blockName(b), "leaves") {
+				continue
+			}
+			sup := o.supportBlock(w.biome(x, y, z))
+			n := r.IntN(3)
+			for yy := y - 1; yy > y-n-3 && yy >= MinY; yy-- {
+				c, _ := w.block(x, yy, z)
+				if c != o.ids.air && !o.fillsThrough(c) {
+					break
+				}
+				w.set(x, yy, z, sup)
+			}
+		}
+	}
+}
+
+// supportBlock is the block foundationFill places in a biome: its surface
+// top material, dirt for a grass block or when the biome has none.
+func (o *Overworld) supportBlock(biome uint32) uint32 {
+	if int(biome) < len(o.surfaces) && o.surfaces[biome] != nil {
+		if t := o.surfaces[biome].mats.top; t != noBlock && t != o.ids.grass {
+			return t
+		}
+	}
+	return o.ids.dirt
+}
+
+// fillsThrough reports whether foundationFill goes on below a block: a
+// liquid (water or lava material).
+func (o *Overworld) fillsThrough(b uint32) bool {
+	if o.waterMaterial(b) {
+		return true
+	}
+	switch o.blockName(b) {
+	case blockname.Lava, blockname.FlowingLava:
+		return true
+	}
+	return false
 }
