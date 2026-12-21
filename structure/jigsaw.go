@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -950,7 +952,54 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 			w.Entity(be)
 		}
 	}
+	for _, e := range t.Entities {
+		if m, ok := templateCushion(e, p, rot); ok && chunkBox.Contains([3]int32{int32(math.Floor(m.X)), int32(math.Floor(m.Y)), int32(math.Floor(m.Z))}) {
+			w.Mob(m)
+		}
+	}
 }
+
+// templateCushion is the cushion a template entity places, as BDS places the
+// abandoned camps' cushions (1.26.70): in the entity's block turned with the
+// piece, at the same spot inside it, its yaw turned a quarter turn per
+// quarter turn of the piece and its colour kept. ok is false for any other
+// entity: BDS's placement of those is not checked.
+func templateCushion(e TemplateEntity, p *Piece, rot int) (EntitySpawn, bool) {
+	if id, _ := e.NBT["id"].(string); id != entityname.Cushion {
+		return EntitySpawn{}, false
+	}
+	bp := RotatePos(e.BlockPos, rot)
+	fx, fy, fz := e.Pos[0]-float64(e.BlockPos[0]), e.Pos[1]-float64(e.BlockPos[1]), e.Pos[2]-float64(e.BlockPos[2])
+	switch rot & 3 {
+	case 1:
+		fx, fz = 1-fz, fx
+	case 2:
+		fx, fz = 1-fx, 1-fz
+	case 3:
+		fx, fz = fz, 1-fx
+	}
+	var yaw float32
+	if r, ok := e.NBT["Rotation"].([]any); ok && len(r) == 2 {
+		yaw, _ = r[0].(float32)
+	}
+	yaw += float32(rot&3) * quarterTurnDegrees
+	for yaw >= halfTurnDegrees {
+		yaw -= 2 * halfTurnDegrees
+	}
+	color, _ := e.NBT["color"].(string)
+	return EntitySpawn{
+		X: float64(bp[0]+p.Pos[0]) + fx, Y: float64(bp[1]+p.Pos[1]) + fy, Z: float64(bp[2]+p.Pos[2]) + fz,
+		Yaw: yaw, Identifier: entityname.Cushion, Persistent: true, Source: "jigsaw",
+		Variant: lastColor - int32(bedColor(color)),
+	}, true
+}
+
+// quarterTurnDegrees and halfTurnDegrees are a quarter and half turn of an
+// entity's yaw, in degrees.
+const (
+	quarterTurnDegrees = 90
+	halfTurnDegrees    = 180
+)
 
 // The keys of a template trial spawner's config names.
 const (

@@ -137,7 +137,7 @@ world seed and the template instead, so the same seed always gives the same colo
 | Woodland mansions (all floors and rooms, roofs, foundation, entrance steps, joined windows) | Close (checked in game) |
 | Strongholds (all rooms, library, portal room with silverfish spawner, joined fences and bars) | Close (checked in game) |
 | Trail ruins (buried under a mound, with suspicious gravel) | Close (placement matches BDS) |
-| Abandoned camps (all 18 biome kinds, tents, campsites and their trees; no tree grows into a camp) | Close (two camps match BDS; camp tree heights do not yet) |
+| Abandoned camps (all 18 biome kinds, tents, campsites, their cushions and trees; no tree grows into a camp) | Close (two camps match BDS; camp tree heights do not yet) |
 | Trial chambers (all chamber kinds, copper bulb aging, buried shell; spawners and vaults have no mob or loot data yet) | Close (placement matches BDS; the first 26 pieces of a compared chamber match, copper bulbs and pots match; BDS then makes 3 random draws worldgen does not, at or before a failed entrance cap, so the rest of the layout differs) |
 
 Every structure can be found as BDS's `/locate structure` finds it (`Locate` of each dimension: the same search order,
