@@ -697,6 +697,7 @@ func (b *msBuild) build(ms *mineshaft) {
 	}
 	b.web, b.torch, b.rail = o.blockID(blockname.Web), o.blockID(blockname.Torch), o.blockID(blockname.Rail)
 	b.chain, b.spawner = o.blockID(blockname.IronChain), o.blockID(blockname.MobSpawner)
+	var again []*msPiece
 	for _, p := range ms.pieces {
 		if !p.bb.Intersects(b.cbox) {
 			continue
@@ -708,6 +709,11 @@ func (b *msBuild) build(ms *mineshaft) {
 		if b.edgesLiquid(p) {
 			continue
 		}
+		if p.kind == msCorridor || p.kind == msCrossing {
+			if !p.bb.Inside(b.cbox) {
+				again = append(again, p)
+			}
+		}
 		switch p.kind {
 		case msRoom:
 			b.buildRoom(p)
@@ -718,6 +724,11 @@ func (b *msBuild) build(ms *mineshaft) {
 		case msStairs:
 			b.buildStairs(p)
 		}
+	}
+	// A piece reaching a neighbour chunk lays its floor planks again when
+	// that chunk is built: over the air this chunk's later pieces carved.
+	for _, p := range again {
+		b.floorPlanks(p)
 	}
 }
 
@@ -821,17 +832,34 @@ func (b *msBuild) buildCrossing(p *msPiece) {
 			b.fill(p, c[0], bb.Y0, c[1], c[0], bb.Y1, c[1], b.planks, air)
 		}
 	}
-	// Planks over air (or chain) under the floor.
-	// VERIFY: BDS writes these through the world, not only inside the
-	// chunk being built; here they stay inside it.
-	for x := bb.X0; x <= bb.X1; x++ {
-		for z := bb.Z0; z <= bb.Z1; z++ {
-			if !b.cbox.Contains([3]int32{x, bb.Y0, z}) || !b.below(x, bb.Y0, z) {
-				continue
+	b.floorPlanks(p)
+}
+
+// floorPlanks puts planks over air (or chain) under a corridor's or
+// crossing's floor, where the spot is under the height map. BDS writes them
+// through the world for the whole piece each time any chunk the piece
+// reaches is built; only the part inside this chunk is kept here.
+func (b *msBuild) floorPlanks(p *msPiece) {
+	air := b.o.ids.air
+	plank := func(x, y, z int32) {
+		if !b.cbox.Contains([3]int32{x, y, z}) || !b.below(x, y, z) {
+			return
+		}
+		if s := b.get(x, y-1, z); s == air || s == b.chain {
+			b.set(x, y-1, z, b.planks)
+		}
+	}
+	if p.kind == msCrossing {
+		for x := p.bb.X0; x <= p.bb.X1; x++ {
+			for z := p.bb.Z0; z <= p.bb.Z1; z++ {
+				plank(x, p.bb.Y0, z)
 			}
-			if s := b.get(x, bb.Y0-1, z); s == air || s == b.chain {
-				b.set(x, bb.Y0-1, z, b.planks)
-			}
+		}
+		return
+	}
+	for x := int32(0); x <= 2; x++ {
+		for z := int32(0); z < max(5*p.sections, 1); z++ {
+			plank(p.worldPos(x, 0, z))
 		}
 	}
 }
@@ -879,20 +907,8 @@ func (b *msBuild) buildCorridor(p *msPiece) {
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: x, Y: y, Z: z, Data: d})
 		}
 	}
-	// Planks over air (or chain) under the floor.
-	// VERIFY: as for crossings, BDS writes these through the world.
+	b.floorPlanks(p)
 	length := max(5*p.sections, 1)
-	for x := int32(0); x <= 2; x++ {
-		for z := int32(0); z < length; z++ {
-			wx, wy, wz := p.worldPos(x, 0, z)
-			if !b.cbox.Contains([3]int32{wx, wy, wz}) || !b.below(wx, wy, wz) {
-				continue
-			}
-			if s := b.get(wx, wy-1, wz); s == air || s == b.chain {
-				b.set(wx, wy-1, wz, b.planks)
-			}
-		}
-	}
 	pillars := [][2]int32{{0, 2}, {2, 2}}
 	if p.sections >= 2 {
 		pillars = append(pillars, [2]int32{0, m - 2}, [2]int32{2, m - 2})
