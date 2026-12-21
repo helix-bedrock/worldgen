@@ -99,33 +99,50 @@ func (l *Lib) stairCorners(jt *JigsawTemplate, rot int) map[int]string {
 	if len(at) == 0 {
 		return nil
 	}
-	near := func(p [3]int32, d int32) (templateStair, bool) {
-		n, ok := stairs[[3]int32{p[0] + stairOff[d][0], p[1], p[2] + stairOff[d][1]}]
-		return n, ok
-	}
-	// takes reports whether the stair beside p on side d lets p turn.
-	takes := func(p [3]int32, s templateStair, d int32) bool {
-		n, ok := near(p, d)
-		return !ok || n.dir != s.dir || n.up != s.up
-	}
 	corners := make(map[int]string, len(at))
 	for i, p := range at {
-		s := stairs[p]
-		c := cornerNone
-		if f, ok := near(p, s.dir); ok && f.up == s.up && f.dir/2 != s.dir/2 && takes(p, s, stairOpp[f.dir]) {
-			c = cornerOuterRight
-			if f.dir == stairCCW[s.dir] {
-				c = cornerOuterLeft
-			}
-		} else if b, ok := near(p, stairOpp[s.dir]); ok && b.up == s.up && b.dir/2 != s.dir/2 && takes(p, s, b.dir) {
-			c = cornerInnerRight
-			if b.dir == stairCCW[s.dir] {
-				c = cornerInnerLeft
-			}
-		}
-		corners[i] = c
+		corners[i] = cornerOf(stairs[p], func(d int32) (templateStair, bool) {
+			n, ok := stairs[[3]int32{p[0] + stairOff[d][0], p[1], p[2] + stairOff[d][1]}]
+			return n, ok
+		})
 	}
 	return corners
+}
+
+// StairCorner is the corner of stair id in the world, by the rule of
+// StairCorners; at gives the block beside it. It is empty for a block that
+// is no stair.
+func StairCorner(reg *blocks.Registry, id uint32, at func(dx, dz int32) uint32) string {
+	s, ok := stairOf(reg, id)
+	if !ok {
+		return ""
+	}
+	return cornerOf(s, func(d int32) (templateStair, bool) {
+		return stairOf(reg, at(stairOff[d][0], stairOff[d][1]))
+	})
+}
+
+// cornerOf is the corner rule of StairCorners for stair s; near gives the
+// stair on a side of it.
+func cornerOf(s templateStair, near func(d int32) (templateStair, bool)) string {
+	// takes reports whether the stair on side d lets s turn.
+	takes := func(d int32) bool {
+		n, ok := near(d)
+		return !ok || n.dir != s.dir || n.up != s.up
+	}
+	if f, ok := near(s.dir); ok && f.up == s.up && f.dir/2 != s.dir/2 && takes(stairOpp[f.dir]) {
+		if f.dir == stairCCW[s.dir] {
+			return cornerOuterLeft
+		}
+		return cornerOuterRight
+	}
+	if b, ok := near(stairOpp[s.dir]); ok && b.up == s.up && b.dir/2 != s.dir/2 && takes(b.dir) {
+		if b.dir == stairCCW[s.dir] {
+			return cornerInnerLeft
+		}
+		return cornerInnerRight
+	}
+	return cornerNone
 }
 
 // WithCorner is stair state id with its corner set to c; id itself when it

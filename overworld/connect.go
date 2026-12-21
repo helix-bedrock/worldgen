@@ -5,12 +5,15 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/worldgen/structure"
 )
 
 // Connection kinds of joinKind.
 const (
 	joinFence = 1 + iota
 	joinPane
+	joinWall
+	joinStairs
 )
 
 // joinKindOf sorts a block name for connectBlocks.
@@ -20,12 +23,16 @@ func joinKindOf(name string) uint8 {
 		return joinFence
 	case strings.HasSuffix(name, "glass_pane"), name == blockname.IronBars:
 		return joinPane
+	case strings.HasSuffix(name, "_wall"):
+		return joinWall
+	case strings.HasSuffix(name, "_stairs"):
+		return joinStairs
 	}
 	return 0
 }
 
-// connectBlocks sets the connections of every fence, pane and iron bar in
-// chunk (cx, cz). BDS sets them when a structure template is placed: it
+// connectBlocks sets the connections of every fence, pane, iron bar and wall
+// and the corner of every stair in chunk (cx, cz). BDS sets them when a structure template is placed: it
 // recomputes the connections in the template's box and the ring of blocks
 // around it, so blocks from later pieces join earlier ones.
 // Features never trigger it, so a fence does not join a tree or plant
@@ -44,6 +51,16 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 		id := uint32(b)
 		kind := o.joinKind[b]
 		x, y, z := cx*16+int32(i&15), int32(i>>8)+MinY, cz*16+int32(i>>4&15)
+		switch kind {
+		case joinWall:
+			c.Blocks[i] = uint16(o.joinWall(&n, id, x, y, z))
+			continue
+		case joinStairs:
+			c.Blocks[i] = uint16(structure.WithCorner(o.reg, id, structure.StairCorner(o.reg, id, func(dx, dz int32) uint32 {
+				return n.at(x+dx, y, z+dz)
+			})))
+			continue
+		}
 		nid := id
 		for _, side := range joinSides() {
 			nb := n.at(x+side.dx, y, z+side.dz)
@@ -59,6 +76,69 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 			c.Blocks[i] = uint16(nid)
 		}
 	}
+}
+
+// joinWall is wall id at (x, y, z) with its arms and post worked out from
+// the blocks around it. An arm reaches a wall, pane or bars, a gate along
+// it and a full face; it is tall under a block that covers it. The post
+// goes only from a straight wall, unless the block above holds it up. BDS
+// joins the walls of a piece from the bottom up, so the wall above still
+// has no arms when it looks: walls never make each other tall.
+func (o *Overworld) joinWall(n *neighbourChunks, id uint32, x, y, z int32) uint32 {
+	above := n.at(x, y+1, z)
+	var arms [4]string
+	nid := id
+	for i, side := range joinSides() {
+		nb := n.at(x+side.dx, y, z+side.dz)
+		arms[i] = statename.ValueNone
+		k := uint8(0)
+		if int(nb) < len(o.joinKind) {
+			k = o.joinKind[nb]
+		}
+		if k == joinWall || k == joinPane || o.gateAccepts(nb, side.dx != 0) || k != joinFence && o.faceSturdy(nb, side.facing) {
+			arms[i] = statename.ValueShort
+			if o.coversWall(above, side.facing) {
+				arms[i] = statename.ValueTall
+			}
+		}
+		nid = o.withProp(nid, "wall_connection_type_"+side.name, arms[i])
+	}
+	north, east, south, west := arms[0], arms[1], arms[2], arms[3]
+	none := statename.ValueNone
+	straight := north != none && north == south && east == none && west == none ||
+		east != none && east == west && north == none && south == none
+	post := !straight
+	if straight && o.coversWall(above, wallMiddle) {
+		post = north == statename.ValueShort || east == statename.ValueShort
+	}
+	return o.withProp(nid, statename.WallPostBit, post)
+}
+
+// wallMiddle asks coversWall about a wall's middle instead of an arm.
+const wallMiddle = -1
+
+// coversWall reports whether the block above a wall reaches down onto the
+// arm that touches facing (see joinSide), or onto its middle for
+// wallMiddle.
+func (o *Overworld) coversWall(above uint32, facing int32) bool {
+	name := o.blockName(above)
+	switch {
+	case strings.HasSuffix(name, "_stairs"):
+		st, _ := o.reg.State(above)
+		if up, _ := st.Props[statename.UpsideDownBit].(uint8); up == 0 {
+			return true
+		}
+		return o.faceSturdy(above, facing^1) || !o.faceSturdy(above, facing)
+	case strings.HasSuffix(name, "_slab"):
+		st, _ := o.reg.State(above)
+		half, _ := st.Props[statename.VerticalHalf].(string)
+		return half == statename.ValueBottom
+	case strings.HasSuffix(name, "_carpet"):
+		return true
+	case strings.HasSuffix(name, "_wall"), strings.HasSuffix(name, "torch"):
+		return facing == wallMiddle
+	}
+	return o.sturdyFace(above, 0)
 }
 
 // neighbourChunks reads blocks of chunk (cx, cz) and the eight chunks
