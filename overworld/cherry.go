@@ -212,9 +212,13 @@ func (t *treeFeature) cherryLeaves(w *featureWorld, c *cherryCanopy, p blockPos,
 	t.cherryHanging(w, c, p, -2, i-1, r)
 }
 
+// cherryPut sets leaf at (x, y, z) when the block there may be replaced and
+// reports whether the block changed. Like BDS, setting the leaf where that
+// same leaf already is counts as not placed, so a hanging leaf that lands on
+// an earlier one draws no extension roll.
 func (t *treeFeature) cherryPut(w *featureWorld, x, y, z int32, leaf uint32) bool {
 	b, ok := w.block(x, y, z)
-	if !ok || !t.replaces(b, ok) {
+	if !ok || !t.replaces(b, ok) || b == leaf {
 		return false
 	}
 	w.set(x, y, z, leaf)
