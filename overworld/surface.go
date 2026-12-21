@@ -389,7 +389,7 @@ func (o *Overworld) surface(chunkX, chunkZ int32, c *Chunk, mt *rand.MT) {
 			}
 		}
 	}
-	o.subsurface(c, x0, z0)
+	o.subsurface(c, x0, z0, &floors)
 }
 
 // surfaceNoiseY is the y BDS passes for a column's adjustment noise and
@@ -413,14 +413,16 @@ func (o *Overworld) subsurfaceRun(c *Chunk, col *surfaceColumn, b uint32, start,
 }
 
 // subsurface runs subsurface builders over the runs of their biome in each
-// column, bottom up.
-func (o *Overworld) subsurface(c *Chunk, x0, z0 int32) {
+// column, bottom up, only below the floor the surface builders stop at
+// (preliminary surface minus 8): BDS ice caves end there, at y 23 under a
+// floor of 24, while the biome goes on up.
+func (o *Overworld) subsurface(c *Chunk, x0, z0 int32, floors *[16]int32) {
 	if len(o.subsurfaces) == 0 {
 		return
 	}
 	for x := range 16 {
 		for z := range 16 {
-			top := c.columnTop(x, z, o.ids.air)
+			top := min(c.columnTop(x, z, o.ids.air), floors[(x>>2)*4+z>>2])
 			if top < 0 {
 				continue
 			}
