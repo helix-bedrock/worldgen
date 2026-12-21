@@ -142,7 +142,7 @@ func (f *coralCrustFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 			}
 			cp := crustProbe()[c][cr]
 			q := blockPos{p[0] + dx + cp[0], p[1] - 1, p[2] + dz + cp[1]}
-			if b, _ := w.block(q[0], q[1], q[2]); o.solidMaterial(b) {
+			if b, ok := w.block(q[0], q[1], q[2]); ok && o.solidMaterial(b) {
 				co := crustOrigin()[c][cr]
 				pieces = append(pieces, crustPiece{c, cr, blockPos{q[0] + co[0], p[1], q[2] + co[1]}})
 			}
@@ -252,8 +252,11 @@ func (f *coralCrustFeature) growMarkers(w *featureWorld, markers []blockPos, r *
 			}
 		}
 		b.put(p)
-		b.put(up(p, 1))
-		if r.IntN(4) == 0 {
+		// The fan roll comes only when the top block changed something.
+		top := up(p, 1)
+		changed := b.at(top) != b.block
+		b.put(top)
+		if changed && r.IntN(4) == 0 {
 			b.tops = append(b.tops, up(p, 2))
 		}
 	}

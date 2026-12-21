@@ -166,8 +166,12 @@ func (b *coralBuild) build(p blockPos) {
 	}
 }
 
+// at returns the block at p; what the region does not hold reads as air.
 func (b *coralBuild) at(p blockPos) uint32 {
-	v, _ := b.w.block(p[0], p[1], p[2])
+	v, ok := b.w.block(p[0], p[1], p[2])
+	if !ok {
+		return b.w.o.ids.air
+	}
 	return v
 }
 
