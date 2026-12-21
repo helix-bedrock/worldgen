@@ -1044,6 +1044,12 @@ func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32
 							r.Uint32()
 						}
 					}
+					if !p.Element.TerrainMatching && p.BB.Intersects(structure.NewBox(ox*16, MinY, oz*16, ox*16+15, MaxY-1, oz*16+15)) {
+						if r == nil {
+							r = rand.NewMT(pop)
+						}
+						o.foundationFill(w, p, ox, oz, r)
+					}
 					continue
 				}
 				if p.Pos[0]>>4 != ox || p.Pos[2]>>4 != oz {
