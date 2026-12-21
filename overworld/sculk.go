@@ -2,6 +2,7 @@ package overworld
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
@@ -9,6 +10,7 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -607,7 +609,10 @@ func (o *Overworld) veinUseCharge(w *featureWorld, sb *sculkBlocks, sp *sculkSpr
 
 // sculkPatchFeature is SculkPatchFeature.
 type sculkPatchFeature struct {
-	sb                         *sculkBlocks
+	sb *sculkBlocks
+	// solid is, by block state, the block's own BDS solid flag (full opaque
+	// blocks): the central block goes only on top of one of these.
+	solid                      []bool
 	on                         blockMatcher
 	central                    uint32
 	hasCentral                 bool
@@ -643,6 +648,19 @@ func (o *Overworld) parseSculkPatch(raw json.RawMessage) (placer, error) {
 		charge: r.Charge, attempts: r.Attempts, growthRounds: r.Growth, spreadRounds: r.Spread, extra: parseIntRange(r.Extra)}
 	if r.Central != "" {
 		f.central, f.hasCentral = o.reg.Default(r.Central)
+	}
+	names, err := blocktable.SolidBlocks()
+	if err != nil {
+		return nil, fmt.Errorf("sculk patch: read block solid: %w", err)
+	}
+	solid := make(map[string]bool, len(names))
+	for _, name := range names {
+		solid[name] = true
+	}
+	f.solid = make([]bool, o.reg.Len())
+	for i := range f.solid {
+		st, _ := o.reg.State(uint32(i))
+		f.solid[i] = solid[st.Name]
 	}
 	return f, nil
 }
@@ -684,7 +702,9 @@ func (f *sculkPatchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 		sp.cursors = sp.cursors[:0]
 	}
 	if f.centralChance >= r.Float() && f.hasCentral {
-		if below, _ := w.block(x, y-1, z); o.solidBlock(below) {
+		// BDS tests the block's own solid flag here, not its material: no
+		// catalyst on a sculk sensor the patch grew below it.
+		if below, _ := w.block(x, y-1, z); int(below) < len(f.solid) && f.solid[below] {
 			w.set(x, y, z, f.central)
 		}
 	}
