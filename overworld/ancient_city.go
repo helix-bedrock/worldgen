@@ -78,11 +78,15 @@ func (o *Overworld) cityAt(rx, rz int32) *city {
 	var r rand.MT
 	cx, cz := o.cityPick(rx, rz, &r)
 	if o.city != nil && (o.isForced(skAncientCity, cx, cz) || o.structOK(skAncientCity, cx, cz) && o.cityBiomeOK(cx, cz)) {
-		// The start is built with the start chunk's population random: of
-		// the seedings tried against BDS's city at chunk (-14, -113) it is
-		// the only one that gets every depth-1 piece right (VERIFY: the
-		// caller of).
-		r.Seed(populationSeed(o.seed, cx, cz))
+		// The city is built with the region's spread-pick random, going on
+		// after the pick's four draws (matches BDS). A forced start made no
+		// pick, so it seeds that random and draws them here.
+		if _, _, forced := o.forcedPick(skAncientCity, rx, rz); forced {
+			structureSeed(&r, o.seed, rx, rz, o.place[skAncientCity].salt)
+			for range 4 {
+				r.Uint32()
+			}
+		}
 		c = o.assembleCity(cx, cz, &r)
 	}
 	v, _ := o.cities.LoadOrStore(key, c)
