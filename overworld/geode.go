@@ -27,7 +27,10 @@ type geodeFeature struct {
 	noiseMul, potentialChance, altChance    float32
 	requireAlt                              bool
 	invalid                                 map[uint32]bool
-	notReplaceable                          map[uint32]bool
+	// invalidMax is invalid_blocks_threshold: how many points may land on
+	// an invalid block before the geode is given up.
+	invalidMax     int32
+	notReplaceable map[uint32]bool
 }
 
 // geodeFaceNames are the minecraft:block_face values of BDS faces 0-5.
@@ -57,6 +60,7 @@ type rawGeode struct {
 	Potential   float32 `json:"use_potential_placements_chance"`
 	AltChance   float32 `json:"use_alternate_layer0_chance"`
 	RequireAlt  bool    `json:"placements_require_layer0_alternate"`
+	InvalidMax  int32   `json:"invalid_blocks_threshold"`
 }
 
 // rawGeodeLayers is the layer block names of a geode feature.
@@ -81,7 +85,7 @@ func (o *Overworld) parseGeode(raw json.RawMessage) (placer, error) {
 		middle: o.blockID(names.Middle), outer: o.blockID(names.Outer), outerMin: r.MinOuter, outerMax: r.MaxOuter,
 		pointsMin: r.MinPoints, pointsMax: r.MaxPoints, offsetMin: r.MinOffset, offsetMax: r.MaxOffset,
 		radius: r.Radius, crackOffset: int32(r.CrackOffset), noiseMul: r.NoiseMul, potentialChance: r.Potential,
-		altChance: r.AltChance, requireAlt: r.RequireAlt, invalid: map[uint32]bool{}, notReplaceable: map[uint32]bool{}}
+		altChance: r.AltChance, requireAlt: r.RequireAlt, invalidMax: r.InvalidMax, invalid: map[uint32]bool{}, notReplaceable: map[uint32]bool{}}
 	for _, p := range r.Placements {
 		def, ok := o.reg.Default(p.Name)
 		if !ok {
@@ -211,14 +215,19 @@ func (f *geodeFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 	g.thCrack = invSqrt32(cd + crackBase)
 	// BDS compares with 0.95 directly (generate_crack_chance is not read).
 	g.crack = r.Float() < 0.95
-	// The invalid-block counter starts from the float bits of d instead of
-	// 0, so the first point on an invalid block already fails.
+	// A point on an invalid block is counted and kept; the geode fails
+	// once the count is over the threshold (matches BDS: a grove geode at
+	// 3600 26 5920 on the comparison seed has its first point in air).
+	bad := int32(0)
 	for i := int32(0); i < n; i++ {
 		px := x + rangeDraw(r, f.outerMin, f.outerMax)
 		py := y + rangeDraw(r, f.outerMin, f.outerMax)
 		pz := z + rangeDraw(r, f.outerMin, f.outerMax)
 		if b, _ := w.block(px, py, pz); f.invalid[b] {
-			return blockPos{}, false
+			bad++
+			if bad > f.invalidMax {
+				return blockPos{}, false
+			}
 		}
 		g.points = append(g.points, geodePoint{px, py, pz, uint32(rangeDraw(r, f.offsetMin, f.offsetMax))})
 	}
