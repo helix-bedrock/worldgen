@@ -441,13 +441,13 @@ func (o *Overworld) surfaceHeight(terrain func(cx, cz int32) *PackedChunk, x, z 
 }
 
 // placeStructures writes the structures that reach chunk (cx, cz) into c,
-// in BDS's order: trail ruins and trial chambers, villages, mineshafts, strongholds, ancient cities, scattered
+// in BDS's order: villages, mineshafts, strongholds, ancient cities, scattered
 // features, pillager outposts, woodland mansions, ocean monuments, ocean ruins, shipwrecks,
-// then buried treasure. raw gives undecorated terrain.
-// VERIFY: the order of structure types (walks the registry).
+// buried treasure, ruined portals, then trail ruins and trial chambers (BDS's
+// chambers cut through mineshafts). raw gives undecorated terrain.
+// VERIFY: the order of the older structure types (walks the registry).
 func (o *Overworld) placeStructures(cx, cz int32, c *Chunk, height func(x, z int32) int32, raw func(cx, cz int32) *PackedChunk,
 	trace func(step string)) {
-	o.placeDataJigsaws(cx, cz, c, trace)
 	o.swapped(skVillage, c, trace, func() { o.placeVillages(cx, cz, c, height) })
 	o.swapped(skMineshaft, c, trace, func() { o.placeMineshafts(cx, cz, c, raw) })
 	o.swapped(skStronghold, c, trace, func() { o.placeStrongholds(cx, cz, c) })
@@ -460,6 +460,7 @@ func (o *Overworld) placeStructures(cx, cz int32, c *Chunk, height func(x, z int
 	o.swapped(skShipwreck, c, trace, func() { o.placeShips(cx, cz, c, raw) })
 	o.swapped(skBuriedTreasure, c, trace, func() { o.placeTreasure(cx, cz, c, raw(cx, cz)) })
 	o.swapped(skRuinedPortal, c, trace, func() { o.placePortals(cx, cz, c, raw) })
+	o.placeDataJigsaws(cx, cz, c, trace)
 }
 
 // structuresReach reports whether a structure has a piece in chunk
