@@ -144,11 +144,12 @@ func (o *Overworld) assembleCity(cx, cz int32, r *rand.MT) *city {
 // (cx, cz) into c.
 // Feature elements are placed during decoration (cityFeatures).
 // TODO: the beard_box terrain adaptation around the pieces.
-func (o *Overworld) placeCities(cx, cz int32, c *Chunk) {
+// loot is the chunk's container loot random (structure.Lib.ChunkLootRandom).
+func (o *Overworld) placeCities(cx, cz int32, c *Chunk, loot *rand.Xoroshiro) {
 	chunkBox := structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)
 	o.forCityPieces(cx, cz, func(p *structure.Piece) bool {
 		if p.Element.Feature == "" {
-			o.placePiece(p, c, chunkBox, nil)
+			o.st.PlacePieceLoot(p, chunkWorld{o, c}, chunkBox, nil, loot)
 		}
 		return true
 	})

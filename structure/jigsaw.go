@@ -859,6 +859,15 @@ type World interface {
 
 // PlacePiece writes the blocks of a piece that fall in chunkBox into w.
 func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32) int32) {
+	l.PlacePieceLoot(p, w, chunkBox, height, nil)
+}
+
+// PlacePieceLoot is PlacePiece with the chunk's container random (see
+// ChunkLootRandom), lootRand: a template piece that is not a legacy one draws each
+// container's loot seed from it, in the order the template lists its
+// blocks, as BDS does. A nil lootRand, or a legacy piece, keeps the seed
+// PositionSeed gives.
+func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z int32) int32, lootRand *rand.Xoroshiro) {
 	t := p.Template.Template
 	rot := p.Rotation
 	conv := l.TemplateStates(p.Template, rot)
@@ -936,14 +945,14 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 		}
 		if d := l.BlockEntityFor(cs.ID, st.Name, x, y, z); d != nil {
 			be := BlockEntity{X: x, Y: y, Z: z, Data: d}
-			if loot != "" {
-				be.LootTable = loot
-				d[nbtkey.LootTable] = loot
-				d[nbtkey.LootTableSeed] = int32(PositionSeed(l.seed, x, y, z))
-			} else if lt := TemplateLootTable(b.NBT); lt != "" {
+			lt := loot
+			if lt == "" {
+				lt = TemplateLootTable(b.NBT)
+			}
+			if lt != "" {
 				be.LootTable = lt
 				d[nbtkey.LootTable] = lt
-				d[nbtkey.LootTableSeed] = int32(PositionSeed(l.seed, x, y, z))
+				d[nbtkey.LootTableSeed] = l.containerLootSeed(p, lootRand, x, y, z)
 			}
 			TemplateSpawnerConfigs(b.NBT, d)
 			TemplateVaultConfig(b.NBT, d)

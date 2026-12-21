@@ -940,8 +940,9 @@ func buryAt(bs []structure.Box, x, y, z int32) float32 {
 }
 
 // placeDataJigsaws writes the pieces of data-driven jigsaw structures that
-// reach chunk (cx, cz) into c.
-func (o *Overworld) placeDataJigsaws(cx, cz int32, c *Chunk, trace func(step string)) {
+// reach chunk (cx, cz) into c; loot is the chunk's container loot random
+// (structure.Lib.ChunkLootRandom).
+func (o *Overworld) placeDataJigsaws(cx, cz int32, c *Chunk, loot *rand.Xoroshiro, trace func(step string)) {
 	chunkBox := structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)
 	for _, d := range o.dataJigsaws {
 		o.swapped(d.sk, c, trace, func() {
@@ -951,7 +952,7 @@ func (o *Overworld) placeDataJigsaws(cx, cz int32, c *Chunk, trace func(step str
 				}
 				for _, p := range s.pieces {
 					if p.BB.Intersects(chunkBox) {
-						o.placePiece(p, c, chunkBox, nil)
+						o.st.PlacePieceLoot(p, chunkWorld{o, c}, chunkBox, nil, loot)
 					}
 				}
 			})
@@ -1033,11 +1034,12 @@ func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32
 			defer func() { w.guard = nil }()
 			for _, p := range s.pieces {
 				if p.Element.Feature == "" {
-					// A template piece draws one number per chest it
-					// places in this chunk, for the chest's loot seed,
-					// before
-					// the pieces after it.
-					if n := chestsInChunk(p, ox, oz); n > 0 {
+					// A legacy template piece draws one number per chest
+					// it places in this chunk, for the chest's loot seed,
+					// before the pieces after it. Other template pieces
+					// draw their loot seeds from the chunk's loot random
+					// (placeDataJigsaws) instead.
+					if n := chestsInChunk(p, ox, oz); n > 0 && p.Element.Legacy {
 						if r == nil {
 							r = rand.NewMT(pop)
 						}

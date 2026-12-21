@@ -147,3 +147,27 @@ func LootTableOf(d map[string]any) string {
 	lt, _ := d[nbtkey.LootTable].(string)
 	return lt
 }
+
+// ChunkLootRandom is the random BDS draws the loot seeds of the containers
+// that template pieces place in chunk (cx, cz) from, made once per chunk and
+// shared by every structure placed there: a Xoroshiro seeded with the world
+// seed gives two odd multipliers, and the random is reseeded with the world
+// seed XOR the chunk position times them.
+func (l *Lib) ChunkLootRandom(cx, cz int32) rand.Xoroshiro {
+	r := rand.NewXoroshiro(rand.Seed128(l.seed))
+	a := r.Uint64() | 1
+	b := r.Uint64() | 1
+	return rand.NewXoroshiro(rand.Seed128(l.seed ^ int64(a*uint64(int64(cx))+b*uint64(int64(cz))))) //nolint:gosec // wrapping 64-bit seed arithmetic, as BDS
+}
+
+// containerLootSeed is the LootTableSeed of a container piece p places at
+// (x, y, z): the low 32 bits of the next number of the chunk's loot random
+// for a template piece that is not a legacy one, else PositionSeed.
+// VERIFY: BDS may also draw for a container the template gives no loot
+// table; every container checked had one.
+func (l *Lib) containerLootSeed(p *Piece, lootRand *rand.Xoroshiro, x, y, z int32) int32 {
+	if lootRand != nil && !p.Element.Legacy {
+		return int32(uint32(lootRand.Uint64())) //nolint:gosec // the low 32 bits, as BDS keeps them
+	}
+	return int32(PositionSeed(l.seed, x, y, z)) //nolint:gosec // the hash's bits as saved
+}
