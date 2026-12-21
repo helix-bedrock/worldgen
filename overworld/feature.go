@@ -16,7 +16,6 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/worldgentable"
 )
 
 // Feature rules (behavior pack feature_rules/*.json) decide where features
@@ -343,26 +342,13 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 
 // sortRules orders every biome's rules in each pass in BDS's order.
 func sortRules(fr *featureRules) error {
-	var doc struct {
-		// Rules are the feature rule identifiers in the order they run.
-		Rules []string `json:"rules"`
-	}
-	if err := worldgentable.Decode(worldgentable.TableFeatureRuleOrder, &doc); err != nil {
-		return fmt.Errorf("worldgen: feature rule order: %w", err)
-	}
-	rank := make(map[string]int, len(doc.Rules))
-	for i, id := range doc.Rules {
-		rank[id] = i
-	}
-	at := func(r *featureRule) int {
-		if i, ok := rank[r.id]; ok {
-			return i
-		}
-		return len(doc.Rules)
+	order, err := feature.LoadRuleOrder()
+	if err != nil {
+		return err
 	}
 	for _, passes := range fr.byBiome {
 		for _, rules := range passes {
-			slices.SortStableFunc(rules, func(a, b *featureRule) int { return at(a) - at(b) })
+			slices.SortStableFunc(rules, func(a, b *featureRule) int { return order.Rank(a.id) - order.Rank(b.id) })
 		}
 	}
 	return nil

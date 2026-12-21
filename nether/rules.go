@@ -92,8 +92,8 @@ func (n *Nether) netherFeatures() (map[string]placeFunc, error) {
 }
 
 // loadRules reads the feature rules and attaches the ones with a built
-// feature to the Nether biomes their filter accepts, by pass, in file name
-// order (as the overworld keeps them).
+// feature to the Nether biomes their filter accepts, by pass, in BDS's rule
+// order: a later rule sees what the earlier ones of its pass placed.
 func (n *Nether) loadRules(biomeIDs map[string]uint32) error {
 	defs, err := biome.LoadDefs(worldgen.Data, "vanilla/biomes")
 	if err != nil {
@@ -167,6 +167,15 @@ func (n *Nether) loadRules(biomeIDs map[string]uint32) error {
 				n.rules[id] = make([][]*netherRule, len(netherPasses))
 			}
 			n.rules[id][pass] = append(n.rules[id][pass], rule)
+		}
+	}
+	order, err := feature.LoadRuleOrder()
+	if err != nil {
+		return err
+	}
+	for _, passes := range n.rules {
+		for _, rules := range passes {
+			slices.SortStableFunc(rules, func(a, b *netherRule) int { return order.Rank(a.id) - order.Rank(b.id) })
 		}
 	}
 	return nil
