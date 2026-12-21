@@ -227,6 +227,10 @@ func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[stri
 			beID = nbtkey.BlockEntitySkull
 		case strings.HasSuffix(name, "shulker_box"):
 			beID = nbtkey.BlockEntityShulkerBox
+		case strings.HasSuffix(name, "copper_chest"):
+			// Every copper chest stage, waxed or not, keeps a chest's block
+			// entity; without it the client draws no chest at all.
+			beID = nbtkey.BlockEntityChest
 		default:
 			return nil
 		}
