@@ -109,8 +109,10 @@ func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 	if o.hasBlockTag(b, "leaves") {
 		return true
 	}
-	switch b {
-	case o.ids.ice, o.ids.packedIce, o.ids.blueIce:
+	// Only plain ice has the ice material; packed and blue ice take snow
+	// (BDS snow on the frozen peaks' packed ice at 3864 164 -1325 on the
+	// comparison seed).
+	if b == o.ids.ice {
 		return false
 	}
 	// A campfire's top is not full: BDS leaves the abandoned camp's
