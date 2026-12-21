@@ -534,6 +534,9 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			setProp(props, statename.PoweredBit, v == "true")
 		case "lit":
 			setProp(props, statename.Lit, v == "true")
+			// Campfires keep it the other way round: the abandoned camp's
+			// unlit campfires are extinguished in BDS.
+			setProp(props, statename.Extinguished, v != "true")
 		case "ominous":
 			// Trial chamber vaults and spawners: the ominous reward vault
 			// keeps its ominous state, as in BDS.
