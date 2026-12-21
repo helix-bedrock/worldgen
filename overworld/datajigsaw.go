@@ -1045,7 +1045,9 @@ func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32
 							r.Uint32()
 						}
 					}
-					if !p.Element.TerrainMatching && p.BB.Intersects(structure.NewBox(ox*16, MinY, oz*16, ox*16+15, MaxY-1, oz*16+15)) {
+					// Encapsulated structures (trial chambers) get no
+					// fill under their pieces in BDS.
+					if !d.encapsulate && !p.Element.TerrainMatching && p.BB.Intersects(structure.NewBox(ox*16, MinY, oz*16, ox*16+15, MaxY-1, oz*16+15)) {
 						if r == nil {
 							r = rand.NewMT(pop)
 						}
