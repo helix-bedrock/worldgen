@@ -559,7 +559,10 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			setProp(props, statename.BrewingStandSlotBBit, v == "true")
 		case "has_bottle_2":
 			setProp(props, statename.BrewingStandSlotCBit, v == "true")
-		case "age", "level", "layers", "rotation", "pickles", "bites", "moisture", "candles":
+		// A template's farmland moisture is left out: BDS places it dry and
+		// lets random ticks wet it (checked in a village and a mansion made
+		// with random ticks off).
+		case "age", "level", "layers", "rotation", "pickles", "bites", "candles":
 			if n64, err := strconv.ParseInt(v, 10, 32); err == nil {
 				n := int32(n64)
 				switch k {
@@ -576,8 +579,6 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 					setProp(props, statename.ClusterCount, n-1)
 				case "bites":
 					setProp(props, statename.BiteCounter, n)
-				case "moisture":
-					setProp(props, statename.MoisturizedAmount, n)
 				case "candles":
 					setProp(props, statename.Candles, n-1)
 				}
