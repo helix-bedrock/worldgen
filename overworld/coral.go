@@ -277,16 +277,17 @@ func (b *coralBuild) plantLike(s blockPos) {
 	}
 }
 
-// armBlock places one arm block if the water allows it and may record a
-// side-fan spot for it.
-func (b *coralBuild) armBlock(p blockPos) bool {
+// armBlock places one arm block at p if the water allows it and may record
+// side as a side-fan spot. BDS records the foot of the column being built,
+// not the block just placed, for all arms but the first kind.
+func (b *coralBuild) armBlock(p, side blockPos) bool {
 	if !b.underwater(up(p, 1)) || !b.canOverwrite(p) {
 		return false
 	}
 	b.put(p)
 	d := uint8(b.r.Uint32()&3) + 2
 	if b.r.Float() < 0.4 {
-		b.side(p, d)
+		b.side(side, d)
 	}
 	return true
 }
@@ -313,7 +314,7 @@ func (b *coralBuild) arm(p blockPos, dir uint8, last bool) {
 		p = up(p, 1)
 		for i := 0; i < 2; i++ {
 			p = up(p, 1)
-			if !b.armBlock(p) {
+			if !b.armBlock(p, p) {
 				return
 			}
 		}
@@ -327,13 +328,13 @@ func (b *coralBuild) arm(p blockPos, dir uint8, last bool) {
 		}
 	case 1:
 		for i := int32(0); i < 2; i++ {
-			if !b.armBlock(up(p, i)) {
+			if !b.armBlock(up(p, i), p) {
 				return
 			}
 		}
 		q := up(add(p, dir), 1)
 		for i := int32(0); i < 3; i++ {
-			if !b.armBlock(up(q, i)) {
+			if !b.armBlock(up(q, i), q) {
 				return
 			}
 			if i == 2 && b.r.Float() < 0.2 {
@@ -348,7 +349,7 @@ func (b *coralBuild) arm(p blockPos, dir uint8, last bool) {
 		b.put(p)
 		p = add(up(p, 1), dir)
 		for i := int32(0); i < 2; i++ {
-			if !b.armBlock(up(p, i)) {
+			if !b.armBlock(up(p, i), p) {
 				return
 			}
 		}
@@ -358,7 +359,7 @@ func (b *coralBuild) arm(p blockPos, dir uint8, last bool) {
 		}
 		q := up(add(p, turn), 1)
 		for i := int32(0); i < 2; i++ {
-			if !b.armBlock(up(q, i)) {
+			if !b.armBlock(up(q, i), q) {
 				return
 			}
 			if i == 1 && b.r.Float() < 0.2 {
