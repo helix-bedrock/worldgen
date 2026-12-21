@@ -37,3 +37,29 @@ func TestCampLootSeeds(t *testing.T) {
 		}
 	}
 }
+
+// TestCampVines checks spots around an abandoned camp's vines against a BDS
+// world of the same seed: the camp's blocks raise the chunk height the vines
+// run up to by one less than terrain does, which moves every later vine.
+func TestCampVines(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(3584570025660704405, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c Chunk
+	tc := NewTerrainCache(o, 64)
+	for pos, want := range map[[3]int32]bool{
+		{287, 69, 243}: false, // beside the barrel
+		{294, 69, 240}: false,
+		{286, 71, 230}: false,
+		{292, 70, 234}: true,
+		{292, 70, 238}: true,
+	} {
+		tc.Generate(pos[0]>>4, pos[2]>>4, &c)
+		got := o.blockName(c.Block(int(pos[0]&15), int(pos[1]), int(pos[2]&15)))
+		if (got == "minecraft:vine") != want {
+			t.Errorf("%v is %s, want a vine: %v", pos, got, want)
+		}
+	}
+}

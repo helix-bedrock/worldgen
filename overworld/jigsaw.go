@@ -517,7 +517,9 @@ func (o *Overworld) structuredView(raw func(cx, cz int32) *PackedChunk) func(cx,
 			full := new(Chunk)
 			p.Unpack(full)
 			o.placeStructures(cx, cz, full, height, raw, nil)
+			terrain := p
 			p = Pack(full)
+			p.terrain = terrain
 		}
 		done[k] = p
 		return p

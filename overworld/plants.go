@@ -309,8 +309,8 @@ func (w *featureWorld) vinesTop(x, z int32) int32 {
 
 // chunkHeight is the chunk height BDS's double plant feature gates on, for
 // the chunk holding a column: the y above the highest block of the chunk as
-// generated, raised to the y (not the y above) of every block decoration has
-// placed in it so far; MinY when the chunk is empty. gdb traces of the birch
+// generated, raised to the y (not the y above) of every block structures and
+// decoration have placed in it so far; MinY when the chunk is empty. gdb traces of the birch
 // forest and flower forest foliage (1.26.70): undecorated chunks topped by
 // grass at y 64 give 65, a chunk whose highest block is a leaf placed at y 120
 // gives 120.
@@ -326,6 +326,9 @@ func (w *featureWorld) chunkHeight(x, z int32) int32 {
 	base := c
 	if c.base != nil {
 		base = c.base
+	}
+	if base.terrain != nil {
+		base = base.terrain
 	}
 	oc := w.overlayAt(x>>4, z>>4, false)
 	cx, cz := x&^15, z&^15
