@@ -433,8 +433,29 @@ func (f *weightedFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blo
 // jittered grid.
 type scatterAxis struct {
 	axis
-	grid         bool
+	// grid is a grid axis; jitter adds up to a step to its position.
+	grid, jitter bool
+	// step is the distance between grid positions, offset where they start.
 	step, offset int32
+}
+
+// draw is the axis's offset for a try. A grid counts its positions with idx,
+// the try's number left over by the axes before it, and hands on what is
+// left for the next axis. As in BDS the lower end of the extent goes into
+// the remainder and is not added back: extent [-1, 1] gives 0 to 2 (or 0 to
+// -2 while the sum is below 0).
+func (a scatterAxis) draw(idx *uint32, r *rand.MT) int32 {
+	if !a.grid {
+		return a.sample(r)
+	}
+	span := uint32(a.max-a.min) + 1
+	v := a.offset + a.step*int32(*idx)
+	at := a.min + v
+	if a.jitter && a.step > 1 {
+		at += r.IntN(a.step)
+	}
+	*idx = uint32(v) / span
+	return at % int32(span)
 }
 
 // scatterFeature places a feature at positions around its input, with the
@@ -536,7 +557,7 @@ func molangValue(raw json.RawMessage, def float32) (molang, error) {
 	return parseMolang(s)
 }
 
-// rawScatterGrid is a fixed_grid scatter axis.
+// rawScatterGrid is a fixed_grid or jittered_grid scatter axis.
 type rawScatterGrid struct {
 	Distribution string  `json:"distribution"`
 	Extent       []int32 `json:"extent"`
@@ -552,10 +573,14 @@ func parseScatterAxis(raw json.RawMessage) (scatterAxis, bool) {
 		return scatterAxis{axis: a}, true
 	}
 	var g rawScatterGrid
-	if json.Unmarshal(raw, &g) != nil || g.Distribution != "fixed_grid" || len(g.Extent) != 2 {
+	if json.Unmarshal(raw, &g) != nil || len(g.Extent) != 2 || g.Extent[0] > g.Extent[1] {
 		return scatterAxis{}, false
 	}
-	return scatterAxis{axis: axis{min: g.Extent[0], max: g.Extent[1]}, grid: true, step: max(g.Step, 1), offset: g.Offset}, true
+	jitter := g.Distribution == "jittered_grid"
+	if !jitter && g.Distribution != "fixed_grid" {
+		return scatterAxis{}, false
+	}
+	return scatterAxis{axis: axis{min: g.Extent[0], max: g.Extent[1]}, grid: true, jitter: jitter, step: max(g.Step, 1), offset: g.Offset}, true
 }
 
 func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
@@ -601,7 +626,7 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 	placed := false
 	for i := n - 1; i >= 0; i-- {
 		pos := base
-		idx := i
+		idx := uint32(i)
 		for _, a := range f.order {
 			ax := f.axes[a]
 			// A height query is an offset like any other axis: BDS adds
@@ -615,14 +640,7 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 				pos[a] = base[a] + w.aboveTopSolid(pos[0], pos[2])
 				continue
 			}
-			if ax.grid {
-				rng := ax.max - ax.min + 1
-				v := ax.offset + ax.step*idx
-				pos[a] = base[a] + ax.min + v%rng
-				idx = v / rng
-				continue
-			}
-			pos[a] = base[a] + ax.sample(r)
+			pos[a] = base[a] + ax.draw(&idx, r)
 		}
 		if p, ok := f.feat.place(w, pos[0], pos[1], pos[2], r); ok {
 			last, placed = p, true

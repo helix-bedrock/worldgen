@@ -1,0 +1,43 @@
+package overworld
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/helix-bedrock/worldgen/rand"
+)
+
+// A grid axis takes the remainder of its lower end, offset and steps, and hands the rest of
+// the try's number to the next axis.
+func TestScatterGridAxis(t *testing.T) {
+	ax, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [-1, 1], "step_size": 2, "grid_offset": 1}`))
+	if !ok {
+		t.Fatal("not parsed")
+	}
+	r := rand.NewMT(1)
+	for i, want := range [][2]int32{{0, 0}, {2, 1}, {1, 1}, {0, 2}} {
+		idx := uint32(i)
+		if got := ax.draw(&idx, r); got != want[0] || int32(idx) != want[1] {
+			t.Errorf("try %d: %d, rest %d, want %v", i, got, idx, want)
+		}
+	}
+	jitter, ok := parseScatterAxis(json.RawMessage(`{"distribution": "jittered_grid", "extent": [0, 63], "step_size": 8}`))
+	if !ok {
+		t.Fatal("jittered grid not parsed")
+	}
+	moved := false
+	for i := range uint32(8) {
+		idx := i
+		got := jitter.draw(&idx, r) - int32(i)*8
+		if got < 0 || got > 7 {
+			t.Errorf("try %d: jitter %d, want 0 to 7", i, got)
+		}
+		moved = moved || got != 0
+	}
+	if !moved {
+		t.Error("the jitter never moved a position")
+	}
+	if _, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [1, -1]}`)); ok {
+		t.Error("an extent that ends before it starts parsed")
+	}
+}
