@@ -190,8 +190,11 @@ const nextBooleanBit = 1 << 27
 
 // rawSnapToSurface is the JSON of a minecraft:snap_to_surface_feature.
 type rawSnapToSurface struct {
-	Feature  string            `json:"feature_to_snap"`
-	Range    int32             `json:"vertical_search_range"`
+	Feature string `json:"feature_to_snap"`
+	Range   int32  `json:"vertical_search_range"`
+	// Search is the newer name of the range (1.26.50 files); BDS reads
+	// both.
+	Search   *int32            `json:"search_range"`
 	Surface  string            `json:"surface"`
 	Air      *bool             `json:"allow_air_placement"`
 	NonAir   bool              `json:"allow_non_air_placement"`
@@ -204,6 +207,9 @@ func (o *Overworld) parseSnapToSurface(raw json.RawMessage, set *featureSet) (pl
 	var r rawSnapToSurface
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return nil, err
+	}
+	if r.Search != nil {
+		r.Range = *r.Search
 	}
 	f := &snapToSurfaceFeature{feat: featureRef{r.Feature, set}, rng: r.Range, allowAir: r.Air == nil || *r.Air,
 		allowNonAir: r.NonAir, allowWater: r.Water, embed: r.Embed, surfaces: parseMatcher(r.Surfaces)}
