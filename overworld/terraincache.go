@@ -64,6 +64,7 @@ func (t *TerrainCache) Get(chunkX, chunkZ int32) *PackedChunk {
 		raw.Unpack(full)
 		t.gen.placeStructures(chunkX, chunkZ, full, height, t.Raw, nil)
 		p := Pack(full)
+		p.terrain = raw
 		t.scratch.Put(full)
 		return p
 	})

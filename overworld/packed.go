@@ -37,6 +37,9 @@ type PackedChunk struct {
 	// base is, for a chunk staged for a decoration phase, the chunk before
 	// any feature ran (see stageChunk); nil when this is that chunk.
 	base *PackedChunk
+	// terrain is, for a chunk with structures placed (villages), the same
+	// chunk without them: BDS's height map is fixed before structures.
+	terrain *PackedChunk
 }
 
 type packedSub struct {

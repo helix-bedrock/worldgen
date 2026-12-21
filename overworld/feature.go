@@ -927,7 +927,7 @@ func (o *Overworld) takenByEarlierOrigin(c *Chunk, base *PackedChunk, i uint32) 
 // opaque (light dampening 15) or still water, as BDS's height map: air,
 // plants, snow layers and leaves do not count, but a lake or river surface
 // does (BDS's rules over water start on top of it). It is the undecorated
-// terrain's:
+// terrain's, without structures (villages) as well:
 // BDS updates a chunk's height map on block changes only once the chunk is
 // fully loaded, so blocks placed while decorating (tree trunks, fallen
 // logs, seagrass in the water) never raise or lower it, including those
@@ -943,6 +943,9 @@ func (w *featureWorld) heightmap(x, z int32) int32 {
 		}
 		if c.base != nil {
 			c = c.base
+		}
+		if c.terrain != nil {
+			c = c.terrain
 		}
 		lx, lz := int(x&15), int(z&15)
 		for y := MaxY - 1; y >= MinY; y-- {
