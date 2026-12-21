@@ -41,3 +41,15 @@ func TestScatterGridAxis(t *testing.T) {
 		t.Error("an extent that ends before it starts parsed")
 	}
 }
+
+// An inverse gaussian too narrow to draw from picks one of its two ends.
+func TestNarrowInverseGaussian(t *testing.T) {
+	a, r := axis{kind: distInverseGaussian, min: 4, max: 5}, rand.NewMT(1)
+	seen := map[int32]bool{}
+	for range 64 {
+		seen[a.sample(r)] = true
+	}
+	if len(seen) != 2 || !seen[4] || !seen[5] {
+		t.Errorf("drew %v, want both 4 and 5", seen)
+	}
+}

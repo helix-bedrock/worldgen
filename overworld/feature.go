@@ -458,11 +458,11 @@ func (a axis) sample(r *rand.MT) int32 {
 		return mid + int32(r.Uint32()%h) - int32(r.Uint32()%h)
 	case distInverseGaussian:
 		h := uint32((a.max - a.min) / 2)
-		if h == 0 {
-			return a.min
+		d := int32(0)
+		if h > 0 {
+			d = int32(r.Uint32() % h)
+			d -= int32(r.Uint32() % h)
 		}
-		first := int32(r.Uint32() % h)
-		d := first - int32(r.Uint32()%h)
 		switch {
 		case d < 0:
 			return a.min - d
