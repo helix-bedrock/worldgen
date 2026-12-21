@@ -270,6 +270,11 @@ type JigsawTemplate struct {
 	once [mirroredTurns]sync.Once
 	conv [mirroredTurns][]ConvertedState
 
+	// cornerOnce and corners cache StairCorners per turn: the corner of
+	// each stair, by template block index.
+	cornerOnce [quarterTurns]sync.Once
+	corners    [quarterTurns]map[int]string
+
 	// at indexes the blocks by position, built once.
 	atOnce sync.Once
 	at     map[[3]int32]int
@@ -857,6 +862,7 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 	t := p.Template.Template
 	rot := p.Rotation
 	conv := l.TemplateStates(p.Template, rot)
+	corners := l.StairCorners(p.Template, rot)
 	var picks map[int]CappedRule
 	if len(p.Element.Capped) > 0 {
 		picks = l.CappedPicks(p)
@@ -884,18 +890,7 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 		cs := conv[b.State]
 		switch st.Name {
 		case blockname.Jigsaw:
-			fs, _ := b.NBT["final_state"].(string)
-			if t.Bedrock {
-				// A name that is no Bedrock block places air, as the
-				// bastion's mob jigsaws' "minecraft:blackstone_bricks" does.
-				id, ok := LookupState(l.reg, fs)
-				if !ok {
-					id = l.air
-				}
-				cs = ConvertedState{id, false, true}
-			} else {
-				cs = l.ParseFinalState(fs, rot)
-			}
+			cs = l.jigsawFinal(t, b, rot)
 		case blockname.StructureBlock, blockname.StructureVoid:
 			// Data markers are handled by the element, not placed.
 			if st.Name == blockname.StructureVoid {
@@ -912,6 +907,9 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 		}
 		if !cs.OK {
 			continue
+		}
+		if c, ok := corners[bi]; ok {
+			cs.ID = WithCorner(l.reg, cs.ID, c)
 		}
 		world := w.Block(x, y, z)
 		switch {
@@ -1103,6 +1101,22 @@ func (l *Lib) TemplateStatesMirror(jt *JigsawTemplate, rot int, mirror uint8) []
 		jt.conv[k] = conv
 	})
 	return jt.conv[k]
+}
+
+// jigsawFinal is the block jigsaw block b of template t turned rot places:
+// its final state.
+func (l *Lib) jigsawFinal(t *Template, b TemplateBlock, rot int) ConvertedState {
+	fs, _ := b.NBT["final_state"].(string)
+	if !t.Bedrock {
+		return l.ParseFinalState(fs, rot)
+	}
+	// A name that is no Bedrock block places air, as the bastion's mob
+	// jigsaws' "minecraft:blackstone_bricks" does.
+	id, ok := LookupState(l.reg, fs)
+	if !ok {
+		id = l.air
+	}
+	return ConvertedState{id, false, true}
 }
 
 // ParseFinalState converts a jigsaw block's final_state ("minecraft:x[a=b]").
