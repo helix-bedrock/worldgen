@@ -1,8 +1,7 @@
 package nether
 
 import (
-	"math"
-
+	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/noise"
 )
 
@@ -31,7 +30,7 @@ func falloff() (f [gridY]float32) {
 		}
 		// BDS's 65536-entry sine table, read a quarter turn on: a cosine.
 		a := float32(float32(float32(float32(float32(j)*3.1415927)*6)/17) * sinTurn)
-		cos := float32(math.Sin(float64(uint16(int32(a+16384))) * (2 * math.Pi / 65536)))
+		cos := feature.SinTable()[uint16(int32(a+16384))]
 		v := cos + cos
 		if d < 4 {
 			v += (4 - d) * (4 - d) * (4 - d) * -10

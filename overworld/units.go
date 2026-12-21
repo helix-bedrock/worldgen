@@ -28,6 +28,4 @@ const (
 	// sinTableQuarter is a quarter turn in table entries: sin at a plus
 	// sinTableQuarter is cos at a.
 	sinTableQuarter = 16384
-	// sinTableSize is the number of entries in the sine table.
-	sinTableSize = 65536
 )

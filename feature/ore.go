@@ -9,27 +9,6 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
-// sinTable is the 65536-entry sine table BDS uses for angles. It is filled
-// once and only read.
-var sinTable = buildSinTable()
-
-// sinTableSize is the number of entries in BDS's sine table.
-const sinTableSize = 65536
-
-// buildSinTable fills the sine table, one entry per 1/65536 of a turn.
-func buildSinTable() (t [sinTableSize]float32) {
-	for i := range t {
-		t[i] = float32(math.Sin(float64(i) * math.Pi * 2 / sinTableSize))
-	}
-	return
-}
-
-// SinTable returns BDS's sine table, indexed by angle*65536/(2*pi) wrapped
-// to 16 bits. Callers must not modify it.
-func SinTable() *[65536]float32 { return &sinTable }
-
-func sinIndex(v float32) float32 { return sinTable[uint16(int32(v))] }
-
 type oreSphere struct{ x, y, z, r2, r float32 }
 
 // OreVein draws the vein of minecraft:ore_feature, as BDS does:

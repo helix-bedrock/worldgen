@@ -9,6 +9,7 @@ import (
 
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/cube"
+	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -353,7 +354,7 @@ const (
 
 // sineTable is entry i of BDS's sine table.
 func sineTable(i uint16) float32 {
-	return float32(math.Sin(float64(i) * (2 * math.Pi / sineEntries)))
+	return feature.SinTable()[i]
 }
 
 // populationSeed is BDS's decoration seed of a chunk.

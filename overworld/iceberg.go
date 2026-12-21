@@ -1,8 +1,6 @@
 package overworld
 
 import (
-	"math"
-
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -14,11 +12,11 @@ import (
 // tableSin and tableCos are BDS's sine table lookups (mce::Math, 65536
 // steps per turn).
 func tableSin(a float32) float32 {
-	return float32(math.Sin(float64(uint16(int32(a*sinTableRadian))) * (2 * math.Pi / sinTableSize)))
+	return sinTable[uint16(int32(a*sinTableRadian))]
 }
 
 func tableCos(a float32) float32 {
-	return float32(math.Sin(float64(uint16(int32(a*sinTableRadian+sinTableQuarter))) * (2 * math.Pi / sinTableSize)))
+	return sinTable[uint16(int32(a*sinTableRadian+sinTableQuarter))]
 }
 
 // ceilf is BDS's inlined ceiling of a positive float: the truncation, plus
