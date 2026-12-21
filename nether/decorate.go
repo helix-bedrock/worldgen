@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sync/atomic"
 
 	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/blocks"
@@ -30,8 +29,20 @@ import (
 // regionSize is the width of the 3x3 chunks an origin decorates.
 const regionSize = 48
 
+// originPhases is how many phases origin chunks are decorated in.
+const originPhases = 4
+
+// originPhase is the phase origin chunk (ox, oz) is decorated in, as in the
+// overworld: the chunks of a phase form a grid two chunks apart, and every
+// origin sees all that earlier phases placed.
+func originPhase(ox, oz int32) int {
+	x, z := int(ox&1), int(oz&1)
+	return z<<1 | (x ^ z)
+}
+
 // region is the block view one origin's features read and write: the
-// undecorated terrain of the 3x3 chunks around it, plus its placements.
+// terrain of the 3x3 chunks around it with what the origins of earlier
+// phases placed there, plus its placements.
 type region struct {
 	n      *Nether
 	x0, z0 int32 // world coordinates of the north-west corner
@@ -115,13 +126,42 @@ func (r *region) load(ox, oz int32, neighbour func(cx, cz int32) *Chunk) {
 	}
 }
 
+// overlay adds what the origins of the phases before (ox, oz)'s placed in
+// the region, phase by phase.
+func (r *region) overlay(ox, oz int32, writes func(ox, oz int32) *originWrites) {
+	for phase := range originPhase(ox, oz) {
+		for px := ox - 2; px <= ox+2; px++ {
+			for pz := oz - 2; pz <= oz+2; pz++ {
+				if originPhase(px, pz) == phase {
+					r.overlayOrigin(px-ox, pz-oz, writes(px, pz))
+				}
+			}
+		}
+	}
+}
+
+// overlayOrigin adds the placements of the origin dx, dz chunks from the
+// region's to the region's blocks.
+func (r *region) overlayOrigin(dx, dz int32, ow *originWrites) {
+	for slot := range int32(9) {
+		// The chunk's place in the region, 0 to 2 on each axis.
+		cx, cz := dx+slot/3, dz+slot%3
+		if uint32(cx) > 2 || uint32(cz) > 2 {
+			continue
+		}
+		for k := ow.off[slot]; k < ow.off[slot+1]; k++ {
+			p := int32(ow.pos[k])
+			r.blocks[((p>>8)*regionSize+cz*16+p>>4&15)*regionSize+cx*16+p&15] = ow.blk[k]
+		}
+	}
+}
+
 // originWrites is everything one origin places, for the 3x3 chunks around
 // it. It is immutable once made.
 type originWrites struct {
-	off  [10]int32 // slot i holds pos/blk[off[i]:off[i+1]]
-	pos  []uint16
-	blk  []uint16
-	uses atomic.Int32
+	off [10]int32 // slot i holds pos/blk[off[i]:off[i+1]]
+	pos []uint16
+	blk []uint16
 }
 
 func (r *region) result() *originWrites {
@@ -447,8 +487,9 @@ func (n *Nether) debris(r *region, x, y, z, lo, hi int32, mt *rand.MT) {
 }
 
 // originWrites runs origin (ox, oz)'s decoration on the undecorated terrain
-// neighbour provides.
-func (n *Nether) originWrites(ox, oz int32, neighbour func(cx, cz int32) *Chunk) *originWrites {
+// neighbour provides and the placements of earlier phases' origins, which
+// writes provides.
+func (n *Nether) originWrites(ox, oz int32, neighbour func(cx, cz int32) *Chunk, writes func(ox, oz int32) *originWrites) *originWrites {
 	r, _ := n.regions.Get().(*region)
 	if r == nil {
 		r = &region{n: n}
@@ -458,33 +499,42 @@ func (n *Nether) originWrites(ox, oz int32, neighbour func(cx, cz int32) *Chunk)
 		return &originWrites{}
 	}
 	r.load(ox, oz, neighbour)
+	r.overlay(ox, oz, writes)
 	n.decorate(r, ox, oz)
 	return r.result()
 }
 
 // Decorate adds the decoration to c, the GenerateChunk output for chunk
 // (chunkX, chunkZ), and joins its fences. neighbour must return the
-// unchanged GenerateChunk output of any chunk within 3 chunks, the target's
-// own included (nil for one it cannot provide: it reads as air); only a
-// fence on the chunk's side needs more than 2. Cache does the same with the
-// neighbours kept. It is safe to call from many goroutines if neighbour is.
+// unchanged GenerateChunk output of any chunk within 9 chunks, the target's
+// own included (nil for one it cannot provide: it reads as air): the origins
+// around the chunk depend on those of earlier phases around them. Cache does
+// the same with the neighbours kept. It is safe to call from many goroutines if neighbour is.
 func (n *Nether) Decorate(chunkX, chunkZ int32, c *Chunk, neighbour func(cx, cz int32) *Chunk) {
-	w := originSource{n: n, neighbour: neighbour}
+	w := originSource{n: n, neighbour: neighbour, made: map[[2]int32]*originWrites{}}
 	n.decorateWith(chunkX, chunkZ, c, w.writes)
 	n.connectFences(c, chunkX, chunkZ, w.decorated)
 	n.finishChunk(c)
 }
 
 // originSource computes origin writes from a chunk's undecorated
-// neighbours, without a cache.
+// neighbours for one Decorate call.
 type originSource struct {
 	n         *Nether
 	neighbour func(cx, cz int32) *Chunk
+	// made holds the origins computed so far.
+	made map[[2]int32]*originWrites
 }
 
 // writes is the placements of origin (ox, oz).
 func (w originSource) writes(ox, oz int32) *originWrites {
-	return w.n.originWrites(ox, oz, w.neighbour)
+	pos := [2]int32{ox, oz}
+	ow, ok := w.made[pos]
+	if !ok {
+		ow = w.n.originWrites(ox, oz, w.neighbour, w.writes)
+		w.made[pos] = ow
+	}
+	return ow
 }
 
 // decorated is the decorated chunk (cx, cz), without its fences joined.
@@ -493,11 +543,15 @@ func (w originSource) decorated(cx, cz int32) *Chunk {
 }
 
 // decorateWith applies the placements of the nine origins around chunk
-// (chunkX, chunkZ) to c.
+// (chunkX, chunkZ) to c, phase by phase.
 func (n *Nether) decorateWith(chunkX, chunkZ int32, c *Chunk, writes func(ox, oz int32) *originWrites) {
-	for ox := chunkX - 1; ox <= chunkX+1; ox++ {
-		for oz := chunkZ - 1; oz <= chunkZ+1; oz++ {
-			writes(ox, oz).apply(c, int(chunkX-ox+1)*3+int(chunkZ-oz+1))
+	for phase := range originPhases {
+		for ox := chunkX - 1; ox <= chunkX+1; ox++ {
+			for oz := chunkZ - 1; oz <= chunkZ+1; oz++ {
+				if originPhase(ox, oz) == phase {
+					writes(ox, oz).apply(c, int(chunkX-ox+1)*3+int(chunkZ-oz+1))
+				}
+			}
 		}
 	}
 }
@@ -526,7 +580,8 @@ type Cache struct {
 
 // NewCache returns a cache holding at most size undecorated chunks and the
 // placements of at most size origins. Decorating a chunk reads the terrain
-// of the 5x5 chunks around it.
+// around it and the origins of earlier phases up to 7 chunks away, so the
+// cache should hold the ring of chunks being loaded around a player.
 func NewCache(n *Nether, size int) *Cache {
 	size = max(size, 64)
 	return &Cache{n: n, terrain: lru.New[*Chunk](size), writes: lru.New[*originWrites](size)}
@@ -554,19 +609,9 @@ func (c *Cache) Generate(chunkX, chunkZ int32, out *Chunk) {
 		out.BlockEntities[i] = be
 	}
 	out.Entities = slices.Clone(t.Entities)
-	c.n.decorateWith(chunkX, chunkZ, out, func(ox, oz int32) *originWrites {
-		pos := [2]int32{ox, oz}
-		ow := c.origin(ox, oz)
-		// After the nine chunks they reach have taken them, they are
-		// dropped: a chunk made again later recomputes them.
-		if ow.uses.Add(1) == 9 {
-			c.writes.Remove(pos)
-		}
-		return ow
-	})
+	c.n.decorateWith(chunkX, chunkZ, out, c.origin)
 	// BDS joins the fences after the decoration: a fence joins the
-	// glowstone grown beside it. A neighbour read for that does not count
-	// as a use of its origins.
+	// glowstone grown beside it.
 	c.n.connectFences(out, chunkX, chunkZ, func(cx, cz int32) *Chunk {
 		return c.n.decorated(cx, cz, c.Terrain, c.origin)
 	})
@@ -575,7 +620,7 @@ func (c *Cache) Generate(chunkX, chunkZ int32, out *Chunk) {
 
 // origin returns the placements of origin (ox, oz).
 func (c *Cache) origin(ox, oz int32) *originWrites {
-	return c.writes.Get([2]int32{ox, oz}, func() *originWrites { return c.n.originWrites(ox, oz, c.Terrain) })
+	return c.writes.Get([2]int32{ox, oz}, func() *originWrites { return c.n.originWrites(ox, oz, c.Terrain, c.origin) })
 }
 
 // loadSupport reads, for every state, the faces that hold a block attached
