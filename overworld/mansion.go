@@ -21,7 +21,8 @@ import (
 // WoodlandMansionPiece (box,
 // markers) and WoodlandMansionStart's post pass.
 //
-// The start chunk's random drives everything in order: the turn, the grid
+// The region's random, after picking the start chunk, drives everything in
+// order: the turn, the grid
 // (corridors, room shuffles and doors, the third floor), then the placer
 // (door picks and room templates). The layout follows Java's
 // WoodlandMansionPieces; Bedrock differs in:
@@ -47,6 +48,9 @@ const (
 	mansionSalt       = 10387319
 	mansionSpacing    = 80
 	mansionSeparation = 20
+	// mansionSpreadDraws is how many draws the start chunk's pick takes: two
+	// averaged per axis.
+	mansionSpreadDraws = 4
 )
 
 // mansionBiomes are the biomes a mansion starts in.
@@ -1046,8 +1050,14 @@ const (
 // layMansion is the start: the turn, the height from the
 // start chunk's terrain, the grid and the pieces.
 func (o *Overworld) layMansion(cx, cz int32, start *PackedChunk) *mansion {
+	// The start continues the region's random after the spread draws, as
+	// villages and outposts do.
+	place := o.place[skMansion]
 	r := new(rand.MT)
-	r.Seed(populationSeed(o.seed, cx, cz))
+	structureSeed(r, o.seed, structure.Region(cx, place.spacing), structure.Region(cz, place.spacing), place.salt)
+	for range mansionSpreadDraws {
+		r.IntN(place.spacing - place.separation)
+	}
 	rot := int(r.IntN(structRotations))
 	// The far corner columns by turn.
 	fx := [structRotations]int32{mansionFarHigh, mansionFarLow, mansionFarLow, mansionFarHigh}[rot]
