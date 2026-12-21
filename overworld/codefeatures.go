@@ -198,18 +198,9 @@ func (o *Overworld) isWater(b uint32) bool {
 // airOrWater reports whether a block is air or water.
 func (o *Overworld) airOrWater(b uint32) bool { return b == o.ids.air || o.isWater(b) }
 
-// waterMaterial reports whether a block's material is water (BDS material
-// type 5): water, and the underwater plants kelp and seagrass.
-func (o *Overworld) waterMaterial(b uint32) bool {
-	if o.isWater(b) {
-		return true
-	}
-	switch o.blockName(b) {
-	case blockname.Kelp, blockname.Seagrass:
-		return true
-	}
-	return false
-}
+// waterMaterial reports whether a block's material is water. Kelp and
+// seagrass stand in water but have the plant material.
+func (o *Overworld) waterMaterial(b uint32) bool { return o.isWater(b) }
 
 // clayFeature is BDS's ClayFeature: under water, a disc
 // of clay three blocks thick replacing dirt, coarse dirt and mud.
@@ -385,7 +376,7 @@ func (f *pumpkinFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 // isSolidBlockingBlock), stopping at the bottom of the world.
 func (w *featureWorld) seaFloor(x, y, z int32) int32 {
 	for ; y > MinY; y-- {
-		if b, ok := w.block(x, y, z); ok && w.o.solidMaterial(b) {
+		if b, ok := w.block(x, y, z); ok && w.o.blockingBlock(b) {
 			break
 		}
 	}
@@ -431,7 +422,7 @@ type seagrassFeature struct {
 
 func (f *seagrassFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	y = w.seaFloor(x, y, z)
-	if b, ok := w.block(x, y, z); !ok || !w.o.solidMaterial(b) {
+	if b, ok := w.block(x, y, z); !ok || !w.o.blockingBlock(b) {
 		return blockPos{}, false
 	}
 	cold := w.temperatureAtBlock(x, y, z) < 0.15
@@ -445,8 +436,8 @@ func (f *seagrassFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blo
 			}
 			py++
 		}
-		// The climb stops at any water material, but seagrass survives only
-		// in real water.
+		// The climb passes plants, so the spot is water or air; seagrass
+		// survives only in water on a block that holds it.
 		below, _ := w.block(px, py-1, pz)
 		if at, ok := w.block(px, py, pz); ok && w.o.isWater(at) && w.o.holds(below, holdsSeagrass) {
 			if f.tall > r.Float() {
@@ -479,7 +470,7 @@ func (f *kelpFeature) isKelp(b uint32) bool {
 func (f *kelpFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	o := w.o
 	for y > MinY {
-		if b, ok := w.block(x, y-1, z); ok && o.solidMaterial(b) {
+		if b, ok := w.block(x, y-1, z); ok && o.blockingBlock(b) {
 			break
 		}
 		if b, _ := w.block(x, y, z); f.isKelp(b) {
@@ -487,7 +478,7 @@ func (f *kelpFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPo
 		}
 		y--
 	}
-	if b, ok := w.block(x, y-1, z); !ok || !o.solidMaterial(b) {
+	if b, ok := w.block(x, y-1, z); !ok || !o.blockingBlock(b) {
 		return blockPos{}, false
 	}
 	maxAge := int32(len(f.ages))
@@ -554,12 +545,12 @@ func (f *pickleFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 	o := w.o
 	for y > MinY {
 		b, ok := w.block(x, y, z)
-		if !ok || o.solidMaterial(b) || f.isPickle(b) {
+		if !ok || o.blockingBlock(b) || f.isPickle(b) {
 			break
 		}
 		y--
 	}
-	if b, ok := w.block(x, y, z); !ok || !o.solidMaterial(b) {
+	if b, ok := w.block(x, y, z); !ok || !o.blockingBlock(b) {
 		return blockPos{}, false
 	}
 	for range 4 {

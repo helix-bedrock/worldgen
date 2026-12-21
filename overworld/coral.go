@@ -1,6 +1,7 @@
 package overworld
 
 import (
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -103,7 +104,7 @@ func (f *coralFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 	}
 	below, _ := w.block(x, y-1, z)
 	at, _ := w.block(x, y, z)
-	if !o.solidMaterial(below) || !o.waterMaterial(at) {
+	if !o.blockingBlock(below) || !o.waterMaterial(at) {
 		return blockPos{}, false
 	}
 	if i := f.coralIndex(below); i >= 0 && i < 5 {
@@ -118,7 +119,7 @@ func (f *coralFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 		if !o.waterMaterial(at) {
 			continue
 		}
-		if below, _ := w.block(p[0], p[1]-1, p[2]); o.waterMaterial(below) || !o.solidMaterial(below) {
+		if below, _ := w.block(p[0], p[1]-1, p[2]); o.waterMaterial(below) || !o.blockingBlock(below) {
 			continue
 		}
 		fan := r.IntN(5)
@@ -139,8 +140,8 @@ func (f *coralFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 		if !o.waterMaterial(t) || !attach {
 			continue
 		}
-		// VERIFY: BDS also asks whether the wall fan may be placed in the
-		// water there; taken to be always yes.
+		// BDS also asks whether the wall fan may be placed there; in water
+		// it always may.
 		c := r.IntN(2) + 2*r.IntN(3)
 		c = min(max(c, 0), 4)
 		w.set(tx, ty, tz, f.wallFans[c][wallFanDirection()[nd-2]])
@@ -183,16 +184,24 @@ func (b *coralBuild) canOverwrite(p blockPos) bool {
 
 func (b *coralBuild) put(p blockPos) { b.w.set(p[0], p[1], p[2], b.block) }
 
-// underwater is BDS's "may this coral block go here in water" check
-// as it works for a solid block: water at the
-// position or right above it.
+// underwater is BDS's "may this coral block go here" check: water right
+// above the position, whatever the position itself holds. A water plant or
+// coral fan above counts, as it stands in water.
 func (b *coralBuild) underwater(p blockPos) bool {
 	o := b.w.o
-	return o.waterMaterial(b.at(p)) || o.waterMaterial(b.at(blockPos{p[0], p[1] + 1, p[2]}))
+	above := b.at(up(p, 1))
+	if o.waterMaterial(above) {
+		return true
+	}
+	switch o.blockName(above) {
+	case blockname.Seagrass, blockname.Kelp, blockname.SeaPickle:
+		return true
+	}
+	return o.coralPlant(above)
 }
 
 func (b *coralBuild) solidBelow(p blockPos) bool {
-	return b.w.o.solidMaterial(b.at(blockPos{p[0], p[1] - 1, p[2]}))
+	return b.w.o.blockingBlock(b.at(blockPos{p[0], p[1] - 1, p[2]}))
 }
 
 func (b *coralBuild) setOnSolid(p blockPos) bool {
@@ -595,7 +604,7 @@ func (f *coralHangFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 	limit := int32(SeaLevel - 13)
 	py := y
 	for {
-		if b, ok := w.block(x, py, z); ok && o.solidMaterial(b) {
+		if b, ok := w.block(x, py, z); ok && o.blockingBlock(b) {
 			break
 		}
 		if py <= limit {
@@ -604,7 +613,7 @@ func (f *coralHangFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 		py--
 	}
 	base, _ := w.block(x, py, z)
-	if !o.solidMaterial(base) {
+	if !o.blockingBlock(base) {
 		return blockPos{}, false
 	}
 	if f.coral.coralIndex(base) < 0 && base != f.coral.stone {

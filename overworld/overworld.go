@@ -703,10 +703,21 @@ func (o *Overworld) solidMaterial(b uint32) bool {
 	case blockname.SnowLayer, blockname.Vine, blockname.Seagrass, blockname.Kelp,
 		blockname.Waterlily, blockname.Deadbush, blockname.Reeds, blockname.Web,
 		blockname.Fire, blockname.Torch, blockname.BrownMushroom, blockname.RedMushroom,
-		blockname.MangrovePropagule:
+		blockname.MangrovePropagule, blockname.SeaPickle:
 		return false
 	}
 	return true
+}
+
+// blockingBlock reports whether a block is solid and blocks motion. Coral
+// plants and fans have a solid material but do not block.
+func (o *Overworld) blockingBlock(b uint32) bool { return o.solidMaterial(b) && !o.coralPlant(b) }
+
+// coralPlant reports whether b is a coral or a coral fan, alive or dead, but
+// not a coral block.
+func (o *Overworld) coralPlant(b uint32) bool {
+	name := o.blockName(b)
+	return strings.HasSuffix(name, "_coral") || strings.HasSuffix(name, "_coral_fan") || strings.HasSuffix(name, "_coral_wall_fan")
 }
 
 // hasBlockTag reports whether a state's block has a tag (without the

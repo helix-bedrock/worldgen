@@ -120,7 +120,7 @@ func (f *coralCrustFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 		return blockPos{}, false
 	}
 	below, _ := w.block(p[0], p[1]-1, p[2])
-	if at, _ := w.block(p[0], p[1], p[2]); !o.solidMaterial(below) || !o.waterMaterial(at) {
+	if at, _ := w.block(p[0], p[1], p[2]); !o.blockingBlock(below) || !o.waterMaterial(at) {
 		return blockPos{}, false
 	}
 	if i := f.coral.coralIndex(below); i >= 0 && i < 5 {
@@ -142,7 +142,7 @@ func (f *coralCrustFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 			}
 			cp := crustProbe()[c][cr]
 			q := blockPos{p[0] + dx + cp[0], p[1] - 1, p[2] + dz + cp[1]}
-			if b, ok := w.block(q[0], q[1], q[2]); ok && o.solidMaterial(b) {
+			if b, ok := w.block(q[0], q[1], q[2]); ok && o.blockingBlock(b) {
 				co := crustOrigin()[c][cr]
 				pieces = append(pieces, crustPiece{c, cr, blockPos{q[0] + co[0], p[1], q[2] + co[1]}})
 			}
@@ -286,8 +286,8 @@ func (f *coralCrustFeature) growMarkers(w *featureWorld, markers []blockPos, r *
 	}
 }
 
-// solidAt reports whether the block at p has a solid material.
-func (b *coralBuild) solidAt(p blockPos) bool { return b.w.o.solidMaterial(b.at(p)) }
+// solidAt reports whether the block at p is solid and blocks motion.
+func (b *coralBuild) solidAt(p blockPos) bool { return b.w.o.blockingBlock(b.at(p)) }
 
 // waterAt reports whether the block at p has water material.
 func (b *coralBuild) waterAt(p blockPos) bool { return b.w.o.waterMaterial(b.at(p)) }
