@@ -6,6 +6,7 @@ package feature
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix-data/sinetable"
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -20,8 +21,8 @@ type oreSphere struct{ x, y, z, r2, r float32 }
 func OreVein(count int32, x, y, z int32, r *rand.MT, visit func(bx, by, bz int32)) bool {
 	countF := float32(count)
 	a := r.Float() * 3.1415927 * 10430.378
-	sinA := sinTable[uint16(int32(a))]
-	cosA := sinTable[uint16(int32(a+16384))]
+	sinA := sinetable.Table()[uint16(int32(a))]
+	cosA := sinetable.Table()[uint16(int32(a+16384))]
 	s := countF * 0.125
 	sx := sinA * s
 	cz := s * cosA
@@ -48,7 +49,7 @@ func OreVein(count int32, x, y, z int32, r *rand.MT, visit func(bx, by, bz int32
 		sp.y = inv*(fi*dy) + startY
 		sp.z = (dz*fi)*inv + startZ
 		nf := r.Float()
-		sv := sinIndex((fi * invPi) * 10430.378)
+		sv := sinetable.At((fi * invPi) * 10430.378)
 		rr := ((sv+1)*((nf*countF)*0.0625) + 1) * 0.5
 		sp.r2 = rr * rr
 		sp.r = float32(math.Sqrt(float64(sp.r2)))
