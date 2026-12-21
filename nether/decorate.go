@@ -578,13 +578,19 @@ type Cache struct {
 	writes  lru.LRU[*originWrites]
 }
 
-// NewCache returns a cache holding at most size undecorated chunks and the
-// placements of at most size origins. Decorating a chunk reads the terrain
+// writesScale widens a Cache for the origins earlier phases need: loading a
+// 24-chunk radius with a size of 1024 took 32 seconds without it and half as
+// much more terrain, and 12 with them. Placements are small next to the
+// terrain.
+const writesScale = 4
+
+// NewCache returns a cache holding at most 1.5 times size undecorated chunks and the
+// placements of at most writesScale times size origins. Decorating a chunk reads the terrain
 // around it and the origins of earlier phases up to 7 chunks away, so the
 // cache should hold the ring of chunks being loaded around a player.
 func NewCache(n *Nether, size int) *Cache {
 	size = max(size, 64)
-	return &Cache{n: n, terrain: lru.New[*Chunk](size), writes: lru.New[*originWrites](size)}
+	return &Cache{n: n, terrain: lru.New[*Chunk](size + size/2), writes: lru.New[*originWrites](size * writesScale)}
 }
 
 // Terrain returns the undecorated chunk at (chunkX, chunkZ). It is shared:
