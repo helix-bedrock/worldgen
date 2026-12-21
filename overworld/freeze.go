@@ -119,6 +119,10 @@ func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 	switch name {
 	case blockname.Campfire, blockname.SoulCampfire, blockname.GrassPath:
 		return false
+	// Powder snow takes no snow layer on top (matches BDS: none on the
+	// grove's powder snow at 3567 94 5794 on the comparison seed).
+	case blockname.PowderSnow:
+		return false
 	}
 	switch {
 	case strings.HasSuffix(name, "_fence"), strings.HasSuffix(name, "fence_gate"), strings.HasSuffix(name, "_wall"):
