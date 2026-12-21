@@ -505,6 +505,9 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			case "none":
 				setProp(props, "wall_connection_type_"+k, "none")
 			}
+		case "up":
+			// Walls: the raised centre post.
+			setProp(props, statename.WallPostBit, v == "true")
 		case "persistent":
 			setProp(props, statename.PersistentBit, v == "true")
 		case "attachment":
