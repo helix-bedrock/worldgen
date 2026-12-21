@@ -1026,8 +1026,9 @@ func (o *Overworld) NearestDataJigsaw(kind string, x, z, maxRegions int32) (Scat
 // Against BDS the trees stand on the right spots, but BDS's heights differ
 // and it leaves out one of camp (-844, 2222)'s three trees.
 func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32) {
-	var r *rand.MT
 	for _, d := range o.dataJigsaws {
+		// BDS reseeds the random for each structure type.
+		var r *rand.MT
 		d.near(o, ox, oz, func(s *djStructure) {
 			defer func() { w.guard = nil }()
 			for _, p := range s.pieces {
