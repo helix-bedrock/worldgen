@@ -75,3 +75,32 @@ func TestLocateBiomeMatchesBDS(t *testing.T) {
 		}
 	}
 }
+
+// TestLocateTaggedMatchesBDS checks the targets of a BDS world's explorer maps, searched
+// from block 0, 0.
+func TestLocateTaggedMatchesBDS(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(3584570025660704405, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []struct {
+		name, tag    string
+		radius, x, z int32
+	}{
+		{"minecraft:mansion", "", 100, -6040, -6920},
+		{"minecraft:buried_treasure", "", 100, -56, 264},
+		{"minecraft:temple", "jungle", 100, 200, 328},
+		{"minecraft:temple", "desert", 100, 328, -312},
+		{"minecraft:ruins", "temperate_ocean", 100, -488, -584},
+		{"minecraft:trial_chambers", "", 100, 185, 233},
+		{"minecraft:abandoned_camp_bamboo_jungle", "bamboo", 50, 5549, 804},
+		{"minecraft:abandoned_camp_birch_forest", "birch", 50, 2195, -1628},
+		{"minecraft:abandoned_camp_swampland", "swamp", 50, 5549, -812},
+	} {
+		l, ok := o.LocateTagged(w.name, w.tag, w.radius, 0, 0, nil)
+		if !ok || l.X != w.x || l.Z != w.z {
+			t.Errorf("%s %q: %d %d %v, want %d %d", w.name, w.tag, l.X, l.Z, ok, w.x, w.z)
+		}
+	}
+}

@@ -49,6 +49,14 @@ func (o *Overworld) LocateNames() []string {
 // reports (/locate's useNewChunksOnly). The checks are the generator's own, so the
 // structure is built where Locate says. It is safe for concurrent use.
 func (o *Overworld) Locate(name string, x, z int32, skip func(cx, cz int32) bool) (structure.Located, bool) {
+	return o.LocateTagged(name, "", locateRadius, x, z, skip)
+}
+
+// LocateTagged is Locate for an explorer map: of the built-in structures only those whose
+// start chunk has a biome with the tag in its middle, at the surface, count (any with an
+// empty tag), and the search ends radius placement cells out. BDS does not look at the tag
+// for data-driven structures (abandoned camps). It is safe for concurrent use.
+func (o *Overworld) LocateTagged(name, tag string, radius, x, z int32, skip func(cx, cz int32) bool) (structure.Located, bool) {
 	if name == "minecraft:stronghold" {
 		return o.locateStronghold(x, z, skip)
 	}
@@ -60,16 +68,26 @@ func (o *Overworld) Locate(name string, x, z int32, skip func(cx, cz int32) bool
 	if k.spiral {
 		search = structure.LocateSpiral
 	}
-	return search(structure.Region(x>>4, k.spacing), structure.Region(z>>4, k.spacing), locateRadius,
+	return search(structure.Region(x>>4, k.spacing), structure.Region(z>>4, k.spacing), radius,
 		func(rx, rz int32) (structure.Located, bool) {
 			cx, cz := k.pick(rx, rz)
-			if skip != nil && skip(cx, cz) {
+			l, ok := k.at(cx, cz)
+			if !ok || !k.spiral && tag != "" && !o.startHasTag(cx, cz, tag) || skip != nil && skip(cx, cz) {
 				return structure.Located{}, false
 			}
-			l, ok := k.at(cx, cz)
 			l.Name, l.ChunkX, l.ChunkZ = name, cx, cz
-			return l, ok
+			return l, true
 		})
+}
+
+// startHasTag reports whether the biome in the middle of chunk (cx, cz) has the tag, at
+// the preliminary surface (y 1 where there is none).
+func (o *Overworld) startHasTag(cx, cz int32, tag string) bool {
+	y := prelimSurface(o.column(cx*4, cz*4))
+	if y == noSurface {
+		y = 1
+	}
+	return o.biomeHas(o.BiomeAt(cx*16+8, y, cz*16+8), tag)
 }
 
 // centre is the middle block of chunk (cx, cz): where /locate reports most structures.
