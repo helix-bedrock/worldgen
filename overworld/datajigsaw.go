@@ -38,8 +38,6 @@ import (
 //              the last depth) and its fallback each weight-expanded and
 //              shuffled, the turns shuffled, the candidate's jigsaws
 //              shuffled and sorted
-//   terrain bury (third list): the terrain grows up to 6
-//              blocks around every piece where it is not solid
 //
 // The shuffles here are backward Fisher-Yates (j = rand % i for i = n..2),
 // unlike the village assembler's.
@@ -56,8 +54,8 @@ type djDef struct {
 	padBottom, padTop int32
 	minY0, maxY0      int32 // the start height range, absolute
 	project           bool  // raise the start to the world surface
-	// bury marks structures whose terrain grows around their pieces
-	// (Java's "bury" adaptation, as Helix fills it).
+	// bury marks structures whose pieces are covered in ground (trail
+	// ruins); see encapsulation.
 	bury bool
 	// encapsulate marks structures whose pieces are wrapped in solid
 	// ground and whose jigsaw connections add a beard (trial chambers);
@@ -879,28 +877,13 @@ func (o *Overworld) plainHeightMap(cx, cz int32) *[256]int16 {
 	return h
 }
 
-// buryBoxes lists the piece boxes of buried structures, strongholds among
-// them, near chunk (cx, cz), for the terrain fill.
+// buryBoxes lists the piece boxes of the strongholds near chunk (cx, cz), for
+// the terrain fill.
 // VERIFY: pieces are registered within 12 blocks of the chunk, as the
 // city's beards are.
 func (o *Overworld) buryBoxes(cx, cz int32) []structure.Box {
 	var out []structure.Box
 	area := structure.NewBox(cx*16-12, MinY, cz*16-12, cx*16+27, MaxY-1, cz*16+27)
-	for _, d := range o.dataJigsaws {
-		if !d.bury {
-			continue
-		}
-		d.near(o, cx, cz, func(s *djStructure) {
-			if !s.bb.Intersects(area) {
-				return
-			}
-			for _, p := range s.pieces {
-				if p.BB.Intersects(area) {
-					out = append(out, p.BB)
-				}
-			}
-		})
-	}
 	o.strongholdsNear(cx, cz, shReach, func(sx, sz int32) {
 		s := o.strongholdAt(sx, sz)
 		if s == nil || !s.bb.Intersects(area) {
