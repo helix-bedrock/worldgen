@@ -661,7 +661,8 @@ func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 }
 
 // searchFeature tries its feature at each position of a volume along an
-// axis until it has been placed the required number of times.
+// axis until it has been placed the required number of times. Its result is
+// the position the last placement returned.
 type searchFeature struct {
 	feat     featureRef
 	min, max [3]int32
@@ -719,10 +720,10 @@ func (f *searchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 				pos[order[0][0]] = origin[order[0][0]] + v0
 				pos[order[1][0]] = origin[order[1][0]] + v1
 				pos[order[2][0]] = origin[order[2][0]] + v2
-				if _, ok := f.feat.place(w, pos[0], pos[1], pos[2], r); ok {
+				if p, ok := f.feat.place(w, pos[0], pos[1], pos[2], r); ok {
 					if got++; got >= f.required {
 						w.commit()
-						return blockPos{x, y, z}, true
+						return p, true
 					}
 				}
 				if v2 == i1 {

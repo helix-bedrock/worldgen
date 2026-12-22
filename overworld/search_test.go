@@ -25,7 +25,11 @@ func TestSearchFeatureUndo(t *testing.T) {
 			t.Fatal(err)
 		}
 		w := &featureWorld{o: o, live: g, overlay: map[[2]int32]*overlayChunk{}}
-		if _, ok := f.place(w, 0, 0, 0, rand.NewMT(1)); ok != (want > 0) || len(w.placed.Blocks) != want {
+		at, ok := f.place(w, 0, 0, 0, rand.NewMT(1))
+		if want > 0 && at != (blockPos{0, int32(2*want - 1), 0}) {
+			t.Errorf("%s required: returned %v, not where the last block went", required, at)
+		}
+		if ok != (want > 0) || len(w.placed.Blocks) != want {
 			t.Errorf("%s required: placed %d blocks, ok %v, want %d", required, len(w.placed.Blocks), ok, want)
 		}
 		if b, _ := w.block(0, 1, 0); (b != dirt) != (want > 0) {
