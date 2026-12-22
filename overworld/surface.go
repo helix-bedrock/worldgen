@@ -416,16 +416,15 @@ func (o *Overworld) subsurfaceRun(c *Chunk, col *surfaceColumn, b uint32, start,
 // column, bottom up, only below the floor the surface builders stop at
 // (preliminary surface minus 8): BDS ice caves end there, at y 23 under a
 // floor of 24, while the biome goes on up.
+// A run goes on through the air over a low column, so the column's own top
+// block changes too (matches BDS).
 func (o *Overworld) subsurface(c *Chunk, x0, z0 int32, floors *[16]int32) {
 	if len(o.subsurfaces) == 0 {
 		return
 	}
 	for x := range 16 {
 		for z := range 16 {
-			top := min(c.columnTop(x, z, o.ids.air), floors[(x>>2)*4+z>>2])
-			if top < 0 {
-				continue
-			}
+			top := floors[(x>>2)*4+z>>2]
 			col := surfaceColumn{x: x, z: z, wx: x0 + int32(x), wz: z0 + int32(z), top: top}
 			start, cur := int32(0), uint32(c.Biomes[z<<4|x])
 			for y := int32(1); y <= top; y++ {
