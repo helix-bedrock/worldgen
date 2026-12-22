@@ -132,7 +132,7 @@ func (o *Overworld) lake(w *featureWorld, x, y, z int32, r *rand.MT, liquid, bor
 				if j >= 4 && o.liquidMaterial(b) {
 					return false
 				}
-				if j < 4 && !o.solidMaterial(b) && o.blockName(b) != o.blockName(liquid) {
+				if j < 4 && !o.solidFlagged(b) && o.blockName(b) != o.blockName(liquid) {
 					return false
 				}
 				if slices.Contains(avoid, o.blockName(b)) {
@@ -178,7 +178,7 @@ func (o *Overworld) lake(w *featureWorld, x, y, z int32, r *rand.MT, liquid, bor
 				if !cells.edge(i, j, k) || j >= 4 && r.IntN(2) == 0 {
 					continue
 				}
-				if b, ok := w.block(x+i, y+j, z+k); ok && o.solidMaterial(b) {
+				if b, ok := w.block(x+i, y+j, z+k); ok && o.solidFlagged(b) {
 					w.set(x+i, y+j, z+k, border)
 				}
 			}
@@ -204,8 +204,8 @@ var dungeonMobs = [4]string{entityname.Skeleton, entityname.Zombie, entityname.Z
 // inside (walls included 7 or 9) and 4 high around (x, y, z), with a mossy
 // floor, up to two chests against a wall and a spawner in the middle. It
 // needs a solid floor and ceiling and 1 to 5 doorways in its walls.
-// VERIFY: "solid" is BDS's material solid flag; solidMaterial lists it by
-// name.
+// Solid is the material's solid flag: glow lichen, sculk veins, carpets and
+// rails are not, leaves are.
 func (o *Overworld) monsterRoom(w *featureWorld, x, y, z int32, r *rand.MT) {
 	rx := r.IntN(2) + 2
 	rz := r.IntN(2) + 2
@@ -325,7 +325,7 @@ func (c *lakeCells) edge(i, j, k int32) bool {
 // solidAt reports whether the block at (x, y, z) is loaded and solid.
 func (w *featureWorld) solidAt(x, y, z int32) bool {
 	b, ok := w.block(x, y, z)
-	return ok && w.o.solidMaterial(b)
+	return ok && w.o.solidFlagged(b)
 }
 
 // airAt reports whether the block at (x, y, z) is loaded and air.

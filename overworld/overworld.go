@@ -735,6 +735,11 @@ func (o *Overworld) solidMaterial(b uint32) bool {
 	return true
 }
 
+// solidFlagged reports whether the material of block b has BDS's solid flag.
+func (o *Overworld) solidFlagged(b uint32) bool {
+	return int(b) < len(o.waterPlant) && o.waterPlant[b]&solidFlag != 0
+}
+
 // blockingBlock is BDS's solid blocking test: a full cube whose material blocks
 // motion and is buildable (loadWaterPlantRules). Ice, glass and leaves do
 // not count, nor do coral plants and fans: sea plants look for the sea floor

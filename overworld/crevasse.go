@@ -433,4 +433,5 @@ const (
 	materialNeverBuildable = 1 << 0
 	materialLiquid         = 1 << 1
 	materialBlocksMotion   = 1 << 2
+	materialSolid          = 1 << 4
 )

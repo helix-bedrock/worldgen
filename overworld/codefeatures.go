@@ -384,12 +384,14 @@ func (w *featureWorld) seaFloor(x, y, z int32) int32 {
 }
 
 // Bits of Overworld.waterPlant: the plants a block may hold on its top, and
-// whether it is solid blocking (see blockingBlock).
+// whether it is solid blocking (see blockingBlock) or flagged solid (see
+// solidFlagged).
 const (
 	holdsSeagrass uint8 = 1 << iota
 	holdsKelp
 	holdsPickle
 	solidBlocking
+	solidFlag
 )
 
 // holds reports whether block b may hold the water plant bit on its top

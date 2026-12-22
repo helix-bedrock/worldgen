@@ -253,7 +253,8 @@ func (o *Overworld) initOceanStructures(biomeIDs map[string]uint32, n uint32) er
 // (helix-data's support table: so a top-half trapdoor or a nether brick
 // fence holds them, leaves and shulker boxes do not), and kelp needs a full
 // cube that blocks motion (property cube_shaped, material blocks motion and
-// is buildable) or a top-half slab. Such a cube is also solid blocking.
+// is buildable) or a top-half slab. Such a cube is also solid blocking. It
+// notes the material's solid flag too.
 func (o *Overworld) loadWaterPlantRules() error {
 	rules, err := blocktable.SupportRules()
 	if err != nil {
@@ -272,6 +273,9 @@ func (o *Overworld) loadWaterPlantRules() error {
 			o.waterPlant[i] |= holdsPickle
 		}
 		fl := flags[s.Name]
+		if fl.MaterialFlags&materialSolid != 0 {
+			o.waterPlant[i] |= solidFlag
+		}
 		cube := fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
 			fl.Properties&propertyCubeShaped != 0
 		if cube {
