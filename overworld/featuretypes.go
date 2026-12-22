@@ -879,13 +879,16 @@ type singleBlockFeature struct {
 	mayReplace blockMatcher
 	// overOnly is set with enforce_placement_rules: the block there must
 	// also be one a placed block replaces (see Overworld.placedOver).
-	overOnly  bool
+	overOnly bool
+	// minAttach is min_sides_must_attach: how many of the four horizontal
+	// neighbours must match their list.
 	minAttach int
 	// hasAttach is set when the feature has may_attach_to.
 	hasAttach bool
-	// sides: 0 top, 1 bottom, 2 north (-z), 3 south (+z), 4 west (-x), 5 east (+x)
-	attach  [6]blockMatcher
-	hasSide [6]bool
+	// attach is may_attach_to per neighbour, in the order of deny. A
+	// neighbour without a list matches; one above, below or diagonal that
+	// does not match fails the placement.
+	attach [10]blockMatcher
 	// rotated holds the block turned to each direction 0-3 when it auto
 	// rotates toward the side it attaches to (cocoa).
 	rotated []uint32
@@ -901,13 +904,6 @@ type singleBlockFeature struct {
 	choices []weightedBlock
 }
 
-// rotationSides maps the direction state 0-3 to the attach side that holds
-// the supporting block, read from BDS cocoa (log at z+ is direction 0, x- 1,
-// z- 2, x+ 3).
-func rotationSides() [4]int {
-	return [4]int{3, 4, 2, 5}
-}
-
 // rawSingleBlock is the JSON of a minecraft:single_block_feature.
 type rawSingleBlock struct {
 	Places     json.RawMessage   `json:"places_block"`
@@ -915,22 +911,16 @@ type rawSingleBlock struct {
 	Survive    bool              `json:"enforce_survivability_rules"`
 	MayReplace []json.RawMessage `json:"may_replace"`
 	Attach     *struct {
-		Min    int             `json:"min_sides_must_attach"`
-		Rotate *bool           `json:"auto_rotate"`
-		Sides  json.RawMessage `json:"sides"`
-		Top    json.RawMessage `json:"top"`
-		Bottom json.RawMessage `json:"bottom"`
-		North  json.RawMessage `json:"north"`
-		South  json.RawMessage `json:"south"`
-		West   json.RawMessage `json:"west"`
-		East   json.RawMessage `json:"east"`
+		Min    int   `json:"min_sides_must_attach"`
+		Rotate *bool `json:"auto_rotate"`
+		rawAttach
 	} `json:"may_attach_to"`
-	Deny *rawDenyAttach `json:"may_not_attach_to"`
+	Deny *rawAttach `json:"may_not_attach_to"`
 }
 
-// rawDenyAttach is the JSON of may_not_attach_to: block lists per side; a
-// neighbour matching its list fails the placement.
-type rawDenyAttach struct {
+// rawAttach is the block lists of may_attach_to and may_not_attach_to, per
+// side.
+type rawAttach struct {
 	// All applies to every neighbour.
 	All json.RawMessage `json:"all"`
 	// Sides applies to the four horizontal neighbours.
@@ -951,39 +941,41 @@ type rawDenyAttach struct {
 	East json.RawMessage `json:"east"`
 }
 
-// denyOffsets are the neighbours may_not_attach_to tests, in BDS's order:
+// firstSide is the first of the four horizontal neighbours in
+// attachOffsets.
+const firstSide = 6
+
+// attachOffsets are the neighbours the attach lists test, in BDS's order:
 // above, below, the four same-y diagonals, north, east, south, west.
-func denyOffsets() [10][3]int32 {
+func attachOffsets() [10][3]int32 {
 	return [10][3]int32{{0, 1, 0}, {0, -1, 0}, {-1, 0, -1}, {1, 0, -1}, {-1, 0, 1}, {1, 0, 1},
 		{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}}
 }
 
-// parseDeny builds the per-neighbour lists of may_not_attach_to (see
-// singleBlockFeature.deny).
-func (f *singleBlockFeature) parseDeny(r *rawDenyAttach) {
-	f.hasDeny = true
-	side := func(raw json.RawMessage) blockMatcher {
-		m, _ := parseAttachSide(raw)
-		return m
-	}
-	all, sides, diag := side(r.All), side(r.Sides), side(r.Diagonal)
+// lists returns the blocks that match at each neighbour of attachOffsets:
+// its own list joined with "all", and with "diagonal" or "sides" where they
+// apply.
+func (r *rawAttach) lists() [10]blockMatcher {
+	all, sides, diag := parseAttachSide(r.All), parseAttachSide(r.Sides), parseAttachSide(r.Diagonal)
+	var out [10]blockMatcher
 	own := [10]json.RawMessage{r.Top, r.Bottom, nil, nil, nil, nil, r.North, r.East, r.South, r.West}
 	for i, raw := range own {
-		m := side(raw).union(all)
+		m := parseAttachSide(raw).union(all)
 		switch {
-		case i >= 2 && i < 6:
+		case i >= 2 && i < firstSide:
 			m = m.union(diag)
-		case i >= 6:
+		case i >= firstSide:
 			m = m.union(sides)
 		}
-		f.deny[i] = m
+		out[i] = m
 	}
+	return out
 }
 
 // denied reports whether a neighbour of (x, y, z) matches its
 // may_not_attach_to list.
 func (f *singleBlockFeature) denied(w *featureWorld, x, y, z int32) bool {
-	for i, d := range denyOffsets() {
+	for i, d := range attachOffsets() {
 		if f.deny[i].empty() {
 			continue
 		}
@@ -1001,16 +993,16 @@ type rawWeightedBlock struct {
 }
 
 // parseAttachSide reads one side of may_attach_to: a block descriptor or a
-// list of them. It reports false when the side is not given.
-func parseAttachSide(raw json.RawMessage) (blockMatcher, bool) {
+// list of them; empty when the side is not given.
+func parseAttachSide(raw json.RawMessage) blockMatcher {
 	if len(raw) == 0 {
-		return blockMatcher{}, false
+		return blockMatcher{}
 	}
 	var arr []json.RawMessage
 	if json.Unmarshal(raw, &arr) != nil {
 		arr = []json.RawMessage{raw}
 	}
-	return parseMatcher(arr), true
+	return parseMatcher(arr)
 }
 
 func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
@@ -1057,21 +1049,12 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 		}
 	}
 	if r.Deny != nil {
-		f.parseDeny(r.Deny)
+		f.hasDeny, f.deny = true, r.Deny.lists()
 	}
 	if r.Attach != nil {
 		f.hasAttach = true
 		f.minAttach = r.Attach.Min
-		for i, raw := range []json.RawMessage{r.Attach.Top, r.Attach.Bottom, r.Attach.North, r.Attach.South, r.Attach.West, r.Attach.East} {
-			f.attach[i], f.hasSide[i] = parseAttachSide(raw)
-		}
-		if m, ok := parseAttachSide(r.Attach.Sides); ok {
-			for i := 2; i < 6; i++ {
-				if !f.hasSide[i] {
-					f.attach[i], f.hasSide[i] = m, true
-				}
-			}
-		}
+		f.attach = r.Attach.lists()
 		if r.Attach.Rotate == nil || *r.Attach.Rotate {
 			if _, ok := b.States[statename.Direction]; ok || o.hasState(b.Name, statename.Direction) {
 				for d := range 4 {
@@ -1154,10 +1137,6 @@ func replaceableBlocks() (map[string]bool, error) {
 	return set, nil
 }
 
-func sideOffsets() [6][3]int32 {
-	return [6][3]int32{{0, 1, 0}, {0, -1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
-}
-
 func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	// A neighbour on a may_not_attach_to list fails before the draw (matches
 	// BDS: jungle grass and ferns next to podzol take no draw).
@@ -1214,46 +1193,28 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 		}
 	}
 	if f.hasAttach {
-		// BDS: a listed top or bottom side must match; only
-		// the four horizontal sides count toward min_sides_must_attach,
-		// and a horizontal side with no list counts as attached.
-		// A bee nest so needs leaves right above it.
 		n := 0
-		for i, d := range sideOffsets() {
-			if !f.hasSide[i] {
-				if i >= 2 {
-					n++
+		for i, d := range attachOffsets() {
+			if !f.attach[i].empty() {
+				if b, ok := w.block(x+d[0], y+d[1], z+d[2]); !ok || !f.attach[i].match(w.o, b) {
+					if i < firstSide {
+						return blockPos{}, false
+					}
+					continue
 				}
+			}
+			if i < firstSide {
 				continue
 			}
-			b, ok := w.block(x+d[0], y+d[1], z+d[2])
-			matched := ok && f.attach[i].match(w.o, b)
-			if i < 2 && !matched {
-				return blockPos{}, false
-			}
-			if i >= 2 && matched {
-				n++
+			n++
+			// Each attached side turns the block to it, so the last one stays.
+			// Direction 0 has the support at z+1 (south), 1 at x-1, 2 at z-1.
+			if len(f.rotated) == 4 {
+				block = f.rotated[(i-firstSide+2)&3]
 			}
 		}
 		if n < f.minAttach {
 			return blockPos{}, false
-		}
-	}
-	// BDS turns the block to each attached side in turn, north, east, south
-	// and west, so the last one stays: west goes before south, east, north.
-	for _, d := range [4]int{1, 0, 3, 2} {
-		if len(f.rotated) != 4 {
-			break
-		}
-		side := rotationSides()[d]
-		if !f.hasSide[side] {
-			block = f.rotated[d]
-			break
-		}
-		o := sideOffsets()[side]
-		if b, ok := w.block(x+o[0], y+o[1], z+o[2]); ok && f.attach[side].match(w.o, b) {
-			block = f.rotated[d]
-			break
 		}
 	}
 	w.set(x, y, z, block)

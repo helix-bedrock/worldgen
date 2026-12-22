@@ -92,3 +92,30 @@ func TestSingleBlockTurns(t *testing.T) {
 		}
 	}
 }
+
+// The lists of may_attach_to: "all" and "sides" stand beside a side's own list, the diagonals
+// must match theirs, and a side without any list counts as attached.
+func TestSingleBlockAttach(t *testing.T) {
+	o := newConfigured(t, nil)
+	log, stone := blockname.JungleLog, blockname.Stone
+	corners := map[[3]int32]string{{-1, 0, -1}: log, {1, 0, -1}: log, {-1, 0, 1}: log, {1, 0, 1}: log}
+	threeCorners := map[[3]int32]string{{-1, 0, -1}: log, {1, 0, -1}: log, {-1, 0, 1}: log}
+	for _, c := range []struct {
+		attach string
+		around map[[3]int32]string
+		want   bool
+	}{
+		{`"diagonal":"minecraft:jungle_log"`, corners, true},
+		{`"diagonal":"minecraft:jungle_log"`, threeCorners, false},
+		{`"min_sides_must_attach":1,"north":"minecraft:stone","sides":"minecraft:jungle_log"`, map[[3]int32]string{{0, 0, -1}: log}, true},
+		{`"min_sides_must_attach":4,"north":"minecraft:stone"`, map[[3]int32]string{{0, 0, -1}: stone}, true},
+		{`"min_sides_must_attach":4,"north":"minecraft:stone"`, nil, false},
+		{`"bottom":"minecraft:stone","all":["minecraft:air","minecraft:jungle_log"]`, map[[3]int32]string{{0, -1, 0}: log}, true},
+		{`"all":"minecraft:jungle_log"`, map[[3]int32]string{{0, -1, 0}: log}, false},
+	} {
+		js := `{"places_block":"minecraft:stone","may_attach_to":{` + c.attach + `}}`
+		if _, ok := placeAlone(t, o, singleBlock, js, c.around); ok != c.want {
+			t.Errorf("%s between %v: placed %v, want %v", c.attach, c.around, ok, c.want)
+		}
+	}
+}
