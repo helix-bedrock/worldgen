@@ -6,10 +6,11 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
-// Terrain encapsulation of data-driven jigsaw structures (trial chambers),
-// matching BDS 1.26.70: every piece wraps itself in solid ground that fades
-// out over 12 blocks, and every jigsaw connection adds a beard (solid below
-// the connection's ground height, carved above it). Both go into one sum,
+// Terrain adjustment of data-driven jigsaw structures, matching BDS 1.26.70:
+// every trial chamber piece wraps itself in solid ground that fades out over
+// 12 blocks, every abandoned camp piece has a beard, and every jigsaw
+// connection of both adds another beard (solid below
+// the connection's ground height, carved above it). All go into one sum,
 // in float64, which is added to the block density after the noodle caves and
 // before the other terrain adjustments.
 
@@ -32,22 +33,26 @@ func encapsulateTable() []float32 {
 	return t
 }
 
-// encapsulation is what the encapsulating structures near one chunk add to
-// the terrain density.
+// encapsulation is what the encapsulating and bearded data-driven structures
+// near one chunk add to the terrain density.
 type encapsulation struct {
-	// boxes are the piece boxes that reach the chunk within 12 blocks.
+	// boxes are the encapsulated piece boxes that reach the chunk within 12
+	// blocks.
 	boxes []structure.Box
+	// beards are the bearded pieces that reach the chunk within 12 blocks. The
+	// pieces of a structure share the ground height of its start piece.
+	beards []beardBox
 	// junctions are the jigsaw junctions (x, ground y, z) near the chunk.
 	junctions [][3]int32
 }
 
-// encapsulations lists the pieces and junctions of encapsulating
+// encapsulations lists the pieces and junctions of encapsulating and bearded
 // structures near chunk (cx, cz); nil when there are none.
 func (o *Overworld) encapsulations(cx, cz int32) *encapsulation {
 	var e encapsulation
 	area := structure.NewBox(cx*16-12, MinY, cz*16-12, cx*16+27, MaxY-1, cz*16+27)
 	for _, d := range o.dataJigsaws {
-		if !d.encapsulate {
+		if !d.encapsulate && !d.beard {
 			continue
 		}
 		d.near(o, cx, cz, func(s *djStructure) {
@@ -55,7 +60,11 @@ func (o *Overworld) encapsulations(cx, cz int32) *encapsulation {
 				return
 			}
 			for _, p := range s.pieces {
-				if p.BB.Intersects(area) {
+				switch {
+				case !p.BB.Intersects(area):
+				case d.beard:
+					e.beards = append(e.beards, beardBox{x0: p.BB.X0, z0: p.BB.Z0, x1: p.BB.X1, z1: p.BB.Z1, ground: p.BB.Y0 + p.Ground})
+				default:
 					e.boxes = append(e.boxes, p.BB)
 				}
 			}
@@ -66,14 +75,14 @@ func (o *Overworld) encapsulations(cx, cz int32) *encapsulation {
 			}
 		})
 	}
-	if e.boxes == nil && e.junctions == nil {
+	if e.boxes == nil && e.beards == nil && e.junctions == nil {
 		return nil
 	}
 	return &e
 }
 
 // encapsulationAt is the density e adds at block (x, y, z): 0.8 times the falloff of the
-// distance to each piece box, plus 0.4 times the beard of each junction.
+// distance to each encapsulated box, 0.8 times the beard of each bearded one, plus 0.4 times the beard of each junction.
 func (o *Overworld) encapsulationAt(e *encapsulation, x, y, z int32) float64 {
 	var sum float64
 	for _, b := range e.boxes {
@@ -84,6 +93,11 @@ func (o *Overworld) encapsulationAt(e *encapsulation, x, y, z int32) float64 {
 			continue
 		}
 		sum += float64(o.encTable[dy+24*dz+576*dx+7212]) * 0.8
+	}
+	for _, b := range e.beards {
+		dx := max(b.x0-x, x-b.x1, 0)
+		dz := max(b.z0-z, z-b.z1, 0)
+		sum += float64(o.kernelAt(dx, y-b.ground, dz)) * 0.8
 	}
 	var js float64
 	for _, j := range e.junctions {

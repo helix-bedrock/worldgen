@@ -163,7 +163,7 @@ type oreVein struct {
 // fillBlocks interpolates the grids and places stone, deepslate, ore veins,
 // aquifer fluids and air.
 func (o *Overworld) fillBlocks(chunkX, chunkZ int32, g *grids, aq *aquifer, c *Chunk) {
-	o.fillBlocksAdj(chunkX, chunkZ, g, aq, c, o.buryBoxes(chunkX, chunkZ), append(o.villageBeards(chunkX, chunkZ), o.dataJigsawBeards(chunkX, chunkZ)...), o.encapsulations(chunkX, chunkZ))
+	o.fillBlocksAdj(chunkX, chunkZ, g, aq, c, o.buryBoxes(chunkX, chunkZ), o.villageBeards(chunkX, chunkZ), o.encapsulations(chunkX, chunkZ))
 }
 
 // fillBlocksAdj is fillBlocks with the given buried structure boxes, village

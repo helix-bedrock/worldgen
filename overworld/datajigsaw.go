@@ -62,8 +62,10 @@ type djDef struct {
 	// encapsulate marks structures whose pieces are wrapped in solid
 	// ground and whose jigsaw connections add a beard (trial chambers);
 	// see encapsulation.
-	encapsulate         bool
-	beard               bool     // beard_thin
+	encapsulate bool
+	// beard marks structures that level the ground at their pieces
+	// (beard_thin, abandoned camps); see encapsulation.
+	beard               bool
 	biomeTags           []string // every one must match
 	biomes              []bool   // instead of biomeTags
 	spacing, separation int32
@@ -833,31 +835,6 @@ func (o *Overworld) elementTemplate(el *structure.Element) *structure.JigsawTemp
 		return featureTemplate
 	}
 	return o.st.Template(el.Template)
-}
-
-// dataJigsawBeards lists the beards of beard_thin data-driven structures
-// near chunk (cx, cz). BDS keeps these in its classic list,
-// which works as Java's beard_thin: each piece's own box, not widened as a
-// village's is, with its ground one block above its bottom. Checked against
-// BDS at two abandoned camps (765 of 768 columns the same height at one).
-func (o *Overworld) dataJigsawBeards(cx, cz int32) []beardBox {
-	var out []beardBox
-	for _, d := range o.dataJigsaws {
-		if !d.beard {
-			continue
-		}
-		d.near(o, cx, cz, func(s *djStructure) {
-			for _, p := range s.pieces {
-				if p.Element.Feature != "" {
-					continue
-				}
-				if (p.BB.X0-12)>>4 <= cx && cx <= (p.BB.X1+12)>>4 && (p.BB.Z0-12)>>4 <= cz && cz <= (p.BB.Z1+12)>>4 {
-					out = append(out, beardBox{x0: p.BB.X0, z0: p.BB.Z0, x1: p.BB.X1, z1: p.BB.Z1, ground: p.BB.Y0 + 1})
-				}
-			}
-		})
-	}
-	return out
 }
 
 // surfaceNoStructures is the world surface (the y above the highest
