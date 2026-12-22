@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"strconv"
 	"strings"
@@ -1097,6 +1098,7 @@ func (l *Lib) TemplateStatesMirror(jt *JigsawTemplate, rot int, mirror uint8) []
 	jt.once[k].Do(func() {
 		conv := make([]ConvertedState, len(jt.Template.Palette))
 		for i, st := range jt.Template.Palette {
+			st.Props = copperFacing(st.Name, st.Props)
 			switch mirror {
 			case MirrorZ:
 				st.Props = mirrorPropsZ(st.Props)
@@ -1111,6 +1113,32 @@ func (l *Lib) TemplateStatesMirror(jt *JigsawTemplate, rot int, mirror uint8) []
 	})
 	return jt.conv[k]
 }
+
+// copperFacing returns the properties a template's copper door or trapdoor is
+// converted with, before the piece turns; p for every other block. BDS has no
+// rule of its own for the two, so their facing goes through the numbering most
+// blocks share (south, west, north, east), and the converted block turns with
+// the piece. A trapdoor numbers its sides east, west, south, north, so most
+// of them hang on another side than the template says. An upper door half has
+// no facing of its own: it starts at the default, south, and turns too.
+func copperFacing(name string, p map[string]string) map[string]string {
+	var facing string
+	switch {
+	case strings.HasSuffix(name, "copper_trapdoor"):
+		facing = map[string]string{"south": "east", "west": "west", "north": "south", "east": "north"}[p["facing"]]
+	case isCopperDoor(name) && p["half"] == "upper":
+		facing = "south"
+	}
+	if facing == "" {
+		return p
+	}
+	p = maps.Clone(p)
+	p["facing"] = facing
+	return p
+}
+
+// isCopperDoor reports whether a block is a copper door, waxed or not.
+func isCopperDoor(name string) bool { return strings.HasSuffix(name, "copper_door") }
 
 // jigsawFinal is the block jigsaw block b of template t turned rot places:
 // its final state.

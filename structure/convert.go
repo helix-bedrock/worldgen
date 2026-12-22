@@ -454,8 +454,8 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		case "waterlogged":
 			water = v == "true"
 		case "facing":
-			if strings.HasSuffix(target, "_door") && !strings.Contains(target, "trapdoor") {
-				// Doors: the legacy direction 0 was Java east and became
+			if strings.HasSuffix(target, "_door") && !isCopperDoor(target) {
+				// Wooden and iron doors: the legacy direction 0 was Java east and became
 				// "south" (block upgrade schema 1.21.60), a quarter turn.
 				setProp(props, statename.CardinalDirection, RotateFacing(v, 1))
 			} else {
@@ -609,11 +609,12 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 	}
 	// A door keeps its facing in the lower half and its hinge in the upper
 	// half only; BDS leaves the other state of each half at its default
-	// (upper halves face south, lower halves have hinge 0).
+	// (upper halves face south, lower halves have hinge 0). A copper door's
+	// upper half turns with its piece (see copperFacing).
 	if strings.HasSuffix(target, "_door") && !strings.Contains(target, "trapdoor") {
-		if st.Props["half"] == "upper" {
+		if st.Props["half"] == "upper" && !isCopperDoor(target) {
 			props[statename.CardinalDirection] = ds.Props[statename.CardinalDirection]
-		} else {
+		} else if st.Props["half"] != "upper" {
 			props[statename.DoorHingeBit] = ds.Props[statename.DoorHingeBit]
 		}
 	}
