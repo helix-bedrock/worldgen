@@ -19,7 +19,7 @@ func TestPackRoundTrip(t *testing.T) {
 		c.Blocks[5<<12+i*7] = uint16(i + 1)
 	}
 	p := Pack(c)
-	if p.subs[5].wide == nil {
+	if p.subs[5].cells.wide == nil {
 		t.Fatal("sub-chunk with 300 states is not stored wide")
 	}
 	var u Chunk
@@ -127,8 +127,47 @@ func TestPackSubs(t *testing.T) {
 					t.Fatalf("%d states, %d changes: block %d reads %d and unpacks as %d, want %d", states, changes, i, v, got[i], b)
 				}
 			}
-			if s := &subs[1]; changes >= 0 && s.idx != nil && &s.idx[0] != &base[1].idx[0] {
+			if s := &subs[1]; changes >= 0 && (s.cells != base[1].cells || s.over != nil) {
 				t.Fatalf("%d states: an unchanged sub-chunk was packed again", states)
+			}
+		}
+	}
+}
+
+// TestPackWater checks that a chunk's water reads and unpacks as it was, on its own and over
+// another stage's, and that what is unchanged shares its memory.
+func TestPackWater(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	var dry, first, second [Height * 16 * 16 / 64]uint64
+	for range 200 {
+		first[r.IntN(len(first)/4)] |= 1 << r.IntN(64)
+	}
+	second = first
+	second[0] ^= 5
+	clear(second[64:128]) // dries a sub-chunk up
+	base := packWater(&first, nil)
+	if packWater(&dry, nil) != nil || packWater(&dry, base) != nil {
+		t.Error("a dry chunk keeps water")
+	}
+	if packWater(&first, base) != base {
+		t.Error("unchanged water was packed again")
+	}
+	over := packWater(&second, base)
+	if over[2] != base[2] || over[0] == base[0] || over[1] != nil {
+		t.Error("a stage shares other sub-chunks than those it left alone")
+	}
+	for name, c := range map[string]struct {
+		p   *packedWater
+		src *[Height * 16 * 16 / 64]uint64
+	}{"dry": {nil, &dry}, "first": {base, &first}, "second": {over, &second}} {
+		got := first
+		c.p.unpack(&got)
+		if got != *c.src {
+			t.Errorf("%s: unpacks to something else", name)
+		}
+		for i := range len(got) * 64 {
+			if want := c.src[i>>6]&(1<<(i&63)) != 0; c.p.has(i) != want {
+				t.Fatalf("%s: block %d reads %v, want %v", name, i, !want, want)
 			}
 		}
 	}

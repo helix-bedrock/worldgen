@@ -24,7 +24,7 @@ type PackedChunk struct {
 	biomeList []uint32
 	// water and blockEntities are those of structures placed in the
 	// terrain; nil for plain terrain.
-	water         []uint64
+	water         *packedWater
 	blockEntities []structure.BlockEntity
 	// entities are the mobs structures placed in the chunk.
 	entities []structure.EntitySpawn
@@ -47,22 +47,82 @@ type PackedChunk struct {
 	terrain *PackedChunk
 }
 
+// packedWater is a chunk's Water by sub-chunk, nil where nothing holds any. A decoration stage
+// shares what it did not change.
+type packedWater [Height / subChunkHeight]*[subChunkBlocks / 64]uint64
+
+// has reports whether the block at Chunk index i holds water.
+func (w *packedWater) has(i int) bool {
+	if w == nil {
+		return false
+	}
+	sub := w[i>>subChunkShift]
+	return sub != nil && sub[i>>6&(subChunkBlocks/64-1)]&(1<<(i&63)) != 0
+}
+
+// packWater packs a chunk's Water, sharing the sub-chunks that are as in base; nil if dry.
+func packWater(src *[Height * 16 * 16 / 64]uint64, base *packedWater) *packedWater {
+	var out packedWater
+	wet, same := false, base != nil
+	for s := range out {
+		bits := (*[subChunkBlocks / 64]uint64)(src[s<<(subChunkShift-6):])
+		if base != nil && base[s] != nil && *base[s] == *bits {
+			out[s], wet = base[s], true
+			continue
+		}
+		if *bits != ([subChunkBlocks / 64]uint64{}) {
+			own := *bits
+			out[s], wet, same = &own, true, false
+		} else if base != nil && base[s] != nil {
+			same = false
+		}
+	}
+	switch {
+	case !wet:
+		return nil
+	case same:
+		return base
+	}
+	return &out
+}
+
+// unpack writes the water back into dst.
+func (w *packedWater) unpack(dst *[Height * 16 * 16 / 64]uint64) {
+	clear(dst[:])
+	if w == nil {
+		return
+	}
+	for s, bits := range w {
+		if bits != nil {
+			copy(dst[s<<(subChunkShift-6):], bits[:])
+		}
+	}
+}
+
+// packedSub is small, as most of a chunk's sub-chunks are a single block or the same as in
+// another stage of the chunk, which then share cells and over.
 type packedSub struct {
-	one     uint16 // the block, when the sub-chunk is a single block
-	log     uint8  // log2 of the bits per palette index: 0 to 3
-	mask    uint8  // of one palette index
+	one   uint16 // the block, when cells and over are nil: the sub-chunk is a single block
+	log   uint8  // log2 of the bits per palette index: 0 to 3
+	mask  uint8  // of one palette index
+	cells *subCells
+	over  *subOverlay
+}
+
+// subCells are the blocks of a sub-chunk of more than one.
+type subCells struct {
 	palette []uint16
-	idx     []uint8  // palette index per block, low bits of a byte first; nil if single, wide or over another
+	idx     []uint8  // palette index per block, low bits of a byte first; nil if wide
 	wide    []uint16 // states per block, when the palette is over 256
-	over    *subOverlay
 }
 
 // subOverlay is a sub-chunk stored as what differs from another one: a decoration stage changes
 // a few hundred blocks of most sub-chunks, ores above all.
 type subOverlay struct {
 	base  *packedSub
-	bits  [subChunkBlocks / 64]uint64 // the blocks that differ
-	first [subChunkBlocks / 64]uint16 // where in vals those of each word start
+	words uint64   // which 64-block words have blocks that differ
+	bits  []uint64 // the blocks that differ in each of those words
+	first []uint16 // where in vals those of each of those words start
 	vals  []uint16
 }
 
@@ -70,9 +130,12 @@ type subOverlay struct {
 // states takes no more memory on its own.
 const maxOverlay = 640
 
+// isOne reports whether the sub-chunk is a single block.
+func (s *packedSub) isOne() bool { return s.cells == nil && s.over == nil }
+
 // isOnly reports whether the sub-chunk is nothing but block b.
 func (s *packedSub) isOnly(b uint32) bool {
-	return s.idx == nil && s.wide == nil && s.over == nil && uint32(s.one) == b
+	return s.isOne() && uint32(s.one) == b
 }
 
 // at returns the state at Chunk index i.
@@ -95,30 +158,28 @@ func (p *PackedChunk) Biome(x, y, z int) uint32 {
 func (s *packedSub) at(i int) uint16 {
 	i &= subChunkBlocks - 1
 	if o := s.over; o != nil {
-		if w, bit := o.bits[i>>6], uint64(1)<<(i&63); w&bit != 0 {
-			return o.vals[int(o.first[i>>6])+bits.OnesCount64(w&(bit-1))]
+		if word := uint64(1) << (i >> 6); o.words&word != 0 {
+			k := bits.OnesCount64(o.words & (word - 1))
+			if w, bit := o.bits[k], uint64(1)<<(i&63); w&bit != 0 {
+				return o.vals[int(o.first[k])+bits.OnesCount64(w&(bit-1))]
+			}
 		}
 		s = o.base
 	}
-	if s.idx != nil {
-		return s.palette[s.idx[i>>(3-s.log)]>>(i&(7>>s.log)<<s.log)&s.mask]
+	c := s.cells
+	if c == nil {
+		return s.one
 	}
-	if s.wide != nil {
-		return s.wide[i]
+	if c.idx != nil {
+		return c.palette[c.idx[i>>(3-s.log)]>>(i&(7>>s.log)<<s.log)&s.mask]
 	}
-	return s.one
+	return c.wide[i]
 }
 
 // Pack returns a compact copy of c, with its water bits and block entities
 // when it has any.
 func Pack(c *Chunk) *PackedChunk {
-	p := &PackedChunk{biomeList: chunkBiomes(c), biomes: new([Height / subChunkHeight]packedSub)}
-	for _, w := range c.Water {
-		if w != 0 {
-			p.water = append([]uint64(nil), c.Water[:]...)
-			break
-		}
-	}
+	p := &PackedChunk{biomeList: chunkBiomes(c), biomes: new([Height / subChunkHeight]packedSub), water: packWater(&c.Water, nil)}
 	if len(c.BlockEntities) > 0 {
 		p.blockEntities = append([]structure.BlockEntity(nil), c.BlockEntities...)
 	}
@@ -152,10 +213,11 @@ func overlaySub(sub *packedSub, vals []uint16, base *packedSub) bool {
 	var was [subChunkBlocks]uint16
 	unpackSub(base, was[:])
 	var diff [subChunkBlocks / 64]uint64
-	n := 0
+	n, words := 0, uint64(0)
 	for i, v := range vals {
 		if v != was[i] {
 			diff[i>>6] |= 1 << (i & 63)
+			words |= 1 << (i >> 6)
 			n++
 		}
 	}
@@ -166,9 +228,15 @@ func overlaySub(sub *packedSub, vals []uint16, base *packedSub) bool {
 	if n > maxOverlay || base.over != nil {
 		return false
 	}
-	o := &subOverlay{base: base, bits: diff, vals: make([]uint16, 0, n)}
+	k := bits.OnesCount64(words)
+	list := make([]uint16, k+n) // first and vals
+	o := &subOverlay{base: base, words: words, bits: make([]uint64, 0, k), first: list[:0:k], vals: list[k:k]}
 	for w, set := range diff {
-		o.first[w] = uint16(len(o.vals)) //nolint:gosec // at most maxOverlay
+		if set == 0 {
+			continue
+		}
+		o.bits = append(o.bits, set)
+		o.first = append(o.first, uint16(len(o.vals))) //nolint:gosec // at most maxOverlay
 		for ; set != 0; set &= set - 1 {
 			o.vals = append(o.vals, vals[w<<6|bits.TrailingZeros64(set)])
 		}
@@ -188,17 +256,18 @@ func packSub(vals []uint16) packedSub {
 		return packedSub{one: vals[0]}
 	}
 	if n > bytePaletteSize {
-		return packedSub{wide: append([]uint16(nil), vals...)}
+		return packedSub{cells: &subCells{wide: append([]uint16(nil), vals...)}}
 	}
-	s := packedSub{palette: append([]uint16(nil), pal[:n]...)}
+	var s packedSub
 	for n > 1<<(1<<s.log) {
 		s.log++
 	}
 	s.mask = uint8(1<<(1<<s.log) - 1)
-	s.idx = make([]uint8, subChunkBlocks>>(3-s.log))
+	idx := make([]uint8, subChunkBlocks>>(3-s.log))
 	for i, k := range scratch {
-		s.idx[i>>(3-s.log)] |= k << (i & (7 >> s.log) << s.log)
+		idx[i>>(3-s.log)] |= k << (i & (7 >> s.log) << s.log)
 	}
+	s.cells = &subCells{palette: append([]uint16(nil), pal[:n]...), idx: idx}
 	return s
 }
 
@@ -240,35 +309,36 @@ func unpackSub(sub *packedSub, d []uint16) {
 	switch {
 	case sub.over != nil:
 		unpackSub(sub.over.base, d)
-		vals := sub.over.vals
-		for w, set := range sub.over.bits {
-			for ; set != 0; set &= set - 1 {
+		vals, k := sub.over.vals, 0
+		for words := sub.over.words; words != 0; words &= words - 1 {
+			w := bits.TrailingZeros64(words)
+			for set := sub.over.bits[k]; set != 0; set &= set - 1 {
 				d[w<<6|bits.TrailingZeros64(set)], vals = vals[0], vals[1:]
 			}
+			k++
 		}
-	case sub.idx != nil:
-		perByte, width := 8>>sub.log, 1<<sub.log
-		for j, k := range sub.idx {
-			part := d[j*perByte : (j+1)*perByte]
-			for i := range part {
-				part[i] = sub.palette[k&sub.mask]
-				k >>= width
-			}
-		}
-	case sub.wide != nil:
-		copy(d, sub.wide)
-	default:
+	case sub.cells == nil:
 		b := sub.one
 		for j := range d {
 			d[j] = b
 		}
+	case sub.cells.idx != nil:
+		palette, perByte, width := sub.cells.palette, 8>>sub.log, 1<<sub.log
+		for j, k := range sub.cells.idx {
+			part := d[j*perByte : (j+1)*perByte]
+			for i := range part {
+				part[i] = palette[k&sub.mask]
+				k >>= width
+			}
+		}
+	default:
+		copy(d, sub.cells.wide)
 	}
 }
 
 // Unpack writes the chunk back into c.
 func (p *PackedChunk) Unpack(c *Chunk) {
-	clear(c.Water[:])
-	copy(c.Water[:], p.water)
+	p.water.unpack(&c.Water)
 	c.BlockEntities = c.BlockEntities[:0]
 	c.Entities = append(c.Entities[:0], p.entities...)
 	c.Ticks = append(c.Ticks[:0], p.wideTicks...)

@@ -651,7 +651,7 @@ func (w *featureWorld) wetAt(x, y, z int32) bool {
 		return false
 	}
 	c := w.chunk(x, z)
-	return c != nil && i>>6 < len(c.water) && c.water[i>>6]&(1<<(i&63)) != 0
+	return c != nil && c.water.has(i)
 }
 
 // emptyOrWaterAt reports whether the block at a world position is air or
@@ -1110,21 +1110,14 @@ func (o *Overworld) stageChunk(chunkX, chunkZ int32, phase int, base *PackedChun
 		return nil
 	}
 	unpackSubs(&base.subs, scratch.Blocks[:])
-	clear(scratch.Water[:])
-	copy(scratch.Water[:], base.water)
+	base.water.unpack(&scratch.Water)
 	o.applyOrigins(chunkX, chunkZ, scratch, base, phase, writes)
 	clear(scratch.BlockEntities)
 	clear(scratch.Ticks)
 	scratch.BlockEntities, scratch.Ticks = scratch.BlockEntities[:0], scratch.Ticks[:0]
-	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList, base: base}
-	packSubs(&p.subs, scratch.Blocks[:], &base.subs)
 	// The second block layer goes along: features read waterlogged blocks.
-	for _, v := range scratch.Water {
-		if v != 0 {
-			p.water = append([]uint64(nil), scratch.Water[:]...)
-			break
-		}
-	}
+	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList, base: base, water: packWater(&scratch.Water, base.water)}
+	packSubs(&p.subs, scratch.Blocks[:], &base.subs)
 	return p
 }
 
@@ -1184,7 +1177,7 @@ func (o *Overworld) keepWater(c *Chunk, base *PackedChunk) {
 		return
 	}
 	for s := range base.subs {
-		if sub := &base.subs[s]; sub.idx == nil && sub.wide == nil && sub.over == nil && uint32(sub.one) != o.ids.water {
+		if sub := &base.subs[s]; sub.isOne() && uint32(sub.one) != o.ids.water {
 			continue
 		}
 		for i := s << 12; i < (s+1)<<12; i++ {
