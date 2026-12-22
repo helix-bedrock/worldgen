@@ -173,6 +173,9 @@ const (
 	// monument start (the box runs from -ruinMonumentGap to
 	// ruinMonumentGap-1).
 	ruinMonumentGap = 5
+	// monumentSpreadDraws is how many draws a monument region's pick takes:
+	// two averaged per axis.
+	monumentSpreadDraws = 4
 	// ruinSmallIntegrity and ruinBigIntegrity are the main piece's
 	// integrity; cluster pieces are small.
 	ruinSmallIntegrity = 0.8
@@ -381,11 +384,24 @@ func (o *Overworld) ruinAt(cx, cz int32) ruinBiome {
 	return o.ruinBiome[b]
 }
 
+// ruinRandom is the random a ruin starting in chunk (cx, cz) is laid out with.
+// The start goes on with the one its last test left behind: the test for a
+// monument nearby seeds it anew for every chunk it asks about, so it is that of
+// the monument region of the last chunk, after the region's spread draws.
+func (o *Overworld) ruinRandom(cx, cz int32) *rand.MT {
+	p := o.place[skMonument]
+	r := new(rand.MT)
+	structureSeed(r, o.seed, structure.Region(cx+ruinMonumentGap-1, p.spacing), structure.Region(cz+ruinMonumentGap-1, p.spacing), p.salt)
+	for range monumentSpreadDraws {
+		r.IntN(p.spacing - p.separation)
+	}
+	return r
+}
+
 // ruinPieces lays out the ruin starting in chunk (cx, cz):
 // the main ruin and, for a large one, a cluster of small ones around it.
 func (o *Overworld) ruinPieces(cx, cz int32, cfg ruinBiome) []ruinPiece {
-	var r rand.MT
-	r.Seed(populationSeed(o.seed, cx, cz))
+	r := o.ruinRandom(cx, cz)
 	rot := int(r.IntN(structRotations))
 	x0, z0 := cx*16+ruinCornerX()[rot], cz*16+ruinCornerZ()[rot]
 	f := r.Float()
@@ -394,7 +410,7 @@ func (o *Overworld) ruinPieces(cx, cz int32, cfg ruinBiome) []ruinPiece {
 	if big {
 		integrity = ruinBigIntegrity
 	}
-	pieces := addRuin(nil, &r, x0, z0, rot, integrity, big, cfg.warm)
+	pieces := addRuin(nil, r, x0, z0, rot, integrity, big, cfg.warm)
 	if !big || cfg.cluster < r.Float() {
 		return pieces
 	}
@@ -415,7 +431,7 @@ func (o *Overworld) ruinPieces(cx, cz int32, cfg ruinBiome) []ruinPiece {
 		crot := int(r.IntN(structRotations))
 		ex, ez := p[0]+ruinClusterX()[crot], p[1]+ruinClusterZ()[crot]
 		if min(p[1], ez) > maxZ || max(p[0], ex) < minX || min(p[0], ex) > maxX || max(p[1], ez) < minZ {
-			pieces = addRuin(pieces, &r, p[0], p[1], crot, ruinSmallIntegrity, false, cfg.warm)
+			pieces = addRuin(pieces, r, p[0], p[1], crot, ruinSmallIntegrity, false, cfg.warm)
 		}
 	}
 	return pieces
