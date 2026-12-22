@@ -14,6 +14,7 @@ const (
 	joinPane
 	joinWall
 	joinStairs
+	joinWire
 )
 
 // joinKindOf sorts a block name for connectBlocks.
@@ -27,12 +28,14 @@ func joinKindOf(name string) uint8 {
 		return joinWall
 	case strings.HasSuffix(name, "_stairs"):
 		return joinStairs
+	case name == blockname.RedstoneWire:
+		return joinWire
 	}
 	return 0
 }
 
-// connectBlocks sets the connections of every fence, pane, iron bar and wall
-// and the corner of every stair in chunk (cx, cz). BDS sets them when a structure template is placed: it
+// connectBlocks sets the connections of every fence, pane, iron bar and wall,
+// the corner of every stair and the sides of redstone wire in chunk (cx, cz). BDS sets them when a structure template is placed: it
 // recomputes the connections in the template's box and the ring of blocks
 // around it, so blocks from later pieces join earlier ones.
 // Features never trigger it, so a fence does not join a tree or plant
@@ -60,6 +63,9 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 				return n.at(x+dx, y, z+dz)
 			})))
 			continue
+		case joinWire:
+			c.Blocks[i] = uint16(o.joinWire(n.at, id, x, y, z))
+			continue
 		}
 		nid := id
 		for _, side := range joinSides() {
@@ -77,6 +83,50 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 		}
 	}
 }
+
+// joinWire is wire id at (x, y, z) with its sides worked out from the blocks
+// around it. Wire joins wire next to it, up to wire a block higher unless a
+// full block above it is in the way, down to wire a block lower unless a full
+// block beside it is, and the pistons of a jungle temple, the only code-built
+// piece with wire. With one side joined it runs on straight through,
+// with none it points all ways. Wire that
+// comes from a template has its sides already and stays as it is.
+func (o *Overworld) joinWire(at func(x, y, z int32) uint32, id uint32, x, y, z int32) uint32 {
+	st, _ := o.reg.State(id)
+	sides := joinSides()
+	for _, s := range sides {
+		if st.Props[wireSideState(s.name)] != statename.ValueNone {
+			return id
+		}
+	}
+	wire := func(b uint32) bool { return o.blockName(b) == blockname.RedstoneWire }
+	full := func(b uint32) bool { return b != o.ids.air && o.reg.LightDampening(b) >= fullLightDampening }
+	open := !full(at(x, y+1, z))
+	var joined [len(sides)]string
+	for i, s := range sides {
+		b := at(x+s.dx, y, z+s.dz)
+		joined[i] = statename.ValueNone
+		switch {
+		case open && wire(at(x+s.dx, y+1, z+s.dz)):
+			joined[i] = statename.ValueUp
+		case wire(b), strings.HasSuffix(o.blockName(b), "piston"), !full(b) && wire(at(x+s.dx, y-1, z+s.dz)):
+			joined[i] = statename.ValueSide
+		}
+	}
+	straight := joined
+	for i := range sides {
+		if joined[i] == statename.ValueNone && joined[(i+1)%len(sides)] == statename.ValueNone && joined[(i+3)%len(sides)] == statename.ValueNone {
+			straight[i] = statename.ValueSide
+		}
+	}
+	for i, s := range sides {
+		id = o.withProp(id, wireSideState(s.name), straight[i])
+	}
+	return id
+}
+
+// wireSideState is the name of redstone wire's state for a side.
+func wireSideState(side string) string { return "redstone_" + side }
 
 // joinWall is wall id at (x, y, z) with its arms and post worked out from
 // the blocks around it. An arm reaches a wall, pane or bars, a gate along
