@@ -301,17 +301,10 @@ func (n *Nether) overworldSurface(c *Chunk, mt *rand.MT, col *column, b *biomeSu
 	cur := adjusted(b, col, Height-1)
 	prevTop, prevMid := cur.top, cur.mid
 	surfaceY := int32(SeaLevel)
-	// BDS starts the walk at the chunk's height map, which the Nether
-	// generator never fills: what it holds decides whether the roof's
-	// underside is capped, and on the comparison world about a fifth of
-	// the columns are, in no pattern the terrain explains. The walk here
-	// starts at the first air from the top, so the roof is never capped.
-	// VERIFY: what that height map holds when a Nether chunk is generated.
-	top := int32(Height - 1)
-	for top > 0 && c.Block(x, int(top), z) != n.ids.air {
-		top--
-	}
-	for y := top; y > 0; y-- {
+	// The walk starts at the top of the world, so the netherrack right under the bedrock
+	// roof gets the biome's top material too (matches BDS; in a loaded chunk random ticks
+	// then turn that covered nylium back into netherrack).
+	for y := int32(Height - 1); y > 0; y-- {
 		blk := c.Block(x, int(y), z)
 		if blk == n.ids.bedrock {
 			continue
