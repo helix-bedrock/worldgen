@@ -772,9 +772,9 @@ type writeList struct {
 // origin to two east/south; only the 3x3 view (inView) is ever written.
 // It is immutable once made.
 type featureWrites struct {
-	off      [17]int32 // slot i holds pos/blk[off[i]:off[i+1]]
-	pos      []uint32
-	blk      []uint16
+	off      [17]int32                   // slot i holds blocks[off[i]:off[i+1]]
+	count    [16]int32                   // blocks placed, by slot
+	blocks   []byte                      // Chunk index and block of each, in their order (see appendDelta)
 	entities [16][]structure.BlockEntity // by slot; nil for most origins
 	ticks    [16][]Tick                  // by slot; nil for most origins
 	wet      [16][]uint32                // by slot; nil for most origins
@@ -819,13 +819,17 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 	for i := range w.slots {
 		n += len(w.slots[i].pos)
 	}
-	fw := &featureWrites{pos: make([]uint32, 0, n), blk: make([]uint16, 0, n)}
+	fw, list := &featureWrites{}, make([]byte, 0, 3*n)
 	for i := range w.slots {
-		fw.off[i] = int32(len(fw.pos))
-		fw.pos = append(fw.pos, w.slots[i].pos...)
-		fw.blk = append(fw.blk, w.slots[i].blk...)
+		s := &w.slots[i]
+		fw.count[i] = int32(len(s.pos))
+		var at, last uint32
+		for k, p := range s.pos {
+			list = appendDelta(list, p, uint32(s.blk[k]), &at, &last)
+		}
+		fw.off[i+1] = int32(len(list))
 	}
-	fw.off[16] = int32(n)
+	fw.blocks = append([]byte(nil), list...)
 	fw.entities, fw.ticks, fw.wet = w.entities, w.ticks, w.wet
 	return fw
 }
@@ -836,20 +840,23 @@ func (o *Overworld) applyWrites(c *Chunk, base *PackedChunk, fw *featureWrites, 
 	if fw == nil {
 		return
 	}
-	from, to := fw.off[slot], fw.off[slot+1]
+	n, writes := fw.count[slot], deltaReader{b: fw.blocks[fw.off[slot]:fw.off[slot+1]]}
 	// Two-block plants are decided first, from what earlier origins left,
 	// because this origin may write a plant's top half before its bottom
 	// half, or put short grass where its own tall grass then goes.
 	var dropBuf [16]uint32
 	dropped := dropBuf[:0]
-	for k := from; k < to; k++ {
-		i, b := fw.pos[k], fw.blk[k]
+	first := writes
+	for range n {
+		i, v := first.next()
+		b := uint16(v)
 		if bottom, ok := o.plantBottom(i, b); ok && o.pairTaken(c, base, bottom) {
 			dropped = append(dropped, bottom, bottom+chunkLayer)
 		}
 	}
-	for k := from; k < to; k++ {
-		i, b := fw.pos[k], fw.blk[k]
+	for range n {
+		i, v := writes.next()
+		b := uint16(v)
 		if _, ok := o.plantBottom(i, b); ok {
 			// A two-block plant is kept or dropped whole: dropping only its
 			// bottom half left its top floating over short grass.
@@ -1110,7 +1117,7 @@ func (o *Overworld) stageChunk(chunkX, chunkZ int32, phase int, base *PackedChun
 	clear(scratch.Ticks)
 	scratch.BlockEntities, scratch.Ticks = scratch.BlockEntities[:0], scratch.Ticks[:0]
 	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList, base: base}
-	packSubs(&p.subs, scratch.Blocks[:])
+	packSubs(&p.subs, scratch.Blocks[:], &base.subs)
 	// The second block layer goes along: features read waterlogged blocks.
 	for _, v := range scratch.Water {
 		if v != 0 {
@@ -1177,7 +1184,7 @@ func (o *Overworld) keepWater(c *Chunk, base *PackedChunk) {
 		return
 	}
 	for s := range base.subs {
-		if sub := &base.subs[s]; sub.idx == nil && sub.wide == nil && uint32(sub.one) != o.ids.water {
+		if sub := &base.subs[s]; sub.idx == nil && sub.wide == nil && sub.over == nil && uint32(sub.one) != o.ids.water {
 			continue
 		}
 		for i := s << 12; i < (s+1)<<12; i++ {

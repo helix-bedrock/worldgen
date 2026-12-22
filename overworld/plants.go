@@ -312,7 +312,7 @@ func (w *featureWorld) chunkHeight(x, z int32) int32 {
 	best := int32(MinY)
 	for s := Height/16 - 1; s >= 0; s-- {
 		sub := &c.subs[s]
-		empty := sub.idx == nil && sub.wide == nil && uint32(sub.one) == w.o.ids.air
+		empty := sub.isOnly(w.o.ids.air)
 		if empty && oc != nil {
 			for _, v := range oc.set[s*64 : s*64+64] {
 				if v != 0 {

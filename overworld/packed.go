@@ -1,7 +1,10 @@
 package overworld
 
 import (
+	"encoding/binary"
 	"maps"
+	"math/bits"
+	"slices"
 
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -9,13 +12,14 @@ import (
 // PackedChunk is an undecorated chunk stored compactly for TerrainCache and
 // Decorate's neighbour reads. A sub-chunk (16x16x16) of one block, such as
 // the air above the terrain, is just that block; any other holds a palette
-// and half a byte per block (up to 16 states), one byte, or two bytes in the
-// rare case of more than 256 states. A typical chunk takes about a tenth of a
+// and one to eight bits per block, or two bytes in the rare case of more than
+// 256 states. A typical chunk takes about a tenth of a
 // Chunk's memory, and a read is still two array lookups. It is immutable once made, so it may be
 // read from many goroutines.
 type PackedChunk struct {
-	subs   [Height / subChunkHeight]packedSub
-	biomes [Height / subChunkHeight]packedSub
+	subs [Height / subChunkHeight]packedSub
+	// biomes are shared by the chunk's stages: features do not change them.
+	biomes *[Height / subChunkHeight]packedSub
 	// biomeList holds the distinct biomes in BDS's order (see chunkBiomes).
 	biomeList []uint32
 	// water and blockEntities are those of structures placed in the
@@ -24,15 +28,16 @@ type PackedChunk struct {
 	blockEntities []structure.BlockEntity
 	// entities are the mobs structures placed in the chunk.
 	entities []structure.EntitySpawn
-	// ticks are the terrain's pending fluid ticks still on their block, packed
-	// (see packedTick) in their order: the block of each is the one at its
-	// spot, and tickX, tickZ are the world block coordinates of the chunk's
-	// corner. Generated terrain holds thousands of fluid ticks per chunk, so
-	// this takes 4 bytes a tick instead of a Tick's 20.
-	ticks        []packedTick
+	// ticks are the tickCount pending fluid ticks of the terrain still on their
+	// block, packed (see packTicks) in their order: the block of each is the
+	// one at its spot, and tickX, tickZ are the world block coordinates of the
+	// chunk's corner. Generated terrain holds thousands of fluid ticks per
+	// chunk, most of them right beside the one before.
+	ticks        []byte
+	tickCount    int
 	tickX, tickZ int32
-	// wideTicks holds the ticks instead when one does not fit a packedTick:
-	// outside the chunk, or with a delay of 1<<15 ticks or more.
+	// wideTicks holds the ticks instead when one is outside the chunk or has a
+	// negative delay.
 	wideTicks []Tick
 	// base is, for a chunk staged for a decoration phase, the chunk before
 	// any feature ran (see stageChunk); nil when this is that chunk.
@@ -44,9 +49,30 @@ type PackedChunk struct {
 
 type packedSub struct {
 	one     uint16 // the block, when the sub-chunk is a single block
+	log     uint8  // log2 of the bits per palette index: 0 to 3
+	mask    uint8  // of one palette index
 	palette []uint16
-	idx     []uint8  // palette index per block, two a byte (low nibble first) when it is half a sub-chunk long; nil if single or wide
+	idx     []uint8  // palette index per block, low bits of a byte first; nil if single, wide or over another
 	wide    []uint16 // states per block, when the palette is over 256
+	over    *subOverlay
+}
+
+// subOverlay is a sub-chunk stored as what differs from another one: a decoration stage changes
+// a few hundred blocks of most sub-chunks, ores above all.
+type subOverlay struct {
+	base  *packedSub
+	bits  [subChunkBlocks / 64]uint64 // the blocks that differ
+	first [subChunkBlocks / 64]uint16 // where in vals those of each word start
+	vals  []uint16
+}
+
+// maxOverlay is the most differing blocks a subOverlay is used for: past it, a sub-chunk of 16
+// states takes no more memory on its own.
+const maxOverlay = 640
+
+// isOnly reports whether the sub-chunk is nothing but block b.
+func (s *packedSub) isOnly(b uint32) bool {
+	return s.idx == nil && s.wide == nil && s.over == nil && uint32(s.one) == b
 }
 
 // at returns the state at Chunk index i.
@@ -67,15 +93,18 @@ func (p *PackedChunk) Biome(x, y, z int) uint32 {
 
 // at returns the value at Chunk index i of a sub-chunk.
 func (s *packedSub) at(i int) uint16 {
-	if len(s.idx) == subChunkBlocks/2 {
-		i &= subChunkBlocks - 1
-		return s.palette[s.idx[i>>1]>>(i&1<<2)&15]
+	i &= subChunkBlocks - 1
+	if o := s.over; o != nil {
+		if w, bit := o.bits[i>>6], uint64(1)<<(i&63); w&bit != 0 {
+			return o.vals[int(o.first[i>>6])+bits.OnesCount64(w&(bit-1))]
+		}
+		s = o.base
 	}
 	if s.idx != nil {
-		return s.palette[s.idx[i&(subChunkBlocks-1)]]
+		return s.palette[s.idx[i>>(3-s.log)]>>(i&(7>>s.log)<<s.log)&s.mask]
 	}
 	if s.wide != nil {
-		return s.wide[i&(subChunkBlocks-1)]
+		return s.wide[i]
 	}
 	return s.one
 }
@@ -83,7 +112,7 @@ func (s *packedSub) at(i int) uint16 {
 // Pack returns a compact copy of c, with its water bits and block entities
 // when it has any.
 func Pack(c *Chunk) *PackedChunk {
-	p := &PackedChunk{biomeList: chunkBiomes(c)}
+	p := &PackedChunk{biomeList: chunkBiomes(c), biomes: new([Height / subChunkHeight]packedSub)}
 	for _, w := range c.Water {
 		if w != 0 {
 			p.water = append([]uint64(nil), c.Water[:]...)
@@ -97,46 +126,81 @@ func Pack(c *Chunk) *PackedChunk {
 		p.entities = append([]structure.EntitySpawn(nil), c.Entities...)
 	}
 	p.packTicks(c)
-	packSubs(&p.subs, c.Blocks[:])
-	packSubs(&p.biomes, c.Biomes[:])
+	packSubs(&p.subs, c.Blocks[:], nil)
+	packSubs(p.biomes, c.Biomes[:], nil)
 	return p
 }
 
-// packSubs packs src (Chunk index order) into one packedSub per sub-chunk.
 // bytePaletteSize is the most states a sub-chunk palette indexed by one byte
 // can hold.
 const bytePaletteSize = 256
 
-func packSubs(subs *[Height / subChunkHeight]packedSub, src []uint16) {
-	var pal [bytePaletteSize]uint16
-	var scratch [subChunkBlocks]uint8
+// packSubs packs src (Chunk index order) into one packedSub per sub-chunk,
+// over those of base where they differ little from it, if base is not nil.
+func packSubs(subs *[Height / subChunkHeight]packedSub, src []uint16, base *[Height / subChunkHeight]packedSub) {
 	for s := range subs {
 		vals := src[s<<subChunkShift : (s+1)<<subChunkShift]
-		subs[s] = packedSub{}
-		n := paletteOf(vals, &pal, &scratch)
-		switch {
-		case n == 1:
-			subs[s].one = vals[0]
-		case n > bytePaletteSize:
-			subs[s].wide = append([]uint16(nil), vals...)
-		case n <= nibblePaletteSize:
-			subs[s].palette = append([]uint16(nil), pal[:n]...)
-			idx := make([]uint8, subChunkBlocks/2)
-			for j := range idx {
-				idx[j] = scratch[2*j] | scratch[2*j+1]<<4
-			}
-			subs[s].idx = idx
-		default:
-			subs[s].palette = append([]uint16(nil), pal[:n]...)
-			subs[s].idx = append([]uint8(nil), scratch[:]...)
+		if base == nil || !overlaySub(&subs[s], vals, &base[s]) {
+			subs[s] = packSub(vals)
 		}
 	}
 }
 
-// nibblePaletteSize is the most states a sub-chunk palette indexed by four
-// bits can hold. Most sub-chunks of terrain hold no more (stone, deepslate,
-// ores, dirt, gravel, air, water), so their indices take half the memory.
-const nibblePaletteSize = 16
+// overlaySub packs vals into sub as a difference from base, or as base itself when there is
+// none; false if there are too many.
+func overlaySub(sub *packedSub, vals []uint16, base *packedSub) bool {
+	var was [subChunkBlocks]uint16
+	unpackSub(base, was[:])
+	var diff [subChunkBlocks / 64]uint64
+	n := 0
+	for i, v := range vals {
+		if v != was[i] {
+			diff[i>>6] |= 1 << (i & 63)
+			n++
+		}
+	}
+	if n == 0 {
+		*sub = *base
+		return true
+	}
+	if n > maxOverlay || base.over != nil {
+		return false
+	}
+	o := &subOverlay{base: base, bits: diff, vals: make([]uint16, 0, n)}
+	for w, set := range diff {
+		o.first[w] = uint16(len(o.vals)) //nolint:gosec // at most maxOverlay
+		for ; set != 0; set &= set - 1 {
+			o.vals = append(o.vals, vals[w<<6|bits.TrailingZeros64(set)])
+		}
+	}
+	*sub = packedSub{over: o}
+	return true
+}
+
+// packSub packs the blocks of a sub-chunk with the fewest bits a block that
+// its palette fits: 1, 2, 4 or 8. Terrain before its features is mostly one to
+// four states a sub-chunk (stone, deepslate, air, water).
+func packSub(vals []uint16) packedSub {
+	var pal [bytePaletteSize]uint16
+	var scratch [subChunkBlocks]uint8
+	n := paletteOf(vals, &pal, &scratch)
+	if n == 1 {
+		return packedSub{one: vals[0]}
+	}
+	if n > bytePaletteSize {
+		return packedSub{wide: append([]uint16(nil), vals...)}
+	}
+	s := packedSub{palette: append([]uint16(nil), pal[:n]...)}
+	for n > 1<<(1<<s.log) {
+		s.log++
+	}
+	s.mask = uint8(1<<(1<<s.log) - 1)
+	s.idx = make([]uint8, subChunkBlocks>>(3-s.log))
+	for i, k := range scratch {
+		s.idx[i>>(3-s.log)] |= k << (i & (7 >> s.log) << s.log)
+	}
+	return s
+}
 
 // paletteOf fills pal with the distinct values of vals in order of first
 // appearance and idx with each value's palette index, and returns how many
@@ -167,24 +231,36 @@ func paletteOf(vals []uint16, pal *[bytePaletteSize]uint16, idx *[subChunkBlocks
 // unpackSubs writes packed sub-chunks back into dst (Chunk index order).
 func unpackSubs(subs *[Height / subChunkHeight]packedSub, dst []uint16) {
 	for s := range subs {
-		sub := &subs[s]
-		d := dst[s<<subChunkShift : (s+1)<<subChunkShift]
-		switch {
-		case len(sub.idx) == subChunkBlocks/2:
-			for j, k := range sub.idx {
-				d[2*j], d[2*j+1] = sub.palette[k&15], sub.palette[k>>4]
+		unpackSub(&subs[s], dst[s<<subChunkShift:(s+1)<<subChunkShift])
+	}
+}
+
+// unpackSub writes a packed sub-chunk back into d.
+func unpackSub(sub *packedSub, d []uint16) {
+	switch {
+	case sub.over != nil:
+		unpackSub(sub.over.base, d)
+		vals := sub.over.vals
+		for w, set := range sub.over.bits {
+			for ; set != 0; set &= set - 1 {
+				d[w<<6|bits.TrailingZeros64(set)], vals = vals[0], vals[1:]
 			}
-		case sub.idx != nil:
-			for j, k := range sub.idx {
-				d[j] = sub.palette[k]
+		}
+	case sub.idx != nil:
+		perByte, width := 8>>sub.log, 1<<sub.log
+		for j, k := range sub.idx {
+			part := d[j*perByte : (j+1)*perByte]
+			for i := range part {
+				part[i] = sub.palette[k&sub.mask]
+				k >>= width
 			}
-		case sub.wide != nil:
-			copy(d, sub.wide)
-		default:
-			b := sub.one
-			for j := range d {
-				d[j] = b
-			}
+		}
+	case sub.wide != nil:
+		copy(d, sub.wide)
+	default:
+		b := sub.one
+		for j := range d {
+			d[j] = b
 		}
 	}
 }
@@ -196,11 +272,13 @@ func (p *PackedChunk) Unpack(c *Chunk) {
 	c.BlockEntities = c.BlockEntities[:0]
 	c.Entities = append(c.Entities[:0], p.entities...)
 	c.Ticks = append(c.Ticks[:0], p.wideTicks...)
-	for _, t := range p.ticks {
-		i := int(t & packedTickIndex)
+	c.Ticks = slices.Grow(c.Ticks, p.tickCount)
+	r := deltaReader{b: p.ticks}
+	for range p.tickCount {
+		i, delay := r.next()
 		c.Ticks = append(c.Ticks, Tick{
-			X: p.tickX + int32(i&15), Y: int32(i>>8 + MinY), Z: p.tickZ + int32(i>>4&15),
-			Block: p.at(i), Delay: int32(t >> packedTickDelayShift),
+			X: p.tickX + int32(i&15), Y: int32(i>>8) + MinY, Z: p.tickZ + int32(i>>4&15),
+			Block: p.at(int(i)), Delay: int32(delay), //nolint:gosec // written from an int32
 		})
 	}
 	for _, be := range p.blockEntities {
@@ -209,26 +287,61 @@ func (p *PackedChunk) Unpack(c *Chunk) {
 		c.BlockEntities = append(c.BlockEntities, be)
 	}
 	unpackSubs(&p.subs, c.Blocks[:])
-	unpackSubs(&p.biomes, c.Biomes[:])
+	unpackSubs(p.biomes, c.Biomes[:])
 }
 
-// packedTick is a pending tick inside a PackedChunk: the Chunk index of its
-// block in the low packedTickDelayShift bits and its delay above them.
-type packedTick uint32
+// appendDelta appends a Chunk index i with a value v to a list whose last entry
+// was at with last: the step from it as a varint with a low bit saying that the
+// value is another one, which then follows. Neighbours with the same value,
+// which most fluid ticks and feature blocks are, take a byte or two.
+func appendDelta(b []byte, i, v uint32, at, last *uint32) []byte {
+	step := int32(i) - int32(*at)              //nolint:gosec // Chunk indices are small
+	head := uint64(uint32(step<<1 ^ step>>31)) //nolint:gosec // zigzag, as raw bits
+	if v == *last {
+		b = binary.AppendUvarint(b, head<<1)
+	} else {
+		b = binary.AppendUvarint(binary.AppendUvarint(b, head<<1|1), uint64(v))
+	}
+	*at, *last = i, v
+	return b
+}
 
-const (
-	// packedTickDelayShift is where a packedTick's delay starts; the Chunk
-	// index (under 16*16*Height = 98,304) fits below it.
-	packedTickDelayShift = 17
-	// packedTickIndex masks a packedTick's Chunk index.
-	packedTickIndex = 1<<packedTickDelayShift - 1
-	// packedTickMaxDelay is the longest delay a packedTick holds.
-	packedTickMaxDelay = 1<<(32-packedTickDelayShift) - 1
-)
+// deltaReader reads what appendDelta wrote, starting from index 0 and value 0.
+type deltaReader struct {
+	b     []byte
+	i     uint32
+	value uint32
+}
+
+// next returns the next index and value.
+func (r *deltaReader) next() (i, v uint32) {
+	head := r.uvarint()
+	z := head >> 1
+	r.i += z>>1 ^ -(z & 1)
+	if head&1 != 0 {
+		r.value = r.uvarint()
+	}
+	return r.i, r.value
+}
+
+// uvarint reads a varint of at most 32 bits.
+func (r *deltaReader) uvarint() uint32 {
+	var x uint32
+	for k, c := range r.b {
+		x |= uint32(c&0x7f) << (7 * k)
+		if c < 0x80 {
+			r.b = r.b[k+1:]
+			return x
+		}
+	}
+	r.b = nil
+	return x
+}
 
 // packTicks keeps c's pending ticks whose block is still in place; a carver or
 // structure that replaced the fluid made its tick one that would never run.
-// They are packed when all fit a packedTick, and kept whole otherwise.
+// They are packed (see appendDelta) when all are inside the chunk, and kept
+// whole otherwise.
 func (p *PackedChunk) packTicks(c *Chunk) {
 	live, fits := 0, true
 	for _, t := range c.Ticks {
@@ -239,7 +352,7 @@ func (p *PackedChunk) packTicks(c *Chunk) {
 			p.tickX, p.tickZ = t.X&^15, t.Z&^15
 		}
 		live++
-		if t.X&^15 != p.tickX || t.Z&^15 != p.tickZ || t.Y < MinY || t.Y >= MinY+Height || t.Delay < 0 || t.Delay > packedTickMaxDelay {
+		if t.X&^15 != p.tickX || t.Z&^15 != p.tickZ || t.Y < MinY || t.Y >= MinY+Height || t.Delay < 0 {
 			fits = false
 		}
 	}
@@ -257,11 +370,14 @@ func (p *PackedChunk) packTicks(c *Chunk) {
 		}
 		return
 	}
-	p.ticks = make([]packedTick, 0, live)
+	p.tickCount = live
+	var at, last uint32
+	list := make([]byte, 0, 2*live)
 	for _, t := range c.Ticks {
 		if c.Block(int(t.X&15), int(t.Y), int(t.Z&15)) == t.Block {
 			i := (int(t.Y)-MinY)<<8 | int(t.Z&15)<<4 | int(t.X&15)
-			p.ticks = append(p.ticks, packedTick(i)|packedTick(t.Delay)<<packedTickDelayShift) //nolint:gosec // index and delay checked above
+			list = appendDelta(list, uint32(i), uint32(t.Delay), &at, &last) //nolint:gosec // index and delay checked above
 		}
 	}
+	p.ticks = append([]byte(nil), list...)
 }

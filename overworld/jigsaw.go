@@ -428,7 +428,7 @@ func (o *Overworld) surfaceHeight(terrain func(cx, cz int32) *PackedChunk, x, z 
 	lx, lz := int(x&15), int(z&15)
 	for sub := len(c.subs) - 1; sub >= 0; sub-- {
 		// Whole sub-chunks of air (the sky) are skipped at once.
-		if sb := &c.subs[sub]; sb.idx == nil && sb.wide == nil && uint32(sb.one) == o.ids.air {
+		if sb := &c.subs[sub]; sb.isOnly(o.ids.air) {
 			continue
 		}
 		for ly := 15; ly >= 0; ly-- {
