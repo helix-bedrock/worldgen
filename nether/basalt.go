@@ -96,9 +96,12 @@ func (n *Nether) basaltColumns(r *region, x, y, z int32, mt *rand.MT) {
 		y--
 	}
 	tall := mt.Float() >= 0.3
-	reach, height := int32(1), mt.IntN(4)+1
+	// One draw for the height, whichever kind it is.
+	reach, height := int32(1), int32(0)
 	if tall {
 		reach, height = 2, mt.IntN(6)+5
+	} else {
+		height = mt.IntN(4) + 1
 	}
 	count, spread, off := int32(15), int32(17), int32(-8)
 	if mt.Float() < 0.9 {
