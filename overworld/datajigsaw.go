@@ -893,8 +893,8 @@ func (o *Overworld) plainHeightMap(cx, cz int32) *[256]int16 {
 	return h
 }
 
-// buryBoxes lists the piece boxes of buried structures near chunk
-// (cx, cz), for the terrain fill.
+// buryBoxes lists the piece boxes of buried structures, strongholds among
+// them, near chunk (cx, cz), for the terrain fill.
 // VERIFY: pieces are registered within 12 blocks of the chunk, as the
 // city's beards are.
 func (o *Overworld) buryBoxes(cx, cz int32) []structure.Box {
@@ -915,6 +915,17 @@ func (o *Overworld) buryBoxes(cx, cz int32) []structure.Box {
 			}
 		})
 	}
+	o.strongholdsNear(cx, cz, shReach, func(sx, sz int32) {
+		s := o.strongholdAt(sx, sz)
+		if s == nil || !s.bb.Intersects(area) {
+			return
+		}
+		for _, p := range s.pieces {
+			if p.bb.Intersects(area) {
+				out = append(out, p.bb)
+			}
+		}
+	})
 	return out
 }
 
