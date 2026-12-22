@@ -65,42 +65,58 @@ func (m *MT) Uint32() uint32 {
 	return y
 }
 
-// twistNext twists the next word of the first round, filling in the seed
-// words it reads first. Twisting in place in order reads the already
+// lazyWords is how many words the first round has twisted one at a time
+// before it goes on in blocks of twistBlock.
+const (
+	lazyWords  = 8
+	twistBlock = 32
+)
+
+// twistNext twists the next words of the first round, filling in the seed
+// words they read first. Twisting in place in order reads the already
 // twisted words exactly as the eager loop does.
 func (m *MT) twistNext() {
 	i := m.twisted
-	need := min(i+mtM, mtN-1)
-	if i >= mtN-mtM {
-		need = mtN - 1
+	end := i + 1
+	if i >= lazyWords {
+		end = min(i+twistBlock, mtN)
 	}
-	if m.inited == 0 {
-		m.inited = 1
+	need := min(end-1+mtM, mtN-1)
+	k := max(m.inited, 1)
+	prev := m.state[k-1]
+	for ; k <= need; k++ {
+		prev = 1812433253*(prev^(prev>>30)) + uint32(k)
+		m.state[k] = prev
 	}
-	for m.inited <= need {
-		prev := m.state[m.inited-1]
-		m.state[m.inited] = 1812433253*(prev^(prev>>30)) + uint32(m.inited)
-		m.inited++
-	}
-	y := m.state[i]&mtUpper | m.state[(i+1)%mtN]&mtLower
-	v := m.state[(i+mtM)%mtN] ^ y>>1
-	if y&1 != 0 {
-		v ^= mtMatrixA
-	}
-	m.state[i] = v
-	m.twisted++
+	m.inited = k
+	m.twistWords(i, end)
+	m.twisted = end
 }
 
+// twist starts a new round.
 func (m *MT) twist() {
-	for i := range mtN {
-		y := m.state[i]&mtUpper | m.state[(i+1)%mtN]&mtLower
-		v := m.state[(i+mtM)%mtN] ^ y>>1
-		if y&1 != 0 {
-			v ^= mtMatrixA
-		}
-		m.state[i] = v
-	}
+	m.twistWords(0, mtN)
 	m.index, m.twisted = 0, mtN
+}
+
+// twistWords twists words i up to end in order.
+func (m *MT) twistWords(i, end int) {
+	s := &m.state
+	for ; i < min(end, mtN-mtM); i++ {
+		s[i] = s[i+mtM] ^ mix(s[i], s[i+1])
+	}
+	for ; i < min(end, mtN-1); i++ {
+		s[i] = s[i+mtM-mtN] ^ mix(s[i], s[i+1])
+	}
+	if i < end {
+		s[mtN-1] = s[mtM-1] ^ mix(s[mtN-1], s[0])
+	}
+}
+
+// mix is the twist of a word a and the one after it, b.
+func mix(a, b uint32) uint32 {
+	y := a&mtUpper | b&mtLower
+	return y>>1 ^ -(y&1)&mtMatrixA
 }
 
 // IntN returns a value in [0, n) the way Bedrock does: the raw output modulo
