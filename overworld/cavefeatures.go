@@ -751,19 +751,57 @@ func (f *mossVegetationFeature) place(w *featureWorld, x, y, z int32, r *rand.MT
 		}
 		w.set(x, y+1, z, o.withProp(plant, statename.UpperBlockBit, true))
 	}
-	w.set(x, y, z, plant)
 	if f.sided != 0 && plant == f.sided {
-		// Matches BDS: a placed pale moss carpet draws one boolean for
-		// each horizontal side of a topper, when the block above leaves room
-		// for one. The pale garden's carpets sit in the open, where no side
-		// is kept, so the draws only advance the random.
-		if above, ok := w.block(x, y+1, z); ok && o.placedOver(above) {
-			for i := 0; i < 4; i++ {
-				r.Uint32()
-			}
-		}
+		w.placeSidedCarpet(x, y, z, plant, r)
+	} else {
+		w.set(x, y, z, plant)
 	}
 	return blockPos{x, y, z}, true
+}
+
+// carpetSide is a horizontal side of a pale moss carpet: its state, the way to
+// the neighbour and the neighbour's face it grows on.
+type carpetSide struct {
+	state  string
+	dx, dz int32
+	face   int
+}
+
+// carpetSides are the sides in the order a topper rolls for them (matches BDS).
+func carpetSides() [4]carpetSide {
+	return [4]carpetSide{
+		{statename.PaleMossCarpetSideNorth, 0, -1, faceSouth},
+		{statename.PaleMossCarpetSideSouth, 0, 1, faceNorth},
+		{statename.PaleMossCarpetSideWest, -1, 0, faceEast},
+		{statename.PaleMossCarpetSideEast, 1, 0, faceWest},
+	}
+}
+
+// placeSidedCarpet places a pale moss carpet as BDS does: its sides grow short
+// on every full neighbour, and each side goes on up into the block above, when
+// that leaves room, with a chance of one half; there the lower side is tall.
+// The four rolls are made whether or not a side can grow.
+func (w *featureWorld) placeSidedCarpet(x, y, z int32, carpet uint32, r *rand.MT) {
+	o := w.o
+	topper, grown := o.withProp(carpet, statename.UpperBlockBit, true), false
+	above, ok := w.block(x, y+1, z)
+	room := ok && o.placedOver(above)
+	for _, s := range carpetSides() {
+		up := room && r.Uint32()>>31 != 0
+		if b, _ := w.block(x+s.dx, y, z+s.dz); !o.sturdyFace(b, s.face) {
+			continue
+		}
+		height := "short"
+		if b, _ := w.block(x+s.dx, y+1, z+s.dz); up && o.sturdyFace(b, s.face) {
+			topper, grown = o.withProp(topper, s.state, "short"), true
+			height = "tall"
+		}
+		carpet = o.withProp(carpet, s.state, height)
+	}
+	w.set(x, y, z, carpet)
+	if grown {
+		w.set(x, y+1, z, topper)
+	}
 }
 
 // plantSurvives is the plant's placement rule on the block below.
