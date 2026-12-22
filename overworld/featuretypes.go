@@ -704,9 +704,9 @@ func (f *searchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 	if !ok {
 		order, _ = searchOrder("+y")
 	}
-	// BDS stages the placements and keeps them only once the required
-	// count is reached; vanilla always requires one, so the first success
-	// is kept directly.
+	// As in BDS the placements are kept only once the required count is
+	// reached; a search that fails leaves nothing behind.
+	start := w.stage()
 	origin := [3]int32{x, y, z}
 	got := int32(0)
 	var pos [3]int32
@@ -721,6 +721,7 @@ func (f *searchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 				pos[order[2][0]] = origin[order[2][0]] + v2
 				if _, ok := f.feat.place(w, pos[0], pos[1], pos[2], r); ok {
 					if got++; got >= f.required {
+						w.commit()
 						return blockPos{x, y, z}, true
 					}
 				}
@@ -736,6 +737,7 @@ func (f *searchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 			break
 		}
 	}
+	w.undo(start)
 	return blockPos{}, false
 }
 

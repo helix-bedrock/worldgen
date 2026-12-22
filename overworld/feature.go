@@ -531,6 +531,10 @@ type featureWorld struct {
 	lastOvZ  int32
 	lastOv   *overlayChunk
 	lastOvOK bool
+	// stages counts the open stages (see stage), staged what their writes
+	// replaced.
+	stages int
+	staged []stagedWrite
 	// trace, for Explain, records the writes to one position.
 	trace *featureTrace
 	// live, set by PlaceFeature, is the running world read in place of the
@@ -694,6 +698,7 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 	}
 	oi := int(y-MinY)<<8 | int(z&15)<<4 | int(x&15)
 	oc := w.overlayAt(x>>4, z>>4, true)
+	w.keep(oc, x, z, int32(oi))
 	oc.set[oi>>6] |= 1 << (oi & 63)
 	oc.blocks[oi] = b
 	oc.water[oi>>6] &^= 1 << (oi & 63)
@@ -716,6 +721,7 @@ func (w *featureWorld) setWet(x, y, z int32) {
 	}
 	oi := int(y-MinY)<<8 | int(z&15)<<4 | int(x&15)
 	if oc := w.overlayAt(x>>4, z>>4, false); oc != nil && oc.set[oi>>6]&(1<<(oi&63)) != 0 {
+		w.keep(oc, x, z, int32(oi))
 		oc.water[oi>>6] |= 1 << (oi & 63)
 	}
 	if w.live != nil {
