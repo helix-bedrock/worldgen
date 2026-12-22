@@ -63,7 +63,8 @@ const (
 	distAboveTopSolid
 	// distMolang is any other Molang expression (axis.expr), such as the
 	// mangrove swamp's math.max(query.above_top_solid(...),
-	// query.heightmap(...) - 4). Its value is the absolute coordinate.
+	// query.heightmap(...) - 4) or the eyeblossoms' math.random(-8, 8). Its
+	// value is an offset from the chunk's corner, and from 0 for y.
 	distMolang
 )
 
@@ -296,7 +297,7 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 		good := true
 		for i, a := range []json.RawMessage{r.Distribution.X, r.Distribution.Y, r.Distribution.Z} {
 			var ok bool
-			if rule.axes[i], ok = parseScatterAxis(a, i == 1); !ok {
+			if rule.axes[i], ok = parseScatterAxis(a, true); !ok {
 				good = false
 			}
 		}
@@ -385,8 +386,8 @@ type rawAxisDistribution struct {
 }
 
 // parseAxis reads one distribution axis. expr allows any other Molang
-// expression (distMolang); only the y axis gets that, since vanilla data
-// uses it only there and the x and z forms are not checked against BDS.
+// expression (distMolang), as the axes of a feature rule do (the eyeblossoms
+// have x and z of math.random(-8, 8)).
 func parseAxis(raw json.RawMessage, expr bool) (axis, bool) {
 	if v, ok := constInt(raw); ok {
 		return axis{kind: distConstant, min: v, max: v}, true
@@ -1287,7 +1288,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 				slow := r.axes[0].molang() || r.axes[1].molang() || r.axes[2].molang()
 				// env is the Molang environment of distMolang axes.
 				env := molangEnv{originX: float32(base[0]), originY: float32(base[1]), originZ: float32(base[2]),
-					heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid}
+					heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid, random: w.pop.Float}
 				for i := n - 1; i >= 0; i-- {
 					var pos [3]int32
 					idx := uint32(i)
@@ -1299,7 +1300,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 							pos[a] = w.aboveTopSolid(world[0], world[2])
 						case distMolang:
 							env.worldX, env.worldY, env.worldZ = float32(world[0]), float32(world[1]), float32(world[2])
-							pos[a] = int32(math.Round(float64(r.axes[a].expr.eval(&env))))
+							pos[a] = base[a] + int32(math.Round(float64(r.axes[a].expr.eval(&env))))
 						default:
 							pos[a] = base[a] + r.axes[a].draw(&idx, &rule)
 						}
@@ -1308,7 +1309,9 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 						}
 					}
 					if !single {
-						if pos[1] < MinY || pos[1] >= MaxY || origin.Biome(int(pos[0]&15), int(pos[1]), int(pos[2]&15)) != b {
+						// A try can lie outside the chunk (eyeblossoms); as in BDS
+						// the biome there counts, not the chunk's own.
+						if pos[1] < MinY || pos[1] >= MaxY || w.biome(pos[0], pos[1], pos[2]) != b {
 							continue
 						}
 					}
