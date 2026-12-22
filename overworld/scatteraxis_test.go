@@ -40,6 +40,9 @@ func TestScatterGridAxis(t *testing.T) {
 	if _, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [1, -1]}`)); ok {
 		t.Error("an extent that ends before it starts parsed")
 	}
+	if _, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [-2147483648, 2147483647]}`)); ok {
+		t.Error("an extent with no size parsed")
+	}
 }
 
 // An inverse gaussian too narrow to draw from picks one of its two ends.

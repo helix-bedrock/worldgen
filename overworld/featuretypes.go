@@ -576,6 +576,10 @@ func parseScatterAxis(raw json.RawMessage) (scatterAxis, bool) {
 	if json.Unmarshal(raw, &g) != nil || len(g.Extent) != 2 || g.Extent[0] > g.Extent[1] {
 		return scatterAxis{}, false
 	}
+	// The whole int32 range has no size an int32 can hold: draw would divide by 0.
+	if uint32(g.Extent[1]-g.Extent[0]) == math.MaxUint32 {
+		return scatterAxis{}, false
+	}
 	jitter := g.Distribution == "jittered_grid"
 	if !jitter && g.Distribution != "fixed_grid" {
 		return scatterAxis{}, false
