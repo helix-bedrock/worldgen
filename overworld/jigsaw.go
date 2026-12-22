@@ -613,6 +613,8 @@ func (o *Overworld) villageFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 					for range chestsInChunk(p, ox, oz) {
 						r.Uint32()
 					}
+					bb := p.BB
+					o.joinIn(w, structure.NewBox(max(bb.X0-1, ox*16), bb.Y0-1, max(bb.Z0-1, oz*16), min(bb.X1+1, ox*16+15), bb.Y1+1, min(bb.Z1+1, oz*16+15)))
 					if !p.Element.TerrainMatching {
 						o.foundationFill(w, p, ox, oz, r)
 					}
@@ -629,10 +631,15 @@ func (o *Overworld) villageFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 					r = rand.NewMT(pop)
 				}
 				f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], r)
+				at := p.Pos
+				o.joinIn(w, structure.NewBox(at[0]-pileReach, at[1]-pileReach, at[2]-pileReach, at[0]+pileReach, at[1]+pileReach, at[2]+pileReach))
 			}
 		}
 	}
 }
+
+// pileReach is how far from its middle a village feature can touch a fence.
+const pileReach = 4
 
 // PieceInfo describes one placed jigsaw piece, for tools.
 type PieceInfo struct {

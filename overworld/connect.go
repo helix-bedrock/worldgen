@@ -38,7 +38,7 @@ func joinKindOf(name string) uint8 {
 // the corner of every stair and the sides of redstone wire in chunk (cx, cz). BDS sets them when a structure template is placed: it
 // recomputes the connections in the template's box and the ring of blocks
 // around it, so blocks from later pieces join earlier ones.
-// Features never trigger it, so a fence does not join a tree or plant
+// Rule features never trigger it (village features do, see joinIn), so a fence does not join a tree or plant
 // decorated next to it. connectBlocks reads every neighbour from near, the
 // chunk's terrain with its structures and without features (nil: air).
 // Fences join fences of their kind, fence gates along their wall and
@@ -67,19 +67,56 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 			c.Blocks[i] = uint16(o.joinWire(n.at, id, x, y, z))
 			continue
 		}
-		nid := id
-		for _, side := range joinSides() {
-			nb := n.at(x+side.dx, y, z+side.dz)
-			join := o.faceSturdy(nb, side.facing)
-			if kind == joinFence {
-				join = join || o.gateAccepts(nb, side.dx != 0) || (o.isFence(nb) && o.netherFence(nb) == o.netherFence(id))
-			} else {
-				join = join || int(nb) < len(o.joinKind) && o.joinKind[nb] == joinPane
-			}
-			nid = o.withProp(nid, "minecraft:connection_"+side.name, join)
+		if n.at(x, y, z) != id {
+			// A later village piece joined it to a village feature.
+			continue
 		}
-		if nid != id {
+		if nid := o.joinThin(n.at, id, x, y, z); nid != id {
 			c.Blocks[i] = uint16(nid)
+		}
+	}
+}
+
+// joinThin is fence, pane or iron bar id at (x, y, z) joined to the blocks
+// around it.
+func (o *Overworld) joinThin(at func(x, y, z int32) uint32, id uint32, x, y, z int32) uint32 {
+	nid := id
+	for _, side := range joinSides() {
+		nb := at(x+side.dx, y, z+side.dz)
+		join := o.faceSturdy(nb, side.facing)
+		if o.joinKind[id] == joinFence {
+			join = join || o.gateAccepts(nb, side.dx != 0) || (o.isFence(nb) && o.netherFence(nb) == o.netherFence(id))
+		} else {
+			join = join || int(nb) < len(o.joinKind) && o.joinKind[nb] == joinPane
+		}
+		nid = o.withProp(nid, "minecraft:connection_"+side.name, join)
+	}
+	return nid
+}
+
+// joinIn joins the fences, panes and iron bars in box to the world as it is
+// now. BDS does so in and around a village piece when it places it, so they
+// join the features and foundations of the pieces before it, and around the
+// blocks of a village feature.
+func (o *Overworld) joinIn(w *featureWorld, box structure.Box) {
+	at := func(x, y, z int32) uint32 {
+		b, ok := w.block(x, y, z)
+		if !ok {
+			return o.ids.air
+		}
+		return b
+	}
+	for y := max(box.Y0, MinY); y <= min(box.Y1, MaxY-1); y++ {
+		for z := box.Z0; z <= box.Z1; z++ {
+			for x := box.X0; x <= box.X1; x++ {
+				b := at(x, y, z)
+				if int(b) >= len(o.joinKind) || o.joinKind[b] != joinFence && o.joinKind[b] != joinPane {
+					continue
+				}
+				if nid := o.joinThin(at, b, x, y, z); nid != b {
+					w.set(x, y, z, nid)
+				}
+			}
 		}
 	}
 }
