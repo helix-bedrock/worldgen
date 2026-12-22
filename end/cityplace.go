@@ -101,8 +101,9 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		return
 	}
 	conv := e.st.TemplateStates(jt, p.rot)
+	corners := e.st.StairCorners(jt, p.rot)
 	var markers []cityMarker
-	for _, tb := range jt.Template.Blocks {
+	for i, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		rp := structure.RotatePos(tb.Pos, p.rot)
 		pos := [3]int32{p.pos[0] + rp[0], p.pos[1] + rp[1], p.pos[2] + rp[2]}
@@ -125,6 +126,9 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		cs := conv[tb.State]
 		if !cs.OK || (!p.overwrite && cs.ID == e.ids.air) || !box.Contains(pos) {
 			continue
+		}
+		if corner, ok := corners[i]; ok {
+			cs.ID = structure.WithCorner(e.reg, cs.ID, corner)
 		}
 		be := e.st.BlockEntityFor(cs.ID, st.Name, pos[0], pos[1], pos[2])
 		switch be[nbtkey.ID] {
