@@ -509,7 +509,8 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			// Walls: the raised centre post.
 			setProp(props, statename.WallPostBit, v == "true")
 		case "persistent":
-			setProp(props, statename.PersistentBit, v == "true")
+			// BDS does not keep it: template leaves may decay.
+			setProp(props, statename.PersistentBit, false)
 		case "attachment":
 			// Bells.
 			switch v {
