@@ -79,10 +79,13 @@ func build(children []*node) *node {
 	return branch(out)
 }
 
+// centerSum is the sum of the centres of n's axes, signed: the order of the nodes of one
+// branch, and so which of two boxes at the same distance is met first (matches BDS; Java
+// adds up the absolute centres).
 func centerSum(n *node) int64 {
 	var s int64
 	for _, p := range n.space {
-		s += abs64(center(p))
+		s += center(p)
 	}
 	return s
 }
