@@ -277,9 +277,10 @@ func (p *molangParser) ternary() (molang, error) {
 	return molangCond{c, a, b}, nil
 }
 
-// molangLevels are the binary operators by precedence, loosest first.
+// molangLevels are the binary operators by precedence, loosest first. Division binds tighter
+// than multiplication, as in BDS: a * b / c is a * (b / c), which rounds differently.
 func molangLevels() [][]string {
-	return [][]string{{"||"}, {"&&"}, {"==", "!="}, {"<=", ">=", "<", ">"}, {"+", "-"}, {"*", "/"}}
+	return [][]string{{"||"}, {"&&"}, {"==", "!="}, {"<=", ">=", "<", ">"}, {"+", "-"}, {"*"}, {"/"}}
 }
 
 func (p *molangParser) binary(level int) (molang, error) {
