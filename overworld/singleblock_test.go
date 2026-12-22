@@ -119,3 +119,25 @@ func TestSingleBlockAttach(t *testing.T) {
 		}
 	}
 }
+
+// Every block of a weighted list is judged by its own rules and turned by itself, and weights
+// need not be whole numbers.
+func TestSingleBlockWeighted(t *testing.T) {
+	o := newConfigured(t, nil)
+	grass := map[[3]int32]string{{0, -1, 0}: blockname.GrassBlock, {-1, 0, 0}: blockname.JungleLog}
+	stone := map[[3]int32]string{{0, -1, 0}: blockname.Stone, {-1, 0, 0}: blockname.JungleLog}
+	const plants = `{"places_block":[{"block":"minecraft:cocoa","weight":0.1},{"block":"minecraft:fern","weight":1.5}],"enforce_survivability_rules":true}`
+	if p, ok := placeAlone(t, o, singleBlock, plants, grass); !ok || o.blockName(p.Block) != blockname.Fern {
+		t.Errorf("on grass: placed %v, %s", ok, o.blockName(p.Block))
+	}
+	if _, ok := placeAlone(t, o, singleBlock, plants, stone); ok {
+		t.Error("a fern stands on stone")
+	}
+	const pods = `{"places_block":[{"block":"minecraft:stone","weight":0.1},{"block":"minecraft:cocoa","weight":1.5}],
+		"may_attach_to":{"min_sides_must_attach":1,"sides":"minecraft:jungle_log"}}`
+	p, ok := placeAlone(t, o, singleBlock, pods, grass)
+	st, _ := o.reg.State(p.Block)
+	if d, _ := st.Props[statename.Direction].(int32); !ok || st.Name != blockname.Cocoa || d != 1 {
+		t.Errorf("cocoa on a west log: placed %v %s, direction %d", ok, st.Name, d)
+	}
+}

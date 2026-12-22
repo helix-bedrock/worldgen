@@ -863,17 +863,8 @@ func (m blockMatcher) union(n blockMatcher) blockMatcher {
 
 // singleBlockFeature places one block if its attachment rules allow it.
 type singleBlockFeature struct {
-	block uint32
-	// soil is set when the block must stand on soil: a plant with
-	// enforce_placement_rules or enforce_survivability_rules.
-	soil bool
-	sand bool
-	// tall is set for a two-block plant placed with
-	// enforce_placement_rules: BDS also wants air or water right above it.
-	tall bool
-	// hangs is set for blocks that need a sturdy block above (spore
-	// blossom).
-	hangs bool
+	// choices are the blocks of places_block, one of them for a single name.
+	choices []blockChoice
 	// mayReplace is what the placed block may take the place of; empty is
 	// any block.
 	mayReplace blockMatcher
@@ -889,9 +880,6 @@ type singleBlockFeature struct {
 	// neighbour without a list matches; one above, below or diagonal that
 	// does not match fails the placement.
 	attach [10]blockMatcher
-	// rotated holds the block turned to each direction 0-3 when it auto
-	// rotates toward the side it attaches to (cocoa).
-	rotated []uint32
 	// deny is may_not_attach_to per neighbour, in the order BDS tests them:
 	// above, below, the four same-y diagonals, then north, east, south and
 	// west. Each holds the neighbour's own list joined with "all" (and
@@ -899,9 +887,27 @@ type singleBlockFeature struct {
 	deny [10]blockMatcher
 	// hasDeny is set when the feature has may_not_attach_to.
 	hasDeny bool
-	// choices is set when places_block is a weighted list of more than one
-	// block.
-	choices []weightedBlock
+}
+
+// blockChoice is one block of a single_block_feature with its weight and the
+// rules it is placed by.
+type blockChoice struct {
+	block uint32
+	// weight is its share of the draw.
+	weight float32
+	// soil is set when the block must stand on soil: a plant with
+	// enforce_placement_rules or enforce_survivability_rules.
+	soil bool
+	sand bool
+	// tall is set for a two-block plant placed with
+	// enforce_placement_rules: BDS also wants air or water right above it.
+	tall bool
+	// hangs is set for blocks that need a sturdy block above (spore
+	// blossom).
+	hangs bool
+	// rotated holds the block turned to each direction 0-3 when it auto
+	// rotates toward the side it attaches to (cocoa).
+	rotated []uint32
 }
 
 // rawSingleBlock is the JSON of a minecraft:single_block_feature.
@@ -989,7 +995,7 @@ func (f *singleBlockFeature) denied(w *featureWorld, x, y, z int32) bool {
 // rawWeightedBlock is one entry of a weighted places_block list.
 type rawWeightedBlock struct {
 	Block  biome.Block `json:"block"`
-	Weight int32       `json:"weight"`
+	Weight float32     `json:"weight"`
 }
 
 // parseAttachSide reads one side of may_attach_to: a block descriptor or a
@@ -1011,42 +1017,20 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 		return nil, err
 	}
 	var b biome.Block
-	var choices []weightedBlock
-	if err := json.Unmarshal(r.Places, &b); err != nil {
-		var list []rawWeightedBlock
-		if json.Unmarshal(r.Places, &list) != nil || len(list) == 0 {
-			return nil, nil //nolint:nilerr // skipped, not an error
-		}
-		for _, e := range list {
-			id, ok := o.lookupBlock(e.Block)
-			if !ok {
-				return nil, nil
-			}
-			choices = append(choices, weightedBlock{id, float32(e.Weight)})
-		}
-		b = list[0].Block
+	list := make([]rawWeightedBlock, 1)
+	if err := json.Unmarshal(r.Places, &b); err == nil {
+		list[0] = rawWeightedBlock{Block: b, Weight: 1}
+	} else if json.Unmarshal(r.Places, &list) != nil || len(list) == 0 {
+		return nil, nil //nolint:nilerr // skipped, not an error
 	}
-	id, ok := o.lookupBlock(b)
-	if !ok {
-		return nil, nil
-	}
-	f := &singleBlockFeature{block: id, mayReplace: parseMatcher(r.MayReplace), overOnly: r.Placement}
-	if len(choices) > 1 {
-		f.choices = choices
-	}
-	if r.Placement || r.Survive {
-		// Use the resolved name: data files may use old names (tallgrass).
-		switch name := o.blockName(id); {
-		case name == blockname.Deadbush, name == blockname.ShortDryGrass, name == blockname.TallDryGrass:
-			// Dry grass takes the dead bush's ground (ShortDryGrassBlock's
-			// mayPlaceOn).
-			f.sand = true
-		case soilPlants[name]:
-			f.soil = true
-			f.tall = r.Placement && doublePlants[name]
-		case name == blockname.SporeBlossom:
-			f.hangs = true
+	f := &singleBlockFeature{mayReplace: parseMatcher(r.MayReplace), overOnly: r.Placement}
+	rotate := r.Attach != nil && (r.Attach.Rotate == nil || *r.Attach.Rotate)
+	for _, e := range list {
+		c, ok := o.resolveChoice(e, r.Placement, r.Survive, rotate)
+		if !ok {
+			return nil, nil
 		}
+		f.choices = append(f.choices, c)
 	}
 	if r.Deny != nil {
 		f.hasDeny, f.deny = true, r.Deny.lists()
@@ -1055,25 +1039,51 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 		f.hasAttach = true
 		f.minAttach = r.Attach.Min
 		f.attach = r.Attach.lists()
-		if r.Attach.Rotate == nil || *r.Attach.Rotate {
-			if _, ok := b.States[statename.Direction]; ok || o.hasState(b.Name, statename.Direction) {
-				for d := range 4 {
-					st := map[string]any{}
-					for k, v := range b.States {
-						st[k] = v
-					}
-					st[statename.Direction] = float64(d)
-					id, ok := o.reg.Lookup(b.Name, st)
-					if !ok {
-						f.rotated = nil
-						break
-					}
-					f.rotated = append(f.rotated, id)
-				}
-			}
-		}
 	}
 	return f, nil
+}
+
+// resolveChoice resolves one block of a places_block list: the rules it is
+// placed by with enforce_placement_rules (placement) or
+// enforce_survivability_rules (survive), and its turned states with
+// auto_rotate (rotate). It reports false for an unknown block.
+func (o *Overworld) resolveChoice(e rawWeightedBlock, placement, survive, rotate bool) (blockChoice, bool) {
+	id, ok := o.lookupBlock(e.Block)
+	if !ok {
+		return blockChoice{}, false
+	}
+	c := blockChoice{block: id, weight: e.Weight}
+	if placement || survive {
+		// Use the resolved name: data files may use old names (tallgrass).
+		switch name := o.blockName(id); {
+		case name == blockname.Deadbush, name == blockname.ShortDryGrass, name == blockname.TallDryGrass:
+			// Dry grass takes the dead bush's ground (ShortDryGrassBlock's
+			// mayPlaceOn).
+			c.sand = true
+		case soilPlants[name]:
+			c.soil = true
+			c.tall = placement && doublePlants[name]
+		case name == blockname.SporeBlossom:
+			c.hangs = true
+		}
+	}
+	if _, ok := e.Block.States[statename.Direction]; !rotate || !ok && !o.hasState(e.Block.Name, statename.Direction) {
+		return c, true
+	}
+	for d := range 4 {
+		st := map[string]any{}
+		for k, v := range e.Block.States {
+			st[k] = v
+		}
+		st[statename.Direction] = float64(d)
+		id, ok := o.reg.Lookup(e.Block.Name, st)
+		if !ok {
+			c.rotated = nil
+			break
+		}
+		c.rotated = append(c.rotated, id)
+	}
+	return c, true
 }
 
 // doublePlants are the two-block plants: their placement rule also needs
@@ -1144,24 +1154,9 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 		return blockPos{}, false
 	}
 	// BDS picks the block from its places_block list with one draw, even
-	// when the list has a single entry (: nextInt of the summed
-	// weights, before the attach and replace checks).
-	block := f.block
-	if f.choices == nil {
-		r.Uint32()
-	} else {
-		var total int32
-		for _, c := range f.choices {
-			total += int32(c.weight)
-		}
-		v := r.IntN(total)
-		for _, c := range f.choices {
-			if v -= int32(c.weight); v < 0 {
-				block = c.block
-				break
-			}
-		}
-	}
+	// when the list has a single entry, before the attach and replace checks.
+	c := pickWeighted(r, f.choices, func(c blockChoice) float32 { return c.weight })
+	block := c.block
 	cur, ok := w.block(x, y, z)
 	if !ok {
 		return blockPos{}, false
@@ -1169,25 +1164,25 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 	if !f.mayReplace.empty() && !f.mayReplace.match(w.o, cur) || f.overOnly && !w.o.placedOver(cur) {
 		return blockPos{}, false
 	}
-	if f.soil || f.sand {
+	if c.soil || c.sand {
 		below, ok := w.block(x, y-1, z)
 		if !ok {
 			return blockPos{}, false
 		}
-		if f.soil && !w.o.hasBlockTag(below, "dirt") {
+		if c.soil && !w.o.hasBlockTag(below, "dirt") {
 			return blockPos{}, false
 		}
-		if f.sand && !w.o.deadBushSoil(below) {
+		if c.sand && !w.o.deadBushSoil(below) {
 			return blockPos{}, false
 		}
 	}
-	if f.tall {
+	if c.tall {
 		above, ok := w.block(x, y+1, z)
 		if !ok || (above != w.o.ids.air && above != w.o.ids.water && above != w.o.ids.flowingWater) {
 			return blockPos{}, false
 		}
 	}
-	if f.hangs {
+	if c.hangs {
 		if above, ok := w.block(x, y+1, z); !ok || !w.o.sturdyFace(above, faceDown) {
 			return blockPos{}, false
 		}
@@ -1209,8 +1204,8 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 			n++
 			// Each attached side turns the block to it, so the last one stays.
 			// Direction 0 has the support at z+1 (south), 1 at x-1, 2 at z-1.
-			if len(f.rotated) == 4 {
-				block = f.rotated[(i-firstSide+2)&3]
+			if len(c.rotated) == 4 {
+				block = c.rotated[(i-firstSide+2)&3]
 			}
 		}
 		if n < f.minAttach {
