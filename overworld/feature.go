@@ -1245,7 +1245,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 	w.traceStep("village features")
 	o.villageFeatures(w, ox, oz, pop)
 	w.traceStep("structure features")
-	o.dataJigsawFeatures(w, ox, oz, pop)
+	o.dataJigsawFeatures(w, ox, oz)
 	// Rule features may write into an abandoned camp's cells, its air
 	// included, like BDS (a bamboo stalk in a camp's air stays).
 	bs := origin.biomeList

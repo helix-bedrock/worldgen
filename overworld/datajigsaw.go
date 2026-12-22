@@ -1012,23 +1012,14 @@ func (o *Overworld) NearestDataJigsaw(kind string, x, z, maxRegions int32) (Scat
 
 // dataJigsawFeatures places the features of the data-driven structures'
 // feature pieces standing in chunk (ox, oz), such as an abandoned camp's
-// trees. BDS runs structure pieces after reseeding the chunk's population
-// random (before postProcessStructures),
-// and a feature piece places its feature at its own position with that
-// random, as cityFeatures does.
+// trees, each at its own position with a random seeded from that position
+// alone: neither the world seed nor the chunk counts (matches BDS).
 // BDS fills no ground under the pieces of these structures, unlike a village's.
 // The trees may grow into the air of a template: a snowy taiga tent's
 // spruce stands in its own tent's cells.
-// VERIFY: read from the named 1.21.3 build; the old structures run first
-// with the same random and are taken to draw nothing in a camp's chunk.
-// Against BDS the trees stand on the right spots, but their heights differ:
-// BDS hands these structures the chunk's own random (see
-// structure.Lib.ChunkLootRandom), and how a tree draws from it is unknown.
-// BDS also leaves out one of camp (-844, 2222)'s three trees.
-func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32) {
+func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32) {
+	var r rand.MT
 	for _, d := range o.dataJigsaws {
-		// BDS reseeds the random for each structure type.
-		var r *rand.MT
 		d.near(o, ox, oz, func(s *djStructure) {
 			for _, p := range s.pieces {
 				if p.Element.Feature == "" {
@@ -1041,10 +1032,8 @@ func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32
 				if !ok {
 					continue
 				}
-				if r == nil {
-					r = rand.NewMT(pop)
-				}
-				f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], r)
+				r.Seed(uint32(rand.RuleSeed(p.Pos[0], p.Pos[1], p.Pos[2])))
+				f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], &r)
 			}
 		})
 	}
