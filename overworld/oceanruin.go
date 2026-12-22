@@ -530,13 +530,15 @@ func (o *Overworld) placeRuins(cx, cz int32, c *Chunk, raw func(cx, cz int32) *P
 	})
 }
 
-// ruinY is a piece's bottom y: the height map at its corner,
+// ruinY is a piece's bottom y: the height map at its corner (water counts),
 // moved down to the lowest floor under the piece when that floor is more
-// than 3 below and most columns are that deep, then one lower.
-func (o *Overworld) ruinY(p ruinPiece, area structure.Box, raw func(cx, cz int32) *PackedChunk) int32 {
+// than 3 below and most columns are that deep, then one lower. The floors are
+// read from the world as it is, so in the chunk b builds a piece can stand on
+// an earlier one; b is nil for the undecorated terrain.
+func (o *Overworld) ruinY(p ruinPiece, area structure.Box, raw func(cx, cz int32) *PackedChunk, b *scBuild) int32 {
 	h := int32(MinY)
 	for y := MaxY - 1; y >= MinY; y-- {
-		if s := o.rawBlock(raw, p.x, int32(y), p.z); s != o.ids.air && o.reg.LightDampening(s) >= fullLightDampening {
+		if s := o.rawBlock(raw, p.x, int32(y), p.z); s != o.ids.air {
 			h = int32(y + 1)
 			break
 		}
@@ -546,7 +548,12 @@ func (o *Overworld) ruinY(p ruinPiece, area structure.Box, raw func(cx, cz int32
 		for z := area.Z0; z <= area.Z1; z++ {
 			y := h - 1
 			for y > MinY+1 {
-				s := o.rawBlock(raw, x, y, z)
+				var s uint32
+				if at := [3]int32{x, y, z}; b != nil && b.cbox.Contains(at) {
+					s = b.c.Block(int(x&15), int(y), int(z&15))
+				} else {
+					s = o.rawBlock(raw, x, y, z)
+				}
 				if s != o.ids.air && s != o.ids.water && s != o.ids.flowingWater {
 					break
 				}
@@ -572,7 +579,7 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 	if jt == nil || !area.Intersects(b.cbox) {
 		return
 	}
-	y0 := o.ruinY(p, area, raw)
+	y0 := o.ruinY(p, area, raw, b)
 	conv := o.st.TemplateStates(jt, p.rot)
 	// Integrity draws one float per placed template block, inside the chunk
 	// or not, from a random seeded with the chunk's population seed.
@@ -603,7 +610,8 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 		id, name := cs.ID, o.blockName(cs.ID)
 		below := pos[1] < SeaLevel
 		if id == o.ids.air && below {
-			id, name = o.ids.water, blockname.Water
+			// Air leaves the ground and the water under the sea alone.
+			continue
 		}
 		if !b.setWorld(pos[0], pos[1], pos[2], id) {
 			continue
@@ -695,7 +703,7 @@ func (o *Overworld) NearestOceanRuin(x, z int32, maxRegions int32) (Scattered, b
 		if cfg.warm {
 			kind = "ocean_ruin_warm"
 		}
-		return Scattered{Kind: kind, X: p.x, Y: o.ruinY(p, area, raw.get), Z: p.z}, true
+		return Scattered{Kind: kind, X: p.x, Y: o.ruinY(p, area, raw.get, nil), Z: p.z}, true
 	}
 	return Scattered{}, false
 }

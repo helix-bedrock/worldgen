@@ -151,7 +151,7 @@ func (o *Overworld) locateKind(name string) (locateKind, bool) {
 				return structure.Located{}, false
 			}
 			l := centre(cx, cz)
-			l.Y = o.ruinY(p, area, raw())
+			l.Y = o.ruinY(p, area, raw(), nil)
 			return l, true
 		}, false}, true
 	case "minecraft:pillager_outpost":
