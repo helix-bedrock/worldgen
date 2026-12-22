@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemtable"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -88,6 +89,10 @@ type rawFeatureHeader struct {
 // implements.
 func (o *Overworld) loadFeatures(fsys fs.FS, dir string, packs []fs.FS) (*featureSet, error) {
 	set := &featureSet{byID: map[string]placer{}}
+	var err error
+	if o.placedOverTypes, err = replaceableBlocks(); err != nil {
+		return nil, err
+	}
 	if err := o.readFeatures(set, fsys, dir, false); err != nil {
 		return nil, err
 	}
@@ -868,9 +873,14 @@ type singleBlockFeature struct {
 	tall bool
 	// hangs is set for blocks that need a sturdy block above (spore
 	// blossom).
-	hangs      bool
+	hangs bool
+	// mayReplace is what the placed block may take the place of; empty is
+	// any block.
 	mayReplace blockMatcher
-	minAttach  int
+	// overOnly is set with enforce_placement_rules: the block there must
+	// also be one a placed block replaces (see Overworld.placedOver).
+	overOnly  bool
+	minAttach int
 	// hasAttach is set when the feature has may_attach_to.
 	hasAttach bool
 	// sides: 0 top, 1 bottom, 2 north (-z), 3 south (+z), 4 west (-x), 5 east (+x)
@@ -1028,7 +1038,7 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 	if !ok {
 		return nil, nil
 	}
-	f := &singleBlockFeature{block: id, mayReplace: parseMatcher(r.MayReplace)}
+	f := &singleBlockFeature{block: id, mayReplace: parseMatcher(r.MayReplace), overOnly: r.Placement}
 	if len(choices) > 1 {
 		f.choices = choices
 	}
@@ -1109,6 +1119,41 @@ cactus_flower short_dry_grass tall_dry_grass red_shrub`) {
 	return set
 }
 
+// fullSnowHeight is the height state of a snow layer as high as a block.
+const fullSnowHeight = 7
+
+// placedOver reports whether a placed block takes the place of block b (air,
+// short grass, vines, snow below its full height...).
+func (o *Overworld) placedOver(b uint32) bool {
+	name := o.blockName(b)
+	if !o.placedOverTypes[name] {
+		return b == o.ids.air
+	}
+	if name != blockname.SnowLayer {
+		return true
+	}
+	st, ok := o.reg.State(b)
+	h, _ := st.Props[statename.Height].(int32)
+	return ok && h < fullSnowHeight
+}
+
+// replaceableBlocks reads helix-data's list of the block types a placed block
+// replaces.
+func replaceableBlocks() (map[string]bool, error) {
+	var doc struct {
+		// Replaceable are the names of those block types.
+		Replaceable []string `json:"replaceable"`
+	}
+	if err := itemtable.Decode("break_place", &doc); err != nil {
+		return nil, fmt.Errorf("worldgen: replaceable blocks: %w", err)
+	}
+	set := make(map[string]bool, len(doc.Replaceable))
+	for _, n := range doc.Replaceable {
+		set[n] = true
+	}
+	return set, nil
+}
+
 func sideOffsets() [6][3]int32 {
 	return [6][3]int32{{0, 1, 0}, {0, -1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 }
@@ -1142,11 +1187,7 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 	if !ok {
 		return blockPos{}, false
 	}
-	if f.mayReplace.empty() {
-		if cur != w.o.ids.air {
-			return blockPos{}, false
-		}
-	} else if !f.mayReplace.match(w.o, cur) {
+	if !f.mayReplace.empty() && !f.mayReplace.match(w.o, cur) || f.overOnly && !w.o.placedOver(cur) {
 		return blockPos{}, false
 	}
 	if f.soil || f.sand {

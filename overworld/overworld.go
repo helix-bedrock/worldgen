@@ -252,6 +252,9 @@ type Overworld struct {
 	blockTags map[string][]string
 	// snowlogs are the plants snow settles into, by block name.
 	snowlogs map[string]bool
+	// placedOverTypes are the block types a placed block replaces (see
+	// placedOver).
+	placedOverTypes map[string]bool
 	// biomeTags are biome tags by biome ID.
 	biomeTags [][]string
 }
