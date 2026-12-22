@@ -585,20 +585,7 @@ func (o *Overworld) GenerateChunk(chunkX, chunkZ int32, c *Chunk) {
 // generateChunk is GenerateChunk; trace, when not nil, is called after
 // each step with its name (Explain).
 func (o *Overworld) generateChunk(chunkX, chunkZ int32, c *Chunk, trace func(step string)) {
-	var cols [gridXZ * gridXZ]column
-	for i := range gridXZ {
-		for k := range gridXZ {
-			cols[i*gridXZ+k] = o.column(chunkX*4+int32(i), chunkZ*4+int32(k))
-		}
-	}
-	clear(c.Water[:])
-	c.BlockEntities = c.BlockEntities[:0]
-	c.Entities = c.Entities[:0]
-	c.Ticks = c.Ticks[:0]
-	g := new(grids)
-	o.fillDensity(chunkX, chunkZ, &cols, g)
-	aq := newAquifer(o, chunkX, chunkZ)
-	o.fillBlocks(chunkX, chunkZ, g, aq, c)
+	aq := o.bareTerrain(chunkX, chunkZ, c)
 	traceStep(trace, "terrain (noise, aquifers, ore veins)")
 	mt := rand.NewMT(rand.ChunkSeed(chunkX, chunkZ))
 	if !o.skip.BedrockFloor {
@@ -625,6 +612,26 @@ func (o *Overworld) generateChunk(chunkX, chunkZ int32, c *Chunk, trace func(ste
 		o.canyons(c, aq, chunkX, chunkZ)
 	}
 	traceStep(trace, "canyons")
+}
+
+// bareTerrain fills c with the noise terrain of the chunk at (chunkX, chunkZ), before the bedrock
+// floor, the biome surface and the carvers, and returns the chunk's aquifers for those.
+func (o *Overworld) bareTerrain(chunkX, chunkZ int32, c *Chunk) *aquifer {
+	var cols [gridXZ * gridXZ]column
+	for i := range gridXZ {
+		for k := range gridXZ {
+			cols[i*gridXZ+k] = o.column(chunkX*4+int32(i), chunkZ*4+int32(k))
+		}
+	}
+	clear(c.Water[:])
+	c.BlockEntities = c.BlockEntities[:0]
+	c.Entities = c.Entities[:0]
+	c.Ticks = c.Ticks[:0]
+	g := new(grids)
+	o.fillDensity(chunkX, chunkZ, &cols, g)
+	aq := newAquifer(o, chunkX, chunkZ)
+	o.fillBlocks(chunkX, chunkZ, g, aq, c)
+	return aq
 }
 
 // bedrockFloorRange is the number of bedrock floor heights (2 to 5).

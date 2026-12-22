@@ -50,7 +50,7 @@ func (o *Overworld) StructuresIn(cx, cz int32, dst []structure.Extent) []structu
 	}
 	o.outpostAreas(a)
 	o.monumentsReach(cx, cz, func(m *monument) { a.add("minecraft:monument", m.pieces[0].bb) })
-	o.ruinAreasNear(a, raw)
+	o.ruinAreasNear(a)
 	o.shipAreas(a)
 	o.portalAreas(a)
 	o.cityAreas(a)
@@ -134,15 +134,17 @@ func treasureBox(cx, cz int32) structure.Box {
 	return structure.NewBox(cx*16+treasureBoxNear, 0, cz*16+treasureBoxNear, cx*16+treasureBoxFar, treasureBoxTop, cz*16+treasureBoxFar)
 }
 
-// outpostAreas adds the pillager outposts: the box around all pieces, at every height.
+// outpostAreas adds the pillager outposts: the box around all pieces, from sea level to the top
+// of the world.
 func (o *Overworld) outpostAreas(a *areas) {
 	o.startsNear(skOutpost, a, outpostReachChunks, o.outpostPick, func(sx, sz int32) {
 		var bb structure.Box
 		for i, pc := range o.outpostAt(sx, sz) {
-			b, jt := o.outpostBox(pc)
+			jt := o.st.Template(pc.path)
 			if jt == nil {
 				continue
 			}
+			b := turnedBox(jt.Template.Size, pc.x, pc.z, pc.rot, SeaLevel, MaxY)
 			if i == 0 {
 				bb = b
 			}
@@ -154,33 +156,43 @@ func (o *Overworld) outpostAreas(a *areas) {
 	})
 }
 
+// turnedBox is the box BDS keeps for a template of the given size turned rot at (x, z), from y0
+// to y1: a block larger sideways than the template.
+func turnedBox(size [3]int32, x, z int32, rot int, y0, y1 int32) structure.Box {
+	e := structure.RotatePos(size, rot)
+	return structure.NewBox(min(x, x+e[0]), y0, min(z, z+e[2]), max(x, x+e[0]), y1, max(z, z+e[2]))
+}
+
 // joinBoxes is the smallest box around a and b.
 func joinBoxes(a, b structure.Box) structure.Box {
 	return structure.NewBox(min(a.X0, b.X0), min(a.Y0, b.Y0), min(a.Z0, b.Z0), max(a.X1, b.X1), max(a.Y1, b.Y1), max(a.Z1, b.Z1))
 }
 
-// ruinAreasNear adds the ocean ruins. raw gives undecorated terrain.
-func (o *Overworld) ruinAreasNear(a *areas, raw func(cx, cz int32) *PackedChunk) {
+// ruinAreasNear adds the ocean ruins.
+func (o *Overworld) ruinAreasNear(a *areas) {
 	o.startsNear(skOceanRuin, a, ruinReachChunks, o.ruinPick, func(sx, sz int32) {
 		if len(o.ruinStart(sx, sz)) > 0 {
-			a.add("minecraft:ruins", o.ruinArea(sx, sz, raw))
+			a.add("minecraft:ruins", o.ruinArea(sx, sz))
 		}
 	})
 }
 
 // ruinArea is the box around all pieces of the ocean ruin starting in chunk (sx, sz). BDS lays
-// the pieces on the lowest floor of the start chunk's corners and middle and raises the box's
-// top by how much higher the highest of those is; a turned piece's box is a block larger
-// sideways than the piece.
-func (o *Overworld) ruinArea(sx, sz int32, raw func(cx, cz int32) *PackedChunk) structure.Box {
+// the pieces on the lowest floor of the start chunk's corners and middle, as it is before caves
+// and canyons cut into it, and raises the box's
+// top by how much higher the highest of those is.
+func (o *Overworld) ruinArea(sx, sz int32) structure.Box {
 	k := [2]int32{sx, sz}
 	if v, ok := o.ruinAreas.Load(k); ok {
 		bb, _ := v.(structure.Box)
 		return bb
 	}
+	ch := new(Chunk)
+	o.bareTerrain(sx, sz, ch)
+	bare := Pack(ch)
 	low, high := int32(MaxY), int32(MinY)
 	for _, c := range [...][2]int32{{0, 0}, {8, 8}, {0, 15}, {15, 0}, {15, 15}} {
-		h := o.topSolid(raw(sx, sz), sx*16+c[0], sz*16+c[1], false)
+		h := o.topSolid(bare, sx*16+c[0], sz*16+c[1], false)
 		low, high = min(low, h), max(high, h)
 	}
 	var bb structure.Box
@@ -189,9 +201,7 @@ func (o *Overworld) ruinArea(sx, sz int32, raw func(cx, cz int32) *PackedChunk) 
 		if jt == nil {
 			continue
 		}
-		size := jt.Template.Size
-		e := structure.RotatePos(size, pc.rot)
-		b := structure.NewBox(min(pc.x, pc.x+e[0]), low, min(pc.z, pc.z+e[2]), max(pc.x, pc.x+e[0]), low+size[1]-1, max(pc.z, pc.z+e[2]))
+		b := turnedBox(jt.Template.Size, pc.x, pc.z, pc.rot, low, low+jt.Template.Size[1]-1)
 		if i == 0 {
 			bb = b
 		}

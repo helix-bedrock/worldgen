@@ -1,6 +1,7 @@
 package overworld
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/helix-bedrock/worldgen/structure"
@@ -62,6 +63,46 @@ func TestStructuresIn(t *testing.T) {
 	}
 	if got := at(-229, 70, 90); got != "minecraft:village" {
 		t.Errorf("village: %q", got)
+	}
+}
+
+// TestStartBoxes checks the whole box of ocean ruins, strongholds and outposts against the ones BDS 1.26.70
+// keeps for this seed: the box shows which way a start is turned, its size, its pieces and its
+// height.
+func TestStartBoxes(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(236621124415672384, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []structure.Extent{
+		{Name: "minecraft:ruins", Box: structure.NewBox(-4034, 39, -2513, -3989, 55, -2471)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-3794, 39, -2561, -3749, 56, -2519)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-3728, 47, -2775, -3721, 54, -2769)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-3696, 53, -3200, -3690, 62, -3193)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-3155, 48, 1348, -3108, 68, 1387)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-3025, 47, 639, -3009, 64, 655)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-2744, 48, 3872, -2737, 54, 3878)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-2512, 47, 3888, -2506, 56, 3895)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-2176, 40, -887, -2169, 50, -881)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-2088, 39, -1104, -2081, 49, -1098)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-1824, 20, -2224, -1818, 59, -2217)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-1776, 46, -2464, -1770, 54, -2457)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-1768, 48, -1280, -1761, 59, -1274)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(-1520, 48, -1200, -1514, 60, -1193)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(424, 49, -160, 431, 60, -154)},
+		{Name: "minecraft:ruins", Box: structure.NewBox(640, 33, -183, 647, 55, -177)},
+		{Name: "minecraft:stronghold", Box: structure.NewBox(-306, -42, -883, -263, -24, -813)},
+		{Name: "minecraft:stronghold", Box: structure.NewBox(-4459, 3, -2109, -4336, 35, -1980)},
+		{Name: "minecraft:stronghold", Box: structure.NewBox(-1567, -12, 3979, -1455, 16, 4099)},
+		{Name: "minecraft:stronghold", Box: structure.NewBox(5407, 17, 5170, 5418, 29, 5200)},
+		{Name: "minecraft:pillager_outpost", Box: structure.NewBox(-3694, 63, 2929, -3653, 320, 2971)},
+		{Name: "minecraft:pillager_outpost", Box: structure.NewBox(-649, 63, 1881, -608, 320, 1921)},
+	} {
+		got := o.StructuresIn((c.Box.X0+c.Box.X1)>>5, (c.Box.Z0+c.Box.Z1)>>5, nil)
+		if !slices.Contains(got, c) {
+			t.Errorf("want %v, got %v", c, got)
+		}
 	}
 }
 
