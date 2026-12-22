@@ -280,6 +280,9 @@ func (o *Overworld) loadWaterPlantRules() error {
 		if fl.MaterialFlags&(materialBlocksMotion|materialLiquid) == materialBlocksMotion && !o.hasBlockTag(uint32(i), "leaves") {
 			o.waterPlant[i] |= motionFlag
 		}
+		if fl.MaterialFlags&materialBlocksMotion != 0 && fl.Properties&propertyCubeShaped != 0 {
+			o.waterPlant[i] |= holdsVine
+		}
 		cube := fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
 			fl.Properties&propertyCubeShaped != 0
 		if cube {

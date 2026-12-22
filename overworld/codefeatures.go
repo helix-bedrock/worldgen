@@ -393,6 +393,7 @@ const (
 	solidBlocking
 	solidFlag
 	motionFlag
+	holdsVine
 )
 
 // holds reports whether block b may hold the water plant bit on its top

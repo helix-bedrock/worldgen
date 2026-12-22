@@ -260,32 +260,7 @@ func (f *vinesFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockP
 // (their material blocks motion), so vines hang from tree canopies; plants,
 // liquids and thin blocks do not.
 func (o *Overworld) vineSupport(b uint32) bool {
-	if notCubeShaped(strings.TrimPrefix(o.blockName(b), "minecraft:")) {
-		return false
-	}
-	return o.fullBlock(b) || o.hasBlockTag(b, "leaves")
-}
-
-// notCubeShaped reports whether a block, named without its namespace, is one
-// of the block types BDS takes the cube-shaped flag from (1.26.70), so no vine
-// hangs on it: an abandoned camp's campfire and straw beds stay bare. The
-// thin blocks sturdyFace already refuses are not repeated here.
-func notCubeShaped(name string) bool {
-	if strings.HasSuffix(name, "_bed") || strings.HasSuffix(name, "_banner") || strings.HasSuffix(name, "_double_slab") ||
-		strings.HasSuffix(name, "anvil") || strings.HasSuffix(name, "_fungus") {
-		return true
-	}
-	switch name {
-	case "bed", "campfire", "soul_campfire", "ladder", "hopper", "enchanting_table", "end_rod", "flower_pot",
-		"scaffolding", "composter", "grindstone", "lectern", "bell", "stonecutter_block", "structure_block",
-		"ender_chest", "end_portal", "end_portal_frame", "end_gateway", "piston_arm_collision",
-		"sticky_piston_arm_collision", "moving_block", "snow_layer", "web", "vine", "glow_lichen", "fire",
-		"soul_fire", "redstone_wire", "unpowered_repeater", "powered_repeater", "unpowered_comparator",
-		"powered_comparator", "daylight_detector", "daylight_detector_inverted", "dragon_egg", "turtle_egg",
-		"conduit", "cocoa", "kelp", "seagrass", "reeds", "bamboo":
-		return true
-	}
-	return false
+	return int(b) < len(o.waterPlant) && o.waterPlant[b]&holdsVine != 0
 }
 
 // vinesTop is the vines feature's loop bound: the highest chunkHeight of
