@@ -30,18 +30,27 @@ type TerrainCache struct {
 // over 50% more memory.
 const cacheScale = 2
 
+// stageCount is how many chunks a TerrainCache keeps for each decoration phase when made
+// with a size of size. A phase's chunk is read again only while its neighbours are decorated, much sooner
+// than terrain is: loading a 32-chunk radius with a size of 1024, 768 of them are as fast as
+// 2048 and take 306 MB in place of 492; 512 were 10% slower.
+func stageCount(size int) int { return size * 3 / 4 }
+
 // NewTerrainCache returns a cache holding at most size chunks of terrain,
 // packed (see PackedChunk), and the placements of at most size origins.
 // Decorating a chunk reads the placements of the 16 origins around it, and
 // those depend on the origins of earlier phases around them, so the cache must
 // hold the ring of chunks being loaded around a player, or they are made again
-// and again. Each part keeps cacheScale times size entries for that wider ring.
+// and again. Each part keeps cacheScale times size entries for that wider ring, but for
+// the decoration phases, which keep stageCount.
 func NewTerrainCache(gen *Overworld, size int) *TerrainCache {
-	size = max(size, 64) * cacheScale
+	size = max(size, 64)
+	stage := stageCount(size)
+	size *= cacheScale
 	t := &TerrainCache{gen: gen, terrain: lru.New[*PackedChunk](size), structured: lru.New[*PackedChunk](size),
 		features: lru.New[*featureWrites](size)}
 	for i := range t.stages {
-		t.stages[i] = lru.New[*PackedChunk](size)
+		t.stages[i] = lru.New[*PackedChunk](stage)
 	}
 	return t
 }
