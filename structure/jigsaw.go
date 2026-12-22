@@ -131,10 +131,9 @@ func (p *Pool) Expanded() []*Element {
 
 // CappedPicks are the template blocks a piece's capped processors turn,
 // by block index: computed once per piece from the whole template, in an
-// order shuffled with a positional Xoroshiro at the piece's position.
-// VERIFY: Java's CappedProcessor; the random (BDS's
-// StructurePoolBlockPredicateCappedArcheologyBlockReplacement) is taken as
-// the world seed's positional Xoroshiro.
+// order shuffled with a Java random of the world seed at the piece's
+// position. Every processor shuffles the same way, so a second one goes on
+// where the first stopped (matches BDS).
 func (l *Lib) CappedPicks(p *Piece) map[int]CappedRule {
 	p.cappedOnce.Do(func() {
 		t := p.Template.Template
@@ -154,7 +153,9 @@ func (l *Lib) CappedPicks(p *Piece) map[int]CappedRule {
 		}
 		picks := map[int]CappedRule{}
 		for _, cr := range p.Element.Capped {
-			r := rand.NewPositional(rand.Seed128(l.seed)).At(p.Pos[0], p.Pos[1], p.Pos[2])
+			var r rand.Java
+			r.Seed(l.seed)
+			r.Seed(r.Long() ^ rand.BlockSeed(p.Pos[0], p.Pos[1], p.Pos[2]))
 			order := make([]int, len(t.Blocks))
 			for i := range order {
 				order[i] = i

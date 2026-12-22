@@ -27,6 +27,12 @@ func (j *Java) Float() float32 {
 	return float32(j.next(24)) / (1 << 24)
 }
 
+// Long returns 64 random bits (nextLong).
+func (j *Java) Long() int64 {
+	hi := int64(int32(j.next(32))) << 32
+	return hi + int64(int32(j.next(32)))
+}
+
 // BlockSeed is Java's Mth.getSeed for a block position, the seed of the
 // random a structure block rule draws from at that block.
 func BlockSeed(x, y, z int32) int64 {
