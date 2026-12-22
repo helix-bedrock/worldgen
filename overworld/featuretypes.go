@@ -1197,6 +1197,10 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 	if !f.mayReplace.empty() && !f.mayReplace.match(w.o, cur) || f.overOnly && !w.o.placedOver(cur) {
 		return blockPos{}, false
 	}
+	if f.overOnly && c.soil && (w.o.isWater(cur) || w.o.isLava(cur)) {
+		// A plant takes the place of air or grass, never of a liquid.
+		return blockPos{}, false
+	}
 	if c.soil || c.sand || c.nether {
 		below, ok := w.block(x, y-1, z)
 		if !ok {
