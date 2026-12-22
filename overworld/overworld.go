@@ -198,6 +198,9 @@ type Overworld struct {
 	outpostBiome []bool
 	outposts     sync.Map
 	// outpostTowers holds each outpost's watchtower box (structure.Box, its
+	// ruinAreas holds the boxes StructuresIn gives the ocean ruins, by start chunk
+	// (map[[2]int32]structure.Box).
+	ruinAreas sync.Map
 	// height set) by start chunk, for its spawn areas; an absent tower is
 	// stored as an empty box.
 	outpostTowers sync.Map
