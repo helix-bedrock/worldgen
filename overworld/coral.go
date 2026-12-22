@@ -189,6 +189,9 @@ func (b *coralBuild) put(p blockPos) { b.w.set(p[0], p[1], p[2], b.block) }
 // coral fan above counts, as it stands in water.
 func (b *coralBuild) underwater(p blockPos) bool {
 	o := b.w.o
+	if !b.inRegion(p) {
+		return false
+	}
 	above := b.at(up(p, 1))
 	if o.waterMaterial(above) {
 		return true
@@ -198,6 +201,12 @@ func (b *coralBuild) underwater(p blockPos) bool {
 		return true
 	}
 	return o.coralPlant(above)
+}
+
+// inRegion reports whether the blocks beside p are inside the region the
+// chunk is decorated in: BDS's check fails along the region's edge.
+func (b *coralBuild) inRegion(p blockPos) bool {
+	return b.w.inView(p[0]-1, p[2]-1) && b.w.inView(p[0]+1, p[2]+1)
 }
 
 func (b *coralBuild) solidBelow(p blockPos) bool {
