@@ -1,6 +1,10 @@
 package nether
 
 import (
+	"cmp"
+	"slices"
+
+	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 
@@ -56,24 +60,39 @@ var nbWeirdo = [4][4]int32{{0, 1, 3, 2}, {2, 3, 0, 1}, {0, 1, 2, 3}, {2, 3, 1, 0
 func (n *Nether) placeFortresses(cx, cz int32, c *Chunk) {
 	cbox := box{cx * 16, 0, cz * 16, cx*16 + 15, Height - 1, cz*16 + 15}
 	var b *nbBuild
-	for sx := cx - nbReach; sx <= cx+nbReach; sx++ {
-		for sz := cz - nbReach; sz <= cz+nbReach; sz++ {
-			f := n.fortressAt(sx, sz)
-			if f == nil || !f.bb.intersects(cbox) {
-				continue
-			}
-			if b == nil {
-				b = &nbBuild{n: n, c: c, cbox: cbox}
-				b.r.Seed(populationSeed(n.seed, cx, cz))
-			}
-			for _, p := range f.pieces {
-				if p.bb.intersects(cbox) {
-					b.p = p
-					b.build()
-				}
+	for _, s := range n.fortressStarts(cx, cz) {
+		f := n.fortressAt(s[0], s[1])
+		if f == nil || !f.bb.intersects(cbox) {
+			continue
+		}
+		if b == nil {
+			b = &nbBuild{n: n, c: c, cbox: cbox}
+			b.r.Seed(populationSeed(n.seed, cx, cz))
+		}
+		for _, p := range f.pieces {
+			if p.bb.intersects(cbox) {
+				b.p = p
+				b.build()
 			}
 		}
 	}
+}
+
+// fortressStarts are the chunks within nbReach of chunk (cx, cz) a fortress
+// may start in, one at most per grid region, by x, then z.
+func (n *Nether) fortressStarts(cx, cz int32) [][2]int32 {
+	var r rand.MT
+	var starts [][2]int32
+	for rx := mathx.FloorDiv(cx-nbReach, complexSpacing); rx <= mathx.FloorDiv(cx+nbReach, complexSpacing); rx++ {
+		for rz := mathx.FloorDiv(cz-nbReach, complexSpacing); rz <= mathx.FloorDiv(cz+nbReach, complexSpacing); rz++ {
+			sx, sz := n.complexPick(rx, rz, &r)
+			if mathx.Abs(sx-cx) <= nbReach && mathx.Abs(sz-cz) <= nbReach {
+				starts = append(starts, [2]int32{sx, sz})
+			}
+		}
+	}
+	slices.SortFunc(starts, func(a, b [2]int32) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) })
+	return starts
 }
 
 // nbBuild builds fortress pieces into one chunk.
