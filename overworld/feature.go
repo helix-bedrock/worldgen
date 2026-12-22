@@ -1063,9 +1063,6 @@ func (o *Overworld) decorate(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, 
 		return
 	}
 	o.applyOrigins(chunkX, chunkZ, c, base, originPhases, writes)
-	if !o.skip.Freeze {
-		o.freeze(chunkX, chunkZ, c)
-	}
 	o.bubbleColumns(c)
 	o.keepWater(c, base)
 	o.dropOverwrittenBlockEntities(c)
@@ -1080,6 +1077,17 @@ func (o *Overworld) applyOrigins(chunkX, chunkZ int32, c *Chunk, base *PackedChu
 				if originPhase(ox, oz) == phase {
 					o.applyWrites(c, base, writes(ox, oz), int(chunkX-ox+1)*4+int(chunkZ-oz+1))
 				}
+			}
+		}
+		// The freeze is the last step of the chunk's own decoration, so the
+		// origins of later phases find ice and snow here: an iceberg that
+		// reaches into a frozen neighbour draws other random numbers for ice
+		// than for water (gdb: the iceberg at -1296 31 on the comparison seed).
+		if phase == originPhase(chunkX, chunkZ) && !o.skip.Freeze {
+			if base != nil {
+				o.freeze(chunkX, chunkZ, c, base)
+			} else {
+				o.freeze(chunkX, chunkZ, c, c)
 			}
 		}
 	}
