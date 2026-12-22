@@ -890,14 +890,15 @@ func (t *treeFeature) valid(w *featureWorld, x, y, z, h int32) bool {
 }
 
 // leafSpot reports whether a canopy may put a leaf here: air, leaves or a
-// replaceable plant (BDS material checks 0, 7 and 8).
+// replaceable plant. Not a snow layer: a tree at the edge of a frozen chunk
+// leaves that chunk's snow lying.
 func (t *treeFeature) leafSpot(w *featureWorld, b uint32) bool {
 	if b == w.o.ids.air {
 		return true
 	}
 	n := w.o.blockName(b)
 	switch n {
-	case blockname.SnowLayer, blockname.ShortGrass, blockname.TallGrass, blockname.Fern, blockname.LargeFern, blockname.Deadbush, blockname.Vine,
+	case blockname.ShortGrass, blockname.TallGrass, blockname.Fern, blockname.LargeFern, blockname.Deadbush, blockname.Vine,
 		blockname.LeafLitter, blockname.ShortDryGrass, blockname.TallDryGrass, blockname.Bush:
 		return true
 	}
