@@ -12,9 +12,9 @@ import (
 // VERIFY: both come from the same name list (see loadFungi).
 func (n *Nether) msolid(b uint32) bool { return n.fungi.solid[b] }
 
-// deltaFeature is BDS's DeltaFeature. From the position it
-// searches up (inside solid blocks) or down (inside liquid) for an air
-// block over solid ground; there, in a diamond of a random size, every
+// deltaFeature is BDS's DeltaFeature. From the position it searches up (inside solid
+// blocks) or down (anywhere else) for an air block over ground that is not bedrock or
+// lava, going on past the air blocks that have none; there, in a diamond of a random size, every
 // enclosed air-topped block gets magma when the delta has a rim, and lava
 // goes at the rim offset from it.
 func (n *Nether) deltaFeature(r *region, x, y, z int32, mt *rand.MT) {
@@ -22,21 +22,16 @@ func (n *Nether) deltaFeature(r *region, x, y, z int32, mt *rand.MT) {
 	if n.msolid(r.at(x, y, z)) {
 		step = 1
 	}
-	for y >= 2 && y < Height {
-		if r.at(x, y, z) == n.ids.air {
-			break
-		}
-		y += step
-		if y <= 1 {
+	for ; ; y += step {
+		if y < 2 || y >= Height {
 			return
 		}
-	}
-	if y < 2 || y >= Height {
-		return
-	}
-	below := r.at(x, y-1, z)
-	if below == n.ids.bedrock || below == n.ids.air || below == n.ids.lava {
-		return
+		if r.at(x, y, z) != n.ids.air {
+			continue
+		}
+		if below := r.at(x, y-1, z); below != n.ids.bedrock && below != n.ids.air && below != n.ids.lava {
+			break
+		}
 	}
 	v := mt.Float()
 	var rimX, rimZ int32
