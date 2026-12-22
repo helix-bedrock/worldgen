@@ -79,6 +79,12 @@ type legacySpringsFeature struct {
 	water, lava *springFeature
 }
 
+// lavaSpringBiome reports whether a biome gets lava springs, from whether it is the deep dark
+// and which tags it has.
+func lavaSpringBiome(deepDark bool, has func(tag string) bool) bool {
+	return !deepDark && (!has("frozen") || !has("ocean")) && (!has("ice_plains") || !has("mutated"))
+}
+
 func (f *legacySpringsFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	for range waterSpringTries {
 		dz := r.IntN(16)
@@ -92,8 +98,7 @@ func (f *legacySpringsFeature) place(w *featureWorld, x, y, z int32, r *rand.MT)
 		dx := r.IntN(16)
 		px, py, pz := x+dx, y+dy, z+dz
 		b := w.biome(px, py, pz)
-		if b != ^uint32(0) && b == w.o.deepDark || w.o.biomeHas(b, "frozen") && w.o.biomeHas(b, "ocean") ||
-			w.o.biomeHas(b, "ice_plains") && w.o.biomeHas(b, "mutated") {
+		if !lavaSpringBiome(b != ^uint32(0) && b == w.o.deepDark, func(tag string) bool { return w.o.biomeHas(b, tag) }) {
 			continue
 		}
 		f.lava.place(w, px, py, pz, r)
