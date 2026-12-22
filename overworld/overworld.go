@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/helix-data/jigsawtable"
 	"github.com/helix-bedrock/helix-data/statename"
 )
@@ -246,6 +247,8 @@ type Overworld struct {
 	plantHalf []uint8
 	// blockTags are block tags by block name, without "minecraft:".
 	blockTags map[string][]string
+	// snowlogs are the plants snow settles into, by block name.
+	snowlogs map[string]bool
 	// biomeTags are biome tags by biome ID.
 	biomeTags [][]string
 }
@@ -473,6 +476,16 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 			o.plantHalf[i] = halfOf(st.Props)
 		}
 		o.joinKind[i] = joinKindOf(st.Name)
+	}
+	var precipitation struct {
+		Snowlogging []string `json:"snowlogging"`
+	}
+	if err := blocktable.Decode("precipitation", &precipitation); err != nil {
+		return nil, err
+	}
+	o.snowlogs = map[string]bool{}
+	for _, n := range precipitation.Snowlogging {
+		o.snowlogs[n] = true
 	}
 	o.blockTags = map[string][]string{}
 	for _, n := range o.names {

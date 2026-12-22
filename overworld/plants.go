@@ -34,8 +34,18 @@ func (f *waterlilyFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 }
 
 // builtOver is BlockType's canBeBuiltOver: the block's replaceable
-// component, which snowReplaces lists.
-func (o *Overworld) builtOver(b uint32) bool { return o.snowReplaces(b) }
+// component.
+// VERIFY: the replaceable set is taken to be air and the small single plants.
+func (o *Overworld) builtOver(b uint32) bool {
+	if b == o.ids.air {
+		return true
+	}
+	switch o.blockName(b) {
+	case blockname.ShortGrass, blockname.Fern, blockname.Deadbush, blockname.ShortDryGrass:
+		return true
+	}
+	return false
+}
 
 // cactusFeature is BDS's CactusFeature (place): 10 tries in a box
 // seven blocks out and three up and down, each a cactus column of 1 to 3 into

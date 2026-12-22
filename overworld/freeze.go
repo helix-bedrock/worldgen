@@ -159,15 +159,8 @@ func (o *Overworld) stateTrue(b uint32, prop string) bool {
 }
 
 // snowReplaces reports whether a snow layer may take a block's place: air,
-// or a block BDS marks as replaceable (component type 3 in).
-// VERIFY: the replaceable set is taken to be the small single plants.
+// or a plant snow settles into (snowlogging: grass, ferns, bushes, small
+// flowers, mushrooms).
 func (o *Overworld) snowReplaces(b uint32) bool {
-	if b == o.ids.air {
-		return true
-	}
-	switch o.blockName(b) {
-	case blockname.ShortGrass, blockname.Fern, blockname.Deadbush, blockname.ShortDryGrass:
-		return true
-	}
-	return false
+	return b == o.ids.air || o.snowlogs[o.blockName(b)]
 }
