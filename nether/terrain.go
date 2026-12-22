@@ -78,6 +78,17 @@ func (n *Nether) terrain(chunkX, chunkZ int32, c *Chunk) {
 	for i := range noise.GridXZ - 1 {
 		for k := range noise.GridXZ - 1 {
 			for j := range gridY - 1 {
+				if s := cellSign(&d, i, j, k); s != 0 {
+					b := n.ids.netherrack
+					if s < 0 {
+						b = n.ids.lava
+						if j*8 >= SeaLevel {
+							b = n.ids.air
+						}
+					}
+					c.fillCell(i, j, k, uint16(b))
+					continue
+				}
 				for dx := range 4 {
 					tx := 0.25 * float32(dx)
 					for dz := range 4 {
@@ -111,6 +122,39 @@ const densitySize = noise.GridXZ * gridY * noise.GridXZ
 // densityAt returns the density corner (i, j, k) of d.
 func densityAt(d *[densitySize]float32, i, j, k int) float32 {
 	return d[(i*noise.GridXZ+k)*gridY+j]
+}
+
+// cellSign is 1 when all eight corners of cell (i, j, k) are above 0, -1 when
+// none is, and 0 when they are mixed. A blend of numbers of one sign keeps the
+// sign, so a cell that is not mixed is one block throughout.
+func cellSign(d *[densitySize]float32, i, j, k int) int {
+	above := 0
+	for _, c := range [4]int{(i*noise.GridXZ + k) * gridY, (i*noise.GridXZ + k + 1) * gridY,
+		((i+1)*noise.GridXZ + k) * gridY, ((i+1)*noise.GridXZ + k + 1) * gridY} {
+		if d[c+j] > 0 {
+			above++
+		}
+		if d[c+j+1] > 0 {
+			above++
+		}
+	}
+	switch above {
+	case 0:
+		return -1
+	case 8:
+		return 1
+	}
+	return 0
+}
+
+// fillCell fills the 4x8x4 blocks of density cell (i, j, k) with b.
+func (c *Chunk) fillCell(i, j, k int, b uint16) {
+	for y := j * 8; y < j*8+8; y++ {
+		for z := k * 4; z < k*4+4; z++ {
+			row := c.Blocks[y<<8|z<<4|i*4:][:4]
+			row[0], row[1], row[2], row[3] = b, b, b, b
+		}
+	}
 }
 
 // lerp blends a toward b by t.
