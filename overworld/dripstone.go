@@ -299,6 +299,15 @@ func (f *clusterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 			if !ok || !hasCeil && !hasFloor {
 				continue
 			}
+			// The other end limits a height even when it does not grow itself;
+			// then one block less fits (matches BDS for icicles).
+			gap := int32(math.MaxInt32)
+			if hasCeil && hasFloor {
+				gap = ceil - floor
+				if f.sides != clusterBoth {
+					gap--
+				}
+			}
 			switch f.sides {
 			case clusterFloor:
 				hasCeil = false
@@ -316,10 +325,7 @@ func (f *clusterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bloc
 			if d := r.Float64(); hasCeil && chance > d {
 				if b, _ := w.block(cx, ceil, cz); !o.isLava(b) {
 					f.layers(w, cx, ceil, cz, 1, r.IntN(2)+1)
-					maxH := height
-					if hasFloor {
-						maxH = min(height, ceil-floor)
-					}
+					maxH := min(height, gap)
 					if r.Float() <= density {
 						half := float32(maxH) * 0.5
 						stal = clusterHeight(r, mathx.Abs(dz)+mathx.Abs(dx), maxH, float32(float32((0-half)*(float32(mathx.Abs(dz)+mathx.Abs(dx))*0.125))+half))
