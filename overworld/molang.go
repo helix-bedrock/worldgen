@@ -185,10 +185,7 @@ func (b molangBin) eval(env *molangEnv) float32 {
 	case "*":
 		return l * r
 	case "/":
-		if r == 0 {
-			return 0
-		}
-		return l / r
+		return molangDivide(l, r)
 	case "==":
 		return b2f(l == r)
 	case "!=":
@@ -203,6 +200,17 @@ func (b molangBin) eval(env *molangEnv) float32 {
 		return b2f(l >= r)
 	}
 	return 0
+}
+
+// molangEpsilon is the size of the smallest divisor: dividing by less gives 0, as in BDS.
+const molangEpsilon = 1.0 / (1 << 23)
+
+// molangDivide is the / operator: 0 for a divisor smaller than molangEpsilon.
+func molangDivide(v, d float32) float32 {
+	if d > -molangEpsilon && d < molangEpsilon {
+		return 0
+	}
+	return v / d
 }
 
 func (c molangCond) eval(env *molangEnv) float32 {
