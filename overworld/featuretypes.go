@@ -1239,9 +1239,16 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 			return blockPos{}, false
 		}
 	}
-	for d, side := range rotationSides() {
-		if len(f.rotated) != 4 || !f.hasSide[side] {
-			continue
+	// BDS turns the block to each attached side in turn, north, east, south
+	// and west, so the last one stays: west goes before south, east, north.
+	for _, d := range [4]int{1, 0, 3, 2} {
+		if len(f.rotated) != 4 {
+			break
+		}
+		side := rotationSides()[d]
+		if !f.hasSide[side] {
+			block = f.rotated[d]
+			break
 		}
 		o := sideOffsets()[side]
 		if b, ok := w.block(x+o[0], y+o[1], z+o[2]); ok && f.attach[side].match(w.o, b) {

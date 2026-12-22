@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -65,6 +66,29 @@ func TestSingleBlockReplaces(t *testing.T) {
 	} {
 		if _, ok := placeAlone(t, o, singleBlock, c.js, map[[3]int32]string{{}: c.at}); ok != c.want {
 			t.Errorf("%s on %s: placed %v, want %v", c.js, c.at, ok, c.want)
+		}
+	}
+}
+
+// A block that turns to what it hangs on takes the west side first, then south, east and north.
+func TestSingleBlockTurns(t *testing.T) {
+	o := newConfigured(t, nil)
+	const js = `{"places_block":"minecraft:cocoa","may_attach_to":{"min_sides_must_attach":1,"sides":"minecraft:jungle_log"}}`
+	log := blockname.JungleLog
+	north, south, west, east := [3]int32{0, 0, -1}, [3]int32{0, 0, 1}, [3]int32{-1, 0, 0}, [3]int32{1, 0, 0}
+	for _, c := range []struct {
+		around map[[3]int32]string
+		want   int32
+	}{
+		{map[[3]int32]string{north: log}, 2},
+		{map[[3]int32]string{north: log, east: log}, 3},
+		{map[[3]int32]string{north: log, east: log, south: log}, 0},
+		{map[[3]int32]string{north: log, east: log, south: log, west: log}, 1},
+	} {
+		p, ok := placeAlone(t, o, singleBlock, js, c.around)
+		st, _ := o.reg.State(p.Block)
+		if got, _ := st.Props[statename.Direction].(int32); !ok || got != c.want {
+			t.Errorf("%d logs: placed %v, direction %d, want %d", len(c.around), ok, got, c.want)
 		}
 	}
 }
