@@ -42,20 +42,16 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	set.addBuiltin("minecraft:red_mushroom_feature", &mushroomFeature{block: o.blockID(blockname.RedMushroom), count: 1, soil: soil, logs: logs})
 	set.addBuiltin("minecraft:moss_vegetation_feature", o.newMossVegetation(o.blockID))
 	set.addBuiltin("minecraft:pale_moss_vegetation_feature", o.newPaleMossVegetation(o.blockID))
-	// Large speleothems build over every pointed block (the icicle joined
-	// it in 1.26.60).
-	tips := []uint32{o.blockID(blockname.PointedDripstone), o.blockID(blockname.SulfurSpike), o.blockID(blockname.Icicle)}
 	clusterStone := []uint32{o.ids.stone, o.ids.deepslate, o.blockID(blockname.Tuff)}
 	drip := speleothemBlocks{base: o.blockID(blockname.DripstoneBlock), tip: o.blockID(blockname.PointedDripstone),
-		replace: []uint32{o.ids.dirt, o.ids.coarseDirt, o.ids.stone, o.blockID(blockname.Tuff), o.ids.deepslate},
-		tips:    tips}
+		replace: []uint32{o.ids.dirt, o.ids.coarseDirt, o.ids.stone, o.blockID(blockname.Tuff), o.ids.deepslate}}
 	set.addBuiltin("minecraft:pointed_dripstone_feature", &pointedFeature{drip})
 	dripCluster := newDripstoneCluster(drip, clusterStone, 3, 5)
 	dripCluster.wetBase, dripCluster.wetScale, dripCluster.wetMin, dripCluster.wetMax = 0.1, 0.3, 0.1, 1
 	set.addBuiltin("minecraft:dripstone_cluster_feature", dripCluster)
 	// Sulfur caves use the same classes (sulfur, cinnabar list).
 	sulfur := speleothemBlocks{base: o.blockID(blockname.Sulfur), tip: o.blockID(blockname.SulfurSpike),
-		replace: []uint32{o.blockID(blockname.Sulfur), o.blockID(blockname.Cinnabar)}, tips: tips}
+		replace: []uint32{o.blockID(blockname.Sulfur), o.blockID(blockname.Cinnabar)}}
 	set.addBuiltin("minecraft:sulfur_spike_feature", &pointedFeature{sulfur})
 	set.addBuiltin("minecraft:sulfur_pool", &lakeFeature{liquid: o.ids.water, border: sulfur.base, avoid: []string{blockname.SulfurSpike}})
 	set.addBuiltin("minecraft:sulfur_spike_cluster_feature", newDripstoneCluster(sulfur, clusterStone, 1, 4))
@@ -65,13 +61,13 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	// icicles are packed ice grown into calcite, stone, deepslate and packed
 	// ice (lists).
 	packedIce := o.blockID(blockname.PackedIce)
-	icicle := speleothemBlocks{base: packedIce, tip: o.blockID(blockname.Icicle), replace: []uint32{packedIce}, tips: tips,
+	icicle := speleothemBlocks{base: packedIce, tip: o.blockID(blockname.Icicle), replace: []uint32{packedIce},
 		attach: func(b uint32) uint32 { return o.withProp(b, statename.AttachedBit, true) }}
 	set.addBuiltin("minecraft:icicle_cluster_feature", &clusterFeature{speleothemBlocks: icicle, stone: clusterStone,
 		minHeight: 3, maxHeight: 5, minRadius: 6, maxRadius: 6, minDensity: 0.3, maxDensity: 0.7, scan: 32,
 		sides: clusterCeiling, airOnly: true})
 	largeIce := speleothemBlocks{base: packedIce, tip: o.blockID(blockname.Icicle),
-		replace: []uint32{o.blockID(blockname.Calcite), o.ids.stone, o.ids.deepslate, packedIce}, tips: tips}
+		replace: []uint32{o.blockID(blockname.Calcite), o.ids.stone, o.ids.deepslate, packedIce}}
 	set.addBuiltin("minecraft:large_icicle_feature", &largeFeature{largeIce})
 	set.addBuiltin("minecraft:dripleaf_feature", o.newDripleaf(o.blockID, set))
 	singleVine := &vinesSingleFaceFeature{vine: o.blockID(blockname.Vine), invisibleBedrock: o.blockID(blockname.InvisibleBedrock)}

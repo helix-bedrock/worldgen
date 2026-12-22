@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/worldgen/rand"
 )
@@ -23,9 +24,6 @@ type speleothemBlocks struct {
 	// replace is what the base block may replace (dirt, coarse dirt, stone,
 	// tuff and deepslate for dripstone).
 	replace []uint32
-	// tips are the pointed blocks a large speleothem builds over (pointed
-	// dripstone, sulfur spike and icicle).
-	tips []uint32
 	// attach, when set, is applied to the first block of a pointed column,
 	// the one against the ceiling or floor (icicle clusters set
 	// attached_bit, the std::function of SpeleothemClusterFeature).
@@ -403,7 +401,7 @@ func (f *clusterFeature) layers(w *featureWorld, x, y, z, dy, n int32) {
 func (f *clusterFeature) canPool(w *featureWorld, x, y, z int32) bool {
 	o := w.o
 	b, _ := w.block(x, y, z)
-	if b == f.base || b == f.tip || o.isWater(b) || w.wetAt(x, y, z) {
+	if b == f.base || o.blockName(b) == o.blockName(f.tip) || o.isWater(b) || w.wetAt(x, y, z) {
 		return false
 	}
 	if a, _ := w.block(x, y+1, z); o.isWater(a) || w.wetAt(x, y+1, z) {
@@ -595,7 +593,7 @@ func (f *largeFeature) build(w *featureWorld, t *largeTip, wd *wind, r *rand.MT)
 				px, py, pz := wd.offset(cx, y, cz)
 				b, _ := w.block(px, py, pz)
 				switch {
-				case o.emptyOrWater(b) || o.isLava(b) || inList(f.tips, b):
+				case o.emptyOrWater(b) || o.isLava(b) || o.isPointed(b):
 					w.set(px, py, pz, f.base)
 					entered = true
 				case entered:
@@ -611,6 +609,16 @@ func (f *largeFeature) build(w *featureWorld, t *largeTip, wd *wind, r *rand.MT)
 			}
 		}
 	}
+}
+
+// isPointed reports whether b is a pointed block of any speleothem, in any
+// state (matches BDS: large speleothems build over all of them).
+func (o *Overworld) isPointed(b uint32) bool {
+	switch o.blockName(b) {
+	case blockname.PointedDripstone, blockname.SulfurSpike, blockname.Icicle:
+		return true
+	}
+	return false
 }
 
 // grows reports whether a speleothem can grow from block b.
