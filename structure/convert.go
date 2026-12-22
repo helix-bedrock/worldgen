@@ -429,13 +429,11 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		target = l.doubleSlab(target)
 	}
 	// Java's liquid level (0 source, 1-7 flowing, 8+ falling) is Bedrock's
-	// liquid_depth, on the flowing block when it is not a source; as a source
-	// the fountains' spout and spill water flooded the villages.
+	// liquid_depth, on the still block even when it is not a source (matches BDS).
 	liquidDepth := int32(-1)
 	if target == "water" || target == "lava" {
 		if n, err := strconv.ParseInt(st.Props["level"], 10, 32); err == nil && n > 0 {
 			liquidDepth = int32(n)
-			target = "flowing_" + target
 		}
 	}
 	full := "minecraft:" + target
