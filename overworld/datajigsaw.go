@@ -760,12 +760,12 @@ func (a *djAssembly) children(q djState) {
 		l := fallback.Expanded()
 		shuffleBack(l, a.r)
 		cands = append(cands, l...)
-		a.fit(q, j, target, region, cands)
+		a.fit(q, j, dir, target, region, cands)
 	}
 }
 
 // fit attaches the first candidate that fits to jigsaw j.
-func (a *djAssembly) fit(q djState, j structure.JigsawBlock, target [3]int32, region *djRegion, cands []*structure.Element) {
+func (a *djAssembly) fit(q djState, j structure.JigsawBlock, dir [3]int32, target [3]int32, region *djRegion, cands []*structure.Element) {
 	want := structure.Opposite(j.Facing)
 	for _, el := range cands {
 		if el.Template == "" && el.Feature == "" {
@@ -800,10 +800,11 @@ func (a *djAssembly) fit(q djState, j structure.JigsawBlock, target [3]int32, re
 					cand.Ground = q.p.BB.Y0 + q.p.Ground - bb.Y0
 				}
 				// One junction on each side of the connection: the parent's
-				// at the target block, the child's at the parent's jigsaw.
+				// at the target block, the child's at the parent's jigsaw. A child
+				// above or below its parent has it a block lower or higher.
 				a.junctions = append(a.junctions,
 					[3]int32{target[0], q.p.BB.Y0 + q.p.Ground, target[2]},
-					[3]int32{j.Pos[0], bb.Y0 + cand.Ground, j.Pos[2]})
+					[3]int32{j.Pos[0], bb.Y0 + cand.Ground - dir[1], j.Pos[2]})
 				a.pieces = append(a.pieces, cand)
 				if cand.Depth <= a.d.maxDepth {
 					a.queue = append(a.queue, djState{cand, region, j.PlacePrio})
