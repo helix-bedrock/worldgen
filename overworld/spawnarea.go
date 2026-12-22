@@ -56,7 +56,7 @@ func (o *Overworld) outpostTower(tower outpostPiece, raw *rawChunks) (structure.
 		o.outpostTowers.Store(k, structure.Box{})
 		return structure.Box{}, false
 	}
-	y0, _ := o.outpostY(tower, bb, raw.get)
+	y0, _ := o.outpostY(tower, raw.get)
 	bb.Y0, bb.Y1 = y0, y0+jt.Template.Size[1]-1
 	o.outpostTowers.Store(k, bb)
 	return bb, true

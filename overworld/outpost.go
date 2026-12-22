@@ -209,8 +209,15 @@ func (o *Overworld) outpostReaches(cx, cz int32) bool {
 	return found
 }
 
-// outpostY is a piece's bottom y, ok false when a feature is not placed
-func (o *Overworld) outpostY(p outpostPiece, bb structure.Box, raw func(cx, cz int32) *PackedChunk) (int32, bool) {
+// outpostY is a piece's bottom y, ok false when a feature is not placed. The
+// ground is sampled at the middle and the sides of the piece's box, which is a
+// block larger sideways than the piece (turnedBox).
+func (o *Overworld) outpostY(p outpostPiece, raw func(cx, cz int32) *PackedChunk) (int32, bool) {
+	jt := o.st.Template(p.path)
+	if jt == nil {
+		return 0, false
+	}
+	bb := turnedBox(jt.Template.Size, p.x, p.z, p.rot, 0, 0)
 	hw, hd := (bb.X1-bb.X0+1)/2, (bb.Z1-bb.Z0+1)/2
 	samples := [5][2]int32{
 		{bb.X0 + hw, bb.Z0 + hd}, {bb.X0 + 2*hw, bb.Z0 + hd}, {bb.X0 + hw, bb.Z0 + 2*hd},
@@ -311,7 +318,7 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 	if jt == nil || !bb.Intersects(b.cbox) {
 		return structure.Box{}, false
 	}
-	y0, ok := o.outpostY(p, bb, raw)
+	y0, ok := o.outpostY(p, raw)
 	if !ok {
 		return structure.Box{}, false
 	}
@@ -406,7 +413,7 @@ func (o *Overworld) NearestOutpost(x, z int32, maxRegions int32) (Scattered, boo
 		if jt == nil {
 			continue
 		}
-		y, _ := o.outpostY(pieces[0], bb, raw.get)
+		y, _ := o.outpostY(pieces[0], raw.get)
 		return Scattered{Kind: "pillager_outpost", X: (bb.X0 + bb.X1) / 2, Y: y, Z: (bb.Z0 + bb.Z1) / 2}, true
 	}
 	return Scattered{}, false

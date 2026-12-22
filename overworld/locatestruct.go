@@ -160,12 +160,12 @@ func (o *Overworld) locateKind(name string) (locateKind, bool) {
 			if len(pieces) == 0 {
 				return structure.Located{}, false
 			}
-			bb, jt := o.outpostBox(pieces[0])
+			_, jt := o.outpostBox(pieces[0])
 			if jt == nil {
 				return structure.Located{}, false
 			}
 			l := centre(cx, cz)
-			l.Y, _ = o.outpostY(pieces[0], bb, raw())
+			l.Y, _ = o.outpostY(pieces[0], raw())
 			return l, true
 		}, false}, true
 	case "minecraft:ruined_portal":
