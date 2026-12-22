@@ -1268,65 +1268,77 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 				w.traceStep(r.id)
 				seed := ruleSeed(pop, r.hash)
 				rule.Seed(seed)
-				n := r.iterations
-				if r.den > 0 {
-					if r.num != r.den && rule.IntN(r.den) >= r.num {
-						continue
-					}
-				} else if r.percent < 100 {
-					if r.percent <= 0 || r.percent <= rule.Float()*100 {
-						continue
-					}
-				}
-				if r.iterMolang != nil {
-					env := &molangEnv{originX: float32(w.origin[0]), originY: float32(w.origin[1]), originZ: float32(w.origin[2]), noise: o.queryNoise, random: w.pop.Float}
-					n = int32(math.Round(float64(r.iterMolang.eval(env))))
-					if r.forceN {
-						n = r.iterations
-					}
-				}
-				if r.drawOnly {
-					continue
-				}
-				// The feature random is a second generator with the same seed.
-				feat.Seed(seed)
 				w.featSeed = seed
-				base := [3]int32{ox * 16, 0, oz * 16}
-				slow := r.axes[0].molang() || r.axes[1].molang() || r.axes[2].molang()
-				// env is the Molang environment of distMolang axes.
-				env := molangEnv{originX: float32(base[0]), originY: float32(base[1]), originZ: float32(base[2]),
-					heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid, random: w.pop.Float}
-				for i := n - 1; i >= 0; i-- {
-					var pos [3]int32
-					idx := uint32(i)
-					for _, a := range r.order {
-						switch r.axes[a].kind {
-						case distHeightmap:
-							pos[a] = w.heightmap(world[0], world[2])
-						case distAboveTopSolid:
-							pos[a] = w.aboveTopSolid(world[0], world[2])
-						case distMolang:
-							env.worldX, env.worldY, env.worldZ = float32(world[0]), float32(world[1]), float32(world[2])
-							pos[a] = base[a] + int32(math.Round(float64(r.axes[a].expr.eval(&env))))
-						default:
-							pos[a] = base[a] + r.axes[a].draw(&idx, &rule)
-						}
-						if slow {
-							world[a] = pos[a]
-						}
-					}
-					if !single {
-						// A try can lie outside the chunk (eyeblossoms); as in BDS
-						// the biome there counts, not the chunk's own.
-						if pos[1] < MinY || pos[1] >= MaxY || w.biome(pos[0], pos[1], pos[2]) != b {
-							continue
-						}
-					}
-					r.feature.place(w, pos[0], pos[1], pos[2], &feat)
-				}
+				o.runRule(w, r, &rule, &feat, &world, single, b)
 			}
 		}
 	}
+}
+
+// runRule runs one rule for the chunk (w.ox, w.oz): its scatter chance, its iterations
+// and the feature at each position they give. rule is the rule's random, already seeded with
+// w.featSeed; feat is seeded with the same for the feature. world holds the coordinates the
+// last slow-path rule evaluated. Without anyBiome, positions that do not lie in the biome b are
+// passed over. It reports whether any feature was placed.
+func (o *Overworld) runRule(w *featureWorld, r *featureRule, rule, feat *rand.MT, world *[3]int32, anyBiome bool, b uint32) (placed bool) {
+	n := r.iterations
+	if r.den > 0 {
+		if r.num != r.den && rule.IntN(r.den) >= r.num {
+			return false
+		}
+	} else if r.percent < 100 {
+		if r.percent <= 0 || r.percent <= rule.Float()*100 {
+			return false
+		}
+	}
+	if r.iterMolang != nil {
+		env := &molangEnv{originX: float32(w.origin[0]), originY: float32(w.origin[1]), originZ: float32(w.origin[2]), noise: o.queryNoise, random: w.pop.Float}
+		n = int32(math.Round(float64(r.iterMolang.eval(env))))
+		if r.forceN {
+			n = r.iterations
+		}
+	}
+	if r.drawOnly {
+		return false
+	}
+	// The feature random is a second generator with the same seed.
+	feat.Seed(w.featSeed)
+	base := [3]int32{w.ox * 16, 0, w.oz * 16}
+	slow := r.axes[0].molang() || r.axes[1].molang() || r.axes[2].molang()
+	// env is the Molang environment of distMolang axes.
+	env := molangEnv{originX: float32(base[0]), originY: float32(base[1]), originZ: float32(base[2]),
+		heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid, random: w.pop.Float}
+	for i := n - 1; i >= 0; i-- {
+		var pos [3]int32
+		idx := uint32(i)
+		for _, a := range r.order {
+			switch r.axes[a].kind {
+			case distHeightmap:
+				pos[a] = w.heightmap(world[0], world[2])
+			case distAboveTopSolid:
+				pos[a] = w.aboveTopSolid(world[0], world[2])
+			case distMolang:
+				env.worldX, env.worldY, env.worldZ = float32(world[0]), float32(world[1]), float32(world[2])
+				pos[a] = base[a] + int32(math.Round(float64(r.axes[a].expr.eval(&env))))
+			default:
+				pos[a] = base[a] + r.axes[a].draw(&idx, rule)
+			}
+			if slow {
+				world[a] = pos[a]
+			}
+		}
+		if !anyBiome {
+			// A try can lie outside the chunk (eyeblossoms); as in BDS the biome there
+			// counts, not the chunk's own.
+			if pos[1] < MinY || pos[1] >= MaxY || w.biome(pos[0], pos[1], pos[2]) != b {
+				continue
+			}
+		}
+		if _, ok := r.feature.place(w, pos[0], pos[1], pos[2], feat); ok {
+			placed = true
+		}
+	}
+	return placed
 }
 
 // queryNoise is Molang's query.noise(x, z) in feature rules.

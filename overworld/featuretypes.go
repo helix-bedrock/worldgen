@@ -914,6 +914,9 @@ type blockChoice struct {
 	// enforce_placement_rules or enforce_survivability_rules.
 	soil bool
 	sand bool
+	// nether is set for a plant of the Nether, which stands on nylium and soul soil as well as
+	// on soil. No overworld rule has one; the live commands place them.
+	nether bool
 	// tall is set for a two-block plant placed with
 	// enforce_placement_rules: BDS also wants air or water right above it.
 	tall bool
@@ -1083,6 +1086,9 @@ func (o *Overworld) resolveChoice(e rawWeightedBlock, placement, survive, rotate
 			c.tall = placement && doublePlants[name]
 		case name == blockname.SporeBlossom:
 			c.hangs = true
+		case name == blockname.CrimsonRoots, name == blockname.WarpedRoots, name == blockname.NetherSprouts,
+			name == blockname.CrimsonFungus, name == blockname.WarpedFungus:
+			c.nether = true
 		}
 	}
 	if _, ok := e.Block.States[statename.Direction]; !rotate || !ok && !o.hasState(e.Block.Name, statename.Direction) {
@@ -1102,6 +1108,15 @@ func (o *Overworld) resolveChoice(e rawWeightedBlock, placement, survive, rotate
 		c.rotated = append(c.rotated, id)
 	}
 	return c, true
+}
+
+// netherSoil reports whether the plants of the Nether stand on block b.
+func (o *Overworld) netherSoil(b uint32) bool {
+	switch o.blockName(b) {
+	case blockname.CrimsonNylium, blockname.WarpedNylium, blockname.SoulSoil:
+		return true
+	}
+	return o.hasBlockTag(b, "dirt")
 }
 
 // doublePlants are the two-block plants: their placement rule also needs
@@ -1182,7 +1197,7 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 	if !f.mayReplace.empty() && !f.mayReplace.match(w.o, cur) || f.overOnly && !w.o.placedOver(cur) {
 		return blockPos{}, false
 	}
-	if c.soil || c.sand {
+	if c.soil || c.sand || c.nether {
 		below, ok := w.block(x, y-1, z)
 		if !ok {
 			return blockPos{}, false
@@ -1191,6 +1206,9 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 			return blockPos{}, false
 		}
 		if c.sand && !w.o.deadBushSoil(below) {
+			return blockPos{}, false
+		}
+		if c.nether && !w.o.netherSoil(below) {
 			return blockPos{}, false
 		}
 	}
