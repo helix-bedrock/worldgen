@@ -819,17 +819,16 @@ func (b *shBuild) facing(v int32) int32 {
 
 func (b *shBuild) weirdo(v int32) int32 { return shWeirdo[b.p.orient&3][v&3] }
 
-// cardinal turns a door's cardinal_direction index. Doors carry the
-// rotating flag BDS checks after the named states.
-// VERIFY: the flag (block type byte 265, bit 2) is assumed set for doors.
+// cardinal turns a door's cardinal_direction index with the piece; pieces
+// running east-west are mirrored too (measured on both in a BDS world).
 func (b *shBuild) cardinal(v int32) int32 {
 	switch b.p.orient {
 	case 0:
-		return [4]int32{2, 3, 0, 1}[v&3]
+		return (v + 2) & 3
 	case 1:
-		return (v + 1) & 3
-	case 3:
 		return (v - 1) & 3
+	case 3:
+		return (v + 1) & 3
 	}
 	return v
 }
