@@ -197,6 +197,8 @@ const (
 	// ruinDeepMargin is how many fewer deep columns than the box's width
 	// still lower the piece.
 	ruinDeepMargin = 2
+	// ruinSuspicious is how many blocks of a piece hide loot in one chunk.
+	ruinSuspicious = 5
 	// ruinNoFloor starts the lowest floor search above any world height.
 	ruinNoFloor = 512
 	// ruinChestFacing is the chest's minecraft:cardinal_direction index
@@ -586,6 +588,11 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 	var ir rand.MT
 	ir.Seed(populationSeed(o.seed, b.cbox.X0>>4, b.cbox.Z0>>4))
 	var markers []templateMarker
+	var loose [][3]int32
+	cover := blockname.Gravel
+	if p.warm {
+		cover = blockname.Sand
+	}
 	for _, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		rp := structure.RotatePos(tb.Pos, p.rot)
@@ -608,6 +615,9 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 			continue
 		}
 		id, name := cs.ID, o.blockName(cs.ID)
+		if name == cover {
+			loose = append(loose, pos)
+		}
 		below := pos[1] < SeaLevel
 		if id == o.ids.air && below {
 			// Air leaves the ground and the water under the sea alone.
@@ -625,8 +635,47 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
+	b.ruinArchaeology(p, y0, loose)
 	for _, m := range markers {
 		b.ruinChest(p, m.pos)
+	}
+}
+
+// ruinArchaeology hides loot in up to ruinSuspicious of the gravel or sand
+// blocks piece p placed in the chunk (loose, in template order), picked with
+// a random seeded from the piece's position.
+func (b *scBuild) ruinArchaeology(p ruinPiece, y0 int32, loose [][3]int32) {
+	r := rand.NewXoroshiro(rand.Seed128(int64(int32(rand.PositionSeed(p.x, y0, p.z)))))
+	for i := 1; i < len(loose); i++ {
+		j := r.IntN(int32(i + 1))
+		loose[i], loose[j] = loose[j], loose[i]
+	}
+	table := "loot_tables/entities/cold_ocean_ruins_brushable_block.json"
+	if p.warm {
+		table = "loot_tables/entities/warm_ocean_ruins_brushable_block.json"
+	}
+	for i, n := 0, 0; i < len(loose) && n < ruinSuspicious; i++ {
+		at := loose[i]
+		var sus string
+		switch b.o.blockName(b.c.Block(int(at[0]&15), int(at[1]), int(at[2]&15))) {
+		case blockname.Gravel:
+			sus = blockname.SuspiciousGravel
+		case blockname.Sand:
+			sus = blockname.SuspiciousSand
+		default:
+			continue
+		}
+		n++
+		id, _ := b.o.reg.Default(sus)
+		if !b.setWorld(at[0], at[1], at[2], id) {
+			continue
+		}
+		b.dropEntity(at)
+		if d := b.o.st.BlockEntityFor(id, "", at[0], at[1], at[2]); d != nil {
+			d[nbtkey.LootTable] = table
+			d[nbtkey.LootTableSeed] = int32(uint32(r.Uint64()))
+			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: at[0], Y: at[1], Z: at[2], Data: d, LootTable: table})
+		}
 	}
 }
 
