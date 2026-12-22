@@ -3,8 +3,9 @@ package overworld
 import (
 	"fmt"
 	"math"
-	"sync"
+	"slices"
 
+	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -25,18 +26,23 @@ type caveCarver struct {
 	width        float32
 	fill         uint32
 
-	mu    sync.Mutex
-	cache map[[2]int32][]carveNode
+	// sources holds the nodes of the source chunks last carved from. A target chunk reads 289
+	// of them, nearly all of them also read by its neighbours.
+	sources lru.LRU[[]carveNode]
 }
 
 // carveNode is one ellipsoid a tunnel or room carves: BDS's 56-byte node.
 type carveNode struct {
 	x, y, z   float32
 	hr, vr    float32
-	params    [6]float32 // h mult, v mult, floor level, start x, y, z
+	floor     float32 // how low in the ellipsoid it carves, -1 to 1
 	step, len int32
 	thickness float32
 }
+
+// carveSources is how many source chunks' nodes a carver keeps, about 2 KB each with caves:
+// enough for a few dozen players loading land far apart.
+const carveSources = 4096
 
 // Constants of BDS's CaveFeature constructor.
 const (
@@ -65,7 +71,7 @@ func newCaveCarver(o *Overworld, skip uint32, height int32, yScale, h, v, floor 
 	return &caveCarver{
 		skipChance: skip, heightLimit: height, yScale: yScale,
 		hMult: h, vMult: v, floor: floor, fill: id,
-		cache: map[[2]int32][]carveNode{},
+		sources: lru.New[[]carveNode](carveSources),
 	}, nil
 }
 
@@ -79,19 +85,13 @@ func lerpDraw(r *rand.MT, v [2]float32) float32 {
 }
 
 // nodes returns the carve nodes of source chunk (sx, sz), generating them
-// once.
+// when they are not among the last carveSources read.
 func (cv *caveCarver) nodes(seed uint32, a, b int32, sx, sz int32) []carveNode {
-	k := [2]int32{sx, sz}
-	cv.mu.Lock()
-	defer cv.mu.Unlock()
-	if n, ok := cv.cache[k]; ok {
-		return n
-	}
-	r := rand.NewMT(seed ^ uint32(a*sx+b*sz))
-	var out []carveNode
-	cv.start(r, sx, sz, &out)
-	cv.cache[k] = out
-	return out
+	return cv.sources.Get([2]int32{sx, sz}, func() []carveNode {
+		var out []carveNode
+		cv.start(rand.NewMT(seed^uint32(a*sx+b*sz)), sx, sz, &out)
+		return slices.Clip(slices.Clone(out))
+	})
 }
 
 // start lays out the tunnels starting in source chunk (sx, sz).
@@ -153,7 +153,7 @@ func (cv *caveCarver) room(r *rand.MT, x, y, z float32, p [6]float32, out *[]car
 	radius := s*(cv.width+thickness) + 1.5
 	vr := ys * radius
 	*out = append(*out, carveNode{
-		x: x, y: y, z: z, hr: radius * p[0], vr: vr * p[1], params: p,
+		x: x, y: y, z: z, hr: radius * p[0], vr: vr * p[1], floor: p[2],
 		step: l >> 1, len: l, thickness: thickness,
 	})
 }
@@ -210,7 +210,7 @@ func (cv *caveCarver) tunnel(parent *rand.MT, x, y, z, thickness, yaw, pitch, yS
 		}
 		if m.Uint32()%caveSkipStep != 0 {
 			*out = append(*out, carveNode{
-				x: x, y: y, z: z, hr: radius, vr: yScale * radius, params: p,
+				x: x, y: y, z: z, hr: radius, vr: yScale * radius, floor: p[2],
 				step: i, len: l, thickness: thickness,
 			})
 		}
@@ -282,7 +282,7 @@ func (cv *caveCarver) carveNode(o *Overworld, c *Chunk, aq *aquifer, cx, cz int3
 	if yLo > maxY {
 		minY = maxY
 	}
-	floorLevel := n.params[2]
+	floorLevel := n.floor
 	for x := minX; x < maxX; x++ {
 		ex := ((float32(x+bx) + 0.5) - n.x) / n.hr
 		ex2 := ex * ex
