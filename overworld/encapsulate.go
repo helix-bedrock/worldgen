@@ -69,7 +69,8 @@ func (o *Overworld) encapsulations(cx, cz int32) *encapsulation {
 				}
 			}
 			for _, j := range s.junctions {
-				if area.Contains(j) {
+				// BDS leaves out the junctions west and north of the chunk.
+				if area.Contains(j) && j[0] >= cx*16 && j[2] >= cz*16 {
 					e.junctions = append(e.junctions, j)
 				}
 			}
