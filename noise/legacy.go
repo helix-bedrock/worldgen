@@ -49,64 +49,73 @@ type GridValues [GridXZ * GridY * GridXZ]float32
 //     even across columns. BDS never resets this between columns, so the
 //     lowest octaves carry values over from one column to the next.
 func (n *legacyOctave) addGrid(out []float32, nxz, ny int, x0, y0, z0 float32, sx, sy, sz, invAmp float32) {
+	// What depends on the height alone is worked out once for all columns.
+	var levels [maxGridY]gridLevel
+	ls := levels[:ny]
 	start := 0*sy + n.oy
 	startCell := int32(start)
 	startFrac := start - float32(int32(start))
+	for j := range ls {
+		l := &ls[j]
+		fy := (float32(j)+y0)*sy + n.oy
+		fly := floor32(fy)
+		l.cell = int32(uint8(int32(fly)))
+		yf := fy - fly
+		l.smooth = smooth(yf)
+		if startCell == int32(fy) {
+			l.fresh = true
+			l.frac = startFrac
+		} else {
+			l.frac = yf - floor32(yf/sy)*sy
+		}
+	}
 	lastCell := int32(-1)
-	var cache [4]float32
-	idx := 0
+	var c0, c1, c2, c3 float32
 	for i := range nxz {
 		fx := (float32(i)+x0)*sx + n.ox
 		flx := floor32(fx)
 		xi := int32(uint8(int32(flx)))
 		xf := fx - flx
 		xs := smooth(xf)
+		pa, pb := n.p[xi], n.p[xi+1]
 		for k := range nxz {
 			fz := (float32(k)+z0)*sz + n.oz
 			flz := floor32(fz)
 			zi := int32(uint8(int32(flz)))
 			zf := fz - flz
 			zs := smooth(zf)
-			for j := range ny {
-				fy := (float32(j)+y0)*sy + n.oy
-				fly := floor32(fy)
-				yi := int32(uint8(int32(fly)))
-				yf := fy - fly
-				compute := true
-				var yUse float32
-				if startCell != int32(fy) {
-					if yi == lastCell {
-						compute = false
-					} else {
-						yUse = yf - floor32(yf/sy)*sy
-					}
-				} else {
-					yUse = startFrac
+			row := out[(i*nxz+k)*ny:][:len(ls)]
+			for j := range ls {
+				l := &ls[j]
+				if l.fresh || l.cell != lastCell {
+					yf := l.frac
+					a, b := pa+l.cell, pb+l.cell
+					aa, ab := n.p[a]+zi, n.p[a+1]+zi
+					ba, bb := n.p[b]+zi, n.p[b+1]+zi
+					c0 = lerp(xs, grad(int(n.p[aa]), xf, yf, zf), grad(int(n.p[ba]), xf-1, yf, zf))
+					c1 = lerp(xs, grad(int(n.p[ab]), xf, yf-1, zf), grad(int(n.p[bb]), xf-1, yf-1, zf))
+					c2 = lerp(xs, grad(int(n.p[aa+1]), xf, yf, zf-1), grad(int(n.p[ba+1]), xf-1, yf, zf-1))
+					c3 = lerp(xs, grad(int(n.p[ab+1]), xf, yf-1, zf-1), grad(int(n.p[bb+1]), xf-1, yf-1, zf-1))
+					lastCell = l.cell
 				}
-				if compute {
-					a := n.p[xi] + yi
-					aa, ab := n.p[a], n.p[a+1]
-					b := n.p[xi+1] + yi
-					ba, bb := n.p[b], n.p[b+1]
-					d0 := grad(int(n.p[aa+zi]), xf, yUse, zf)
-					d1 := grad(int(n.p[ba+zi]), xf-1, yUse, zf)
-					d2 := grad(int(n.p[ab+zi]), xf, yUse-1, zf)
-					d3 := grad(int(n.p[bb+zi]), xf-1, yUse-1, zf)
-					d4 := grad(int(n.p[aa+zi+1]), xf, yUse, zf-1)
-					d5 := grad(int(n.p[ba+zi+1]), xf-1, yUse, zf-1)
-					d6 := grad(int(n.p[ab+zi+1]), xf, yUse-1, zf-1)
-					d7 := grad(int(n.p[bb+zi+1]), xf-1, yUse-1, zf-1)
-					cache = [4]float32{lerp(xs, d0, d1), lerp(xs, d2, d3), lerp(xs, d4, d5), lerp(xs, d6, d7)}
-					lastCell = yi
-				}
-				ys := smooth(yf)
-				l0 := lerp(ys, cache[0], cache[1])
-				l1 := lerp(ys, cache[2], cache[3])
-				out[idx] += lerp(zs, l0, l1) * invAmp
-				idx++
+				row[j] += lerp(zs, lerp(l.smooth, c0, c1), lerp(l.smooth, c2, c3)) * invAmp
 			}
 		}
 	}
+}
+
+// maxGridY is the most corners a sampled grid has along y.
+const maxGridY = GridY
+
+// gridLevel is what addGrid needs to know of one height of its grid.
+type gridLevel struct {
+	// cell is the lattice cell, frac the y offset fed to the gradients and
+	// smooth the smoothed plain fraction.
+	cell         int32
+	frac, smooth float32
+	// fresh marks a height whose gradients are computed even when the corner
+	// before it was in the same cell.
+	fresh bool
 }
 
 // Blended is the terrain's base 3D noise: a selector noise blends two limit
