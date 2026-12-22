@@ -1008,6 +1008,7 @@ func (o *Overworld) NearestDataJigsaw(kind string, x, z, maxRegions int32) (Scat
 // random (before postProcessStructures),
 // and a feature piece places its feature at its own position with that
 // random, as cityFeatures does.
+// BDS fills no ground under the pieces of these structures, unlike a village's.
 // The features may not change any cell the structure's templates fill, its
 // air included, so a camp's trees never grow through the camp. This is a
 // Helix rule, not BDS's: BDS lets leaves fill a template's air.
@@ -1023,27 +1024,6 @@ func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32
 			defer func() { w.guard = nil }()
 			for _, p := range s.pieces {
 				if p.Element.Feature == "" {
-					// A legacy template piece draws one number per chest
-					// it places in this chunk, for the chest's loot seed,
-					// before the pieces after it. Other template pieces
-					// draw their loot seeds from the chunk's loot random
-					// (placeDataJigsaws) instead.
-					if n := chestsInChunk(p, ox, oz); n > 0 && p.Element.Legacy {
-						if r == nil {
-							r = rand.NewMT(pop)
-						}
-						for range n {
-							r.Uint32()
-						}
-					}
-					// Encapsulated structures (trial chambers) get no
-					// fill under their pieces in BDS.
-					if !d.encapsulate && !p.Element.TerrainMatching && p.BB.Intersects(structure.NewBox(ox*16, MinY, oz*16, ox*16+15, MaxY-1, oz*16+15)) {
-						if r == nil {
-							r = rand.NewMT(pop)
-						}
-						o.foundationFill(w, p, ox, oz, r)
-					}
 					continue
 				}
 				if p.Pos[0]>>4 != ox || p.Pos[2]>>4 != oz {
