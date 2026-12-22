@@ -11,11 +11,20 @@ type legacyOctave struct {
 	p          [512]int32
 }
 
+// originDraw draws one origin coordinate in [0, 1). An xoroshiro generator
+// gives it from 53 bits, rounded to float32, where Float would cut it to 24.
+func originDraw(r Random) float32 {
+	if x, ok := r.(*rand.Xoroshiro); ok {
+		return float32(x.Double())
+	}
+	return r.Float()
+}
+
 func newLegacyOctave(r Random) legacyOctave {
 	var n legacyOctave
-	n.ox = r.Float() * 256
-	n.oy = r.Float() * 256
-	n.oz = r.Float() * 256
+	n.ox = originDraw(r) * 256
+	n.oy = originDraw(r) * 256
+	n.oz = originDraw(r) * 256
 	for i := range 256 {
 		n.p[i] = int32(i)
 	}
