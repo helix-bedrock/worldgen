@@ -44,10 +44,13 @@ func facingCardinal(f uint8) string {
 // draws.
 type flowerBedFeature struct {
 	states [4][4]uint32 // [growth][cardinal direction]
+	// anyGround is set for leaf litter, which lies on any full block (sand,
+	// a log); the others need soil.
+	anyGround bool
 }
 
 func (o *Overworld) newFlowerBed(name string) *flowerBedFeature {
-	f := &flowerBedFeature{}
+	f := &flowerBedFeature{anyGround: name == blockname.LeafLitter}
 	def, _ := o.reg.Default(name)
 	for g := range 4 {
 		for d := range 4 {
@@ -67,7 +70,8 @@ func (f *flowerBedFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 	if b, ok := w.block(x, y, z); !ok || b != w.o.ids.air {
 		return blockPos{}, false
 	}
-	if !w.o.onSoil(w, x, y, z) {
+	below, _ := w.block(x, y-1, z)
+	if f.anyGround && !w.o.fullBlock(below) || !f.anyGround && !w.o.onSoil(w, x, y, z) {
 		return blockPos{}, false
 	}
 	w.set(x, y, z, f.states[g][d])
