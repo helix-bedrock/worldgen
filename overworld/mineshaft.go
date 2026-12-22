@@ -486,8 +486,15 @@ type msBuild struct {
 	spawner                 uint32
 }
 
+// readable reports whether BDS can read column (x, z) while it builds the
+// chunk: only the chunk itself and the eight around it are far enough along.
+func (b *msBuild) readable(x, z int32) bool {
+	dx, dz := x>>4-b.cx, z>>4-b.cz
+	return dx >= -1 && dx <= 1 && dz >= -1 && dz <= 1
+}
+
 // get returns a block. Outside the chunk it reads the neighbour's terrain
-// without structures.
+// without structures, and air beyond the direct neighbours.
 func (b *msBuild) get(x, y, z int32) uint32 {
 	if y < MinY || y >= MaxY {
 		return b.o.ids.air
@@ -495,7 +502,7 @@ func (b *msBuild) get(x, y, z int32) uint32 {
 	if x>>4 == b.cx && z>>4 == b.cz {
 		return b.c.Block(int(x&15), int(y), int(z&15))
 	}
-	if b.raw == nil {
+	if b.raw == nil || !b.readable(x, z) {
 		return b.o.ids.air
 	}
 	n := b.raw(x>>4, z>>4)
@@ -549,12 +556,12 @@ func (b *msBuild) height(x, z int32) int32 {
 }
 
 // below reports whether world (x, y, z) is under the height map (Java's
-// isInterior).
+// isInterior). A column too far away to read has no height map.
 func (b *msBuild) below(x, y, z int32) bool {
 	if y >= MaxY {
 		return false
 	}
-	return y < MinY || y < b.height(x, z)
+	return y < MinY || b.readable(x, z) && y < b.height(x, z)
 }
 
 // place is a piece's placeBlock: inside the chunk, and never over the
