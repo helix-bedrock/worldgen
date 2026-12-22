@@ -486,9 +486,6 @@ func (a axis) sample(r *rand.MT) int32 {
 // whichever chunk is being built, and an origin's placements can be computed
 // once and applied to each chunk they reach.
 type featureWorld struct {
-	// guard holds blocks no write may change while it is set: the cells of
-	// a structure whose own feature pieces (a camp's trees) are placing.
-	guard     map[[3]int32]bool
 	o         *Overworld
 	ox, oz    int32 // the origin chunk
 	slots     [16]writeList
@@ -680,7 +677,7 @@ func (w *featureWorld) set(x, y, z int32, b uint32) {
 	if y < MinY || y >= MaxY {
 		return
 	}
-	if w.guard != nil && w.guard[[3]int32{x, y, z}] || !w.inView(x, z) {
+	if !w.inView(x, z) {
 		return
 	}
 	cur, ok := w.block(x, y, z)

@@ -42,7 +42,7 @@ type Placed struct {
 // world, drawing from r, and returns what it placed and whether the feature reports success.
 // Nothing is written to w: the caller applies Placed. A failed feature may still have placed
 // blocks, as BDS's do into the level; BDS keeps them. The feature sees w plus its own writes,
-// and nothing of generation (no chunk overlays, no structure guards). An unknown feature
+// and nothing of generation (no chunk overlays). An unknown feature
 // places nothing. It may be called from many goroutines at once with different worlds.
 func (o *Overworld) PlaceFeature(id string, x, y, z int32, r *rand.MT, w LiveWorld) (p Placed, ok bool) {
 	if w == nil || r == nil || o.features == nil {

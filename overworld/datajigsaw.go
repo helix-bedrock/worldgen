@@ -1017,19 +1017,19 @@ func (o *Overworld) NearestDataJigsaw(kind string, x, z, maxRegions int32) (Scat
 // and a feature piece places its feature at its own position with that
 // random, as cityFeatures does.
 // BDS fills no ground under the pieces of these structures, unlike a village's.
-// The features may not change any cell the structure's templates fill, its
-// air included, so a camp's trees never grow through the camp. This is a
-// Helix rule, not BDS's: BDS lets leaves fill a template's air.
+// The trees may grow into the air of a template: a snowy taiga tent's
+// spruce stands in its own tent's cells.
 // VERIFY: read from the named 1.21.3 build; the old structures run first
 // with the same random and are taken to draw nothing in a camp's chunk.
-// Against BDS the trees stand on the right spots, but BDS's heights differ
-// and it leaves out one of camp (-844, 2222)'s three trees.
+// Against BDS the trees stand on the right spots, but their heights differ:
+// BDS hands these structures the chunk's own random (see
+// structure.Lib.ChunkLootRandom), and how a tree draws from it is unknown.
+// BDS also leaves out one of camp (-844, 2222)'s three trees.
 func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 	for _, d := range o.dataJigsaws {
 		// BDS reseeds the random for each structure type.
 		var r *rand.MT
 		d.near(o, ox, oz, func(s *djStructure) {
-			defer func() { w.guard = nil }()
 			for _, p := range s.pieces {
 				if p.Element.Feature == "" {
 					continue
@@ -1043,9 +1043,6 @@ func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32, pop uint32
 				}
 				if r == nil {
 					r = rand.NewMT(pop)
-				}
-				if w.guard == nil {
-					w.guard = structureCells(s)
 				}
 				f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], r)
 			}
@@ -1070,24 +1067,6 @@ func chestsInChunk(p *structure.Piece, cx, cz int32) int {
 		}
 	}
 	return n
-}
-
-// structureCells lists every cell the templates of a structure fill.
-func structureCells(s *djStructure) map[[3]int32]bool {
-	cells := map[[3]int32]bool{}
-	for _, p := range s.pieces {
-		if p.Element.Feature != "" || p.Template == nil {
-			continue
-		}
-		for _, b := range p.Template.Template.Blocks {
-			if p.Template.Template.Palette[b.State].Name == blockname.StructureVoid {
-				continue
-			}
-			rp := structure.RotatePos(b.Pos, p.Rotation)
-			cells[[3]int32{rp[0] + p.Pos[0], rp[1] + p.Pos[1], rp[2] + p.Pos[2]}] = true
-		}
-	}
-	return cells
 }
 
 // JigsawPieces returns the pieces, in assembly order, of the first
