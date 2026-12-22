@@ -306,8 +306,25 @@ func (p *molangParser) binary(level int) (molang, error) {
 		if err != nil {
 			return nil, err
 		}
+		if op == "/" && !molangConstant(l) && molangConstant(r) {
+			// BDS multiplies by the inverse of a fixed divisor, which can round differently.
+			op, r = "*", molangNum(molangDivide(1, r.eval(&molangEnv{})))
+		}
 		l = molangBin{op, l, r}
 	}
+}
+
+// molangConstant reports whether e is made of numbers only, so it has the same value every time.
+func molangConstant(e molang) bool {
+	switch e := e.(type) {
+	case molangNum:
+		return true
+	case molangUnary:
+		return molangConstant(e.x)
+	case molangBin:
+		return molangConstant(e.l) && molangConstant(e.r)
+	}
+	return false
 }
 
 func (p *molangParser) unary() (molang, error) {
