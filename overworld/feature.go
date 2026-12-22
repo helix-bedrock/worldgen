@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -850,7 +851,7 @@ func (o *Overworld) applyWrites(c *Chunk, base *PackedChunk, fw *featureWrites, 
 	for range n {
 		i, v := first.next()
 		b := uint16(v)
-		if bottom, ok := o.plantBottom(i, b); ok && o.pairTaken(c, base, bottom) {
+		if bottom, ok := o.plantBottom(i, b); ok && o.pairTaken(c, base, bottom, b) {
 			dropped = append(dropped, bottom, bottom+chunkLayer)
 		}
 	}
@@ -906,11 +907,16 @@ func (o *Overworld) plantBottom(i uint32, b uint16) (uint32, bool) {
 }
 
 // pairTaken reports whether an earlier origin took either cell of the
-// two-block plant whose bottom half is at index bottom, or the top half
-// would be above the chunk.
-func (o *Overworld) pairTaken(c *Chunk, base *PackedChunk, bottom uint32) bool {
+// two-block plant of half b whose bottom half is at index bottom, or the top
+// half would be above the chunk. Tall grass grows out of short grass, so
+// short grass does not take its cell.
+func (o *Overworld) pairTaken(c *Chunk, base *PackedChunk, bottom uint32, b uint16) bool {
 	top := bottom + chunkLayer
-	return int(top) >= len(c.Blocks) || o.takenByEarlierOrigin(c, base, bottom) || o.takenByEarlierOrigin(c, base, top)
+	if int(top) >= len(c.Blocks) || o.takenByEarlierOrigin(c, base, top) {
+		return true
+	}
+	return o.takenByEarlierOrigin(c, base, bottom) &&
+		(o.names[b] != blockname.TallGrass || o.names[c.Blocks[bottom]] != blockname.ShortGrass)
 }
 
 // takenByEarlierOrigin reports whether an earlier origin placed a block other
