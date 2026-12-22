@@ -248,7 +248,7 @@ func (o *Overworld) initOceanStructures(biomeIDs map[string]uint32, n uint32) er
 // (helix-data's support table: so a top-half trapdoor or a nether brick
 // fence holds them, leaves and shulker boxes do not), and kelp needs a full
 // cube that blocks motion (property cube_shaped, material blocks motion and
-// is buildable) or a top-half slab.
+// is buildable) or a top-half slab. Such a cube is also solid blocking.
 func (o *Overworld) loadWaterPlantRules() error {
 	rules, err := blocktable.SupportRules()
 	if err != nil {
@@ -266,6 +266,12 @@ func (o *Overworld) loadWaterPlantRules() error {
 		if top {
 			o.waterPlant[i] |= holdsPickle
 		}
+		fl := flags[s.Name]
+		cube := fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
+			fl.Properties&propertyCubeShaped != 0
+		if cube {
+			o.waterPlant[i] |= solidBlocking
+		}
 		switch {
 		case s.Name == blockname.Magma, s.Name == blockname.SoulSand,
 			strings.HasSuffix(s.Name, "_fence") && s.Name != blockname.NetherBrickFence:
@@ -274,9 +280,6 @@ func (o *Overworld) loadWaterPlantRules() error {
 		if top {
 			o.waterPlant[i] |= holdsSeagrass
 		}
-		fl := flags[s.Name]
-		cube := fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
-			fl.Properties&propertyCubeShaped != 0
 		slab := strings.HasSuffix(s.Name, "_slab") && !strings.Contains(s.Name, "double_") && s.Props[statename.VerticalHalf] == statename.ValueTop
 		if cube || slab {
 			o.waterPlant[i] |= holdsKelp

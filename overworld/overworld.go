@@ -709,9 +709,13 @@ func (o *Overworld) solidMaterial(b uint32) bool {
 	return true
 }
 
-// blockingBlock reports whether a block is solid and blocks motion. Coral
-// plants and fans have a solid material but do not block.
-func (o *Overworld) blockingBlock(b uint32) bool { return o.solidMaterial(b) && !o.coralPlant(b) }
+// blockingBlock is BDS's solid blocking test: a full cube whose material blocks
+// motion and is buildable (loadWaterPlantRules). Ice, glass and leaves do
+// not count, nor do coral plants and fans: sea plants look for the sea floor
+// through the ice of a frozen neighbour.
+func (o *Overworld) blockingBlock(b uint32) bool {
+	return int(b) < len(o.waterPlant) && o.waterPlant[b]&solidBlocking != 0
+}
 
 // coralPlant reports whether b is a coral or a coral fan, alive or dead, but
 // not a coral block.
