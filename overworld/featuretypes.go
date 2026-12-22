@@ -886,7 +886,8 @@ type singleBlockFeature struct {
 	// also be one a placed block replaces (see Overworld.placedOver).
 	overOnly bool
 	// minAttach is min_sides_must_attach: how many of the four horizontal
-	// neighbours must match their list.
+	// neighbours must match their list. All four must when the feature does not
+	// say: a creaking heart only goes in a log with logs on every side.
 	minAttach int
 	// hasAttach is set when the feature has may_attach_to.
 	hasAttach bool
@@ -931,7 +932,7 @@ type rawSingleBlock struct {
 	Survive    bool              `json:"enforce_survivability_rules"`
 	MayReplace []json.RawMessage `json:"may_replace"`
 	Attach     *struct {
-		Min    int   `json:"min_sides_must_attach"`
+		Min    *int  `json:"min_sides_must_attach"`
 		Rotate *bool `json:"auto_rotate"`
 		rawAttach
 	} `json:"may_attach_to"`
@@ -1051,7 +1052,10 @@ func (o *Overworld) parseSingleBlock(raw json.RawMessage) (placer, error) {
 	}
 	if r.Attach != nil {
 		f.hasAttach = true
-		f.minAttach = r.Attach.Min
+		f.minAttach = 4
+		if r.Attach.Min != nil {
+			f.minAttach = *r.Attach.Min
+		}
 		f.attach = r.Attach.lists()
 	}
 	return f, nil

@@ -111,6 +111,8 @@ func TestSingleBlockAttach(t *testing.T) {
 		{`"min_sides_must_attach":4,"north":"minecraft:stone"`, map[[3]int32]string{{0, 0, -1}: stone}, true},
 		{`"min_sides_must_attach":4,"north":"minecraft:stone"`, nil, false},
 		{`"bottom":"minecraft:stone","all":["minecraft:air","minecraft:jungle_log"]`, map[[3]int32]string{{0, -1, 0}: log}, true},
+		{`"north":"minecraft:jungle_log"`, map[[3]int32]string{{0, 0, -1}: log}, true},
+		{`"north":"minecraft:jungle_log","east":"minecraft:jungle_log"`, map[[3]int32]string{{0, 0, -1}: log}, false},
 		{`"all":"minecraft:jungle_log"`, map[[3]int32]string{{0, -1, 0}: log}, false},
 	} {
 		js := `{"places_block":"minecraft:stone","may_attach_to":{` + c.attach + `}}`
