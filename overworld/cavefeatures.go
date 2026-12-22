@@ -82,6 +82,7 @@ func isThinBlock(name string) bool {
 	switch name {
 	case "glow_lichen",
 		"sculk_vein",
+		"shelf_mushroom",
 		"vine",
 		"pointed_dripstone",
 		"cave_vines",
