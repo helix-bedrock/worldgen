@@ -1079,7 +1079,7 @@ func (b *msBuild) holdsChain(s uint32) bool {
 	case strings.HasSuffix(name, "_fence"), strings.HasSuffix(name, "_wall"):
 		return true
 	}
-	return b.o.sturdyFace(s, 0)
+	return b.o.fullBlock(s)
 }
 
 // Mineshaft is where a mineshaft is: its start room and the box around

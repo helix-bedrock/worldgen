@@ -261,6 +261,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 		return fmt.Errorf("worldgen: read support: %w", err)
 	}
 	faces := o.reg.Support(rules)
+	o.support = faces
 	flags, err := blockTypeFlags()
 	if err != nil {
 		return err

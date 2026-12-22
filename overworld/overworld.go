@@ -183,6 +183,9 @@ type Overworld struct {
 	// waterPlant holds, by state, the holds* bits: which water plants may
 	// stand on it.
 	waterPlant []uint8
+	// support holds, by state, a bit per face (1<<face, faceDown first) that
+	// holds a block at its centre.
+	support []uint8
 	// ruins holds each ruin start's pieces by start chunk.
 	ruins sync.Map
 	// shipBiome and shipBeach are the shipwreck biome sets; ships holds

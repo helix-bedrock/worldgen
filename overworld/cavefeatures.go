@@ -46,12 +46,15 @@ func jsonOK(raw json.RawMessage, v any) bool {
 	return json.Unmarshal(raw, v) == nil
 }
 
-// sturdyFace reports whether a block can hold something on a face
-// (with the center rule).
-// VERIFY: BDS asks each block type; the shape table was not read, so full
-// cubes are told apart from thin and partial blocks by name here.
+// sturdyFace reports whether block b holds something at the centre of a face
+// (helix-data's support table).
 func (o *Overworld) sturdyFace(b uint32, face int) bool {
-	_ = face
+	return int(b) < len(o.support) && o.support[b]&(1<<face) != 0
+}
+
+// fullBlock reports whether b is a full block.
+// VERIFY: full cubes are told apart from thin and partial blocks by name.
+func (o *Overworld) fullBlock(b uint32) bool {
 	if b == o.ids.air || !o.solidMaterial(b) || o.isWater(b) {
 		return false
 	}
@@ -695,7 +698,7 @@ func (f *vinesSingleFaceFeature) place(w *featureWorld, x, y, z int32, r *rand.M
 		b, _ := w.block(x+s.dx, y, z+s.dz)
 		// VERIFY: BDS wants the block's solid flag (bit 2)
 		// and a solid material; full blocks by name stand in for both.
-		if b == f.invisibleBedrock || !o.sturdyFace(b, faceUp) {
+		if b == f.invisibleBedrock || !o.fullBlock(b) {
 			continue
 		}
 		w.set(x, y, z, o.withProp(f.vine, statename.VineDirectionBits, s.bits))

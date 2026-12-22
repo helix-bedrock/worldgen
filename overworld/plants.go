@@ -273,7 +273,7 @@ func (o *Overworld) vineSupport(b uint32) bool {
 	if notCubeShaped(strings.TrimPrefix(o.blockName(b), "minecraft:")) {
 		return false
 	}
-	return o.sturdyFace(b, faceUp) || o.hasBlockTag(b, "leaves")
+	return o.fullBlock(b) || o.hasBlockTag(b, "leaves")
 }
 
 // notCubeShaped reports whether a block, named without its namespace, is one

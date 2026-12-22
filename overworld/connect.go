@@ -269,7 +269,7 @@ func (o *Overworld) coversWall(above uint32, facing int32) bool {
 	case strings.HasSuffix(name, "_wall"), strings.HasSuffix(name, "torch"):
 		return facing == wallMiddle
 	}
-	return o.sturdyFace(above, 0)
+	return o.fullBlock(above)
 }
 
 // neighbourChunks reads blocks of chunk (cx, cz) and the eight chunks
@@ -329,7 +329,7 @@ func (o *Overworld) faceSturdy(nb uint32, facing int32) bool {
 	case name == blockname.Bell:
 		return false
 	}
-	return o.sturdyFace(nb, 0)
+	return o.fullBlock(nb)
 }
 
 // gateAccepts reports whether a fence gate joins a fence beside it: only

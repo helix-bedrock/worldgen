@@ -667,7 +667,7 @@ func (f *pileFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPo
 // face or a grass path under it.
 func (f *pileFeature) tryPlace(w *featureWorld, x, y, z int32, r *rand.MT) {
 	below, ok := w.block(x, y-1, z)
-	if !ok || !w.o.sturdyFace(below, 1) && w.o.blockName(below) != blockname.GrassPath {
+	if !ok || !w.o.fullBlock(below) && w.o.blockName(below) != blockname.GrassPath {
 		return
 	}
 	if at, ok := w.block(x, y, z); !ok || at != w.o.ids.air {
