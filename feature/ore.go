@@ -12,6 +12,50 @@ import (
 
 type oreSphere struct{ x, y, z, r2, r float32 }
 
+// oreLine is the line a vein's spheres lie on. BDS skips a block farther from
+// the line than the largest sphere's radius before it looks at the spheres.
+// No sphere holds such a block, but the distance is taken in world
+// coordinates, whose float steps grow away from the world's centre: there a
+// block on the edge of a sphere is skipped now and then.
+type oreLine struct {
+	x, y, z    float32 // the start of the line
+	dx, dy, dz float32 // its direction, 0 for a line without length
+	hx, hz     float32 // its direction seen from above
+	r2         float32 // the largest sphere's squared radius
+}
+
+// minLineLength is the length under which a line has no direction.
+const minLineLength = 0.0001
+
+// newOreLine returns the line from (x, y, z) along (dx, dy, dz).
+func newOreLine(x, y, z, dx, dy, dz float32) oreLine {
+	l := oreLine{x: x, y: y, z: z}
+	if n := sqrt32((dx*dx + dy*dy) + dz*dz); n >= minLineLength {
+		l.dx, l.dy, l.dz = dx/n, dy/n, dz/n
+	}
+	if n := sqrt32(l.dx*l.dx + l.dz*l.dz); n >= minLineLength {
+		l.hx, l.hz = l.dx/n, l.dz/n
+	}
+	return l
+}
+
+func sqrt32(v float32) float32 { return float32(math.Sqrt(float64(v))) }
+
+// nearColumn reports whether the column at (x, z) is near the line seen from
+// above.
+func (l *oreLine) nearColumn(x, z float32) bool {
+	t := l.hz*(z-l.z) + (x-l.x)*l.hx
+	ex, ez := x-(t*l.hx+l.x), z-(t*l.hz+l.z)
+	return ex*ex+ez*ez <= l.r2
+}
+
+// near reports whether (x, y, z) is near the line.
+func (l *oreLine) near(x, y, z float32) bool {
+	t := ((y-l.y)*l.dy + (x-l.x)*l.dx) + (z-l.z)*l.dz
+	ex, ey, ez := x-(t*l.dx+l.x), y-(t*l.dy+l.y), z-(t*l.dz+l.z)
+	return (ex*ex+ey*ey)+ez*ez <= l.r2
+}
+
 // OreVein draws the vein of minecraft:ore_feature, as BDS does:
 // count spheres along a short line through (x+8, y, z+8). It
 // calls visit for every block inside a sphere, in BDS's order, x outer, then
@@ -86,6 +130,10 @@ func OreVein(count int32, x, y, z int32, r *rand.MT, visit func(bx, by, bz int32
 		maxY = max(maxY, int32(math.Floor(float64(sp.y+sp.r))))
 		maxZ = max(maxZ, int32(math.Floor(float64(sp.z+sp.r))))
 	}
+	line := newOreLine(startX, startY, startZ, dx, dy, dz)
+	for _, sp := range kept {
+		line.r2 = max(line.r2, sp.r2)
+	}
 	// A sphere can hold a block only if the block's x (then z) distance
 	// alone is inside it: float sums of squares never shrink, so this
 	// prefilter is exact and the blocks are visited in the same order.
@@ -109,7 +157,7 @@ func OreVein(count int32, x, y, z int32, r *rand.MT, visit func(bx, by, bz int32
 					col = append(col, sp)
 				}
 			}
-			if len(col) == 0 {
+			if len(col) == 0 || !line.nearColumn(fx, fz) {
 				continue
 			}
 			fy := float32(minY) + 0.5
@@ -117,7 +165,9 @@ func OreVein(count int32, x, y, z int32, r *rand.MT, visit func(bx, by, bz int32
 				for _, sp := range col {
 					ddz, ddx, ddy := fz-sp.z, fx-sp.x, fy-sp.y
 					if sp.r2 > ddz*ddz+(ddx*ddx+ddy*ddy) {
-						visit(bx, by, bz)
+						if line.near(fx, fy, fz) {
+							visit(bx, by, bz)
+						}
 						break
 					}
 				}
