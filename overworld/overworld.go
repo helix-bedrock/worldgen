@@ -708,31 +708,11 @@ func (o *Overworld) blockName(id uint32) string {
 	return ""
 }
 
-// solidMaterial reports whether a block counts as solid for
-// query.above_top_solid. Leaves count as not solid: BDS looks through them.
-// VERIFY: BDS reads the solid flag of the block's material (byte 3 of
-// Material); the material table was not read, so liquids, plants, snow
-// layers and other thin blocks are listed by name here.
+// solidMaterial reports whether the material of block b blocks motion, leaves
+// aside: BDS's scan for query.above_top_solid looks through them, and through
+// liquids and plants, but a lily pad stops it.
 func (o *Overworld) solidMaterial(b uint32) bool {
-	switch b {
-	case o.ids.air, o.ids.water, o.ids.flowingWater, o.ids.lava, o.ids.flowingLava:
-		return false
-	}
-	name := o.blockName(b)
-	// Carpets are not solid either: a mangrove's moss carpet on its roots
-	// leaves above_top_solid at the carpet's own y in BDS. A hanging
-	// mangrove propagule (a plant) does not stop that scan either.
-	if soilPlants[name] || o.hasBlockTag(b, "leaves") || strings.HasSuffix(name, "_carpet") {
-		return false
-	}
-	switch name {
-	case blockname.SnowLayer, blockname.Vine, blockname.Seagrass, blockname.Kelp,
-		blockname.Waterlily, blockname.Deadbush, blockname.Reeds, blockname.Web,
-		blockname.Fire, blockname.Torch, blockname.BrownMushroom, blockname.RedMushroom,
-		blockname.MangrovePropagule, blockname.SeaPickle:
-		return false
-	}
-	return true
+	return int(b) < len(o.waterPlant) && o.waterPlant[b]&motionFlag != 0
 }
 
 // solidFlagged reports whether the material of block b has BDS's solid flag.
