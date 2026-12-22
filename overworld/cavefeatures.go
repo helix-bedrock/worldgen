@@ -745,16 +745,22 @@ func (f *mossVegetationFeature) place(w *featureWorld, x, y, z int32, r *rand.MT
 		return blockPos{}, false
 	}
 	if f.double[plant] {
+		// Tall grass needs room for its top half (matches BDS under a trunk).
+		if above, _ := w.block(x, y+1, z); above != o.ids.air {
+			return blockPos{}, false
+		}
 		w.set(x, y+1, z, o.withProp(plant, statename.UpperBlockBit, true))
 	}
 	w.set(x, y, z, plant)
 	if f.sided != 0 && plant == f.sided {
 		// Matches BDS: a placed pale moss carpet draws one boolean for
-		// each horizontal side of a topper. The pale garden's carpets
-		// sit in the open, where no side is kept, so the draws only
-		// advance the random.
-		for i := 0; i < 4; i++ {
-			r.Uint32()
+		// each horizontal side of a topper, when the block above leaves room
+		// for one. The pale garden's carpets sit in the open, where no side
+		// is kept, so the draws only advance the random.
+		if above, ok := w.block(x, y+1, z); ok && o.placedOver(above) {
+			for i := 0; i < 4; i++ {
+				r.Uint32()
+			}
 		}
 	}
 	return blockPos{x, y, z}, true
