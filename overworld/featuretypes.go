@@ -506,6 +506,9 @@ type rawScatterFeature struct {
 // rawScatterFraction is the fraction form of a scatter chance.
 type rawScatterFraction struct{ Numerator, Denominator int32 }
 
+// valid reports whether BDS loads the fraction: both parts are at least 1.
+func (f rawScatterFraction) valid() bool { return f.Numerator >= 1 && f.Denominator >= 1 }
+
 func (o *Overworld) parseScatter(raw json.RawMessage, set *featureSet) (placer, error) {
 	var r rawScatterFeature
 	if err := json.Unmarshal(raw, &r); err != nil {
@@ -524,6 +527,9 @@ func (o *Overworld) parseScatter(raw json.RawMessage, set *featureSet) (placer, 
 		if bytes.HasPrefix(bytes.TrimSpace(r.Scatter), []byte("{")) {
 			if err := json.Unmarshal(r.Scatter, &frac); err != nil {
 				return nil, err
+			}
+			if !frac.valid() {
+				return nil, nil
 			}
 			f.num, f.den = frac.Numerator, frac.Denominator
 		} else if f.percent, err = molangValue(r.Scatter, 100); err != nil {
@@ -566,16 +572,14 @@ func molangValue(raw json.RawMessage, def float32) (molang, error) {
 type rawScatterGrid struct {
 	Distribution string  `json:"distribution"`
 	Extent       []int32 `json:"extent"`
-	Step         int32   `json:"step_size"`
+	Step         *int32  `json:"step_size"`
 	Offset       int32   `json:"grid_offset"`
 }
 
 // parseScatterAxis reads one axis of a scatter feature or a feature rule; expr
-// allows any Molang expression (see parseAxis).
+// allows any Molang expression (see parseAxis). As in BDS an axis must be
+// given, step_size is at least 1 and grid_offset not below 0.
 func parseScatterAxis(raw json.RawMessage, expr bool) (scatterAxis, bool) {
-	if len(raw) == 0 {
-		return scatterAxis{}, true
-	}
 	if a, ok := parseAxis(raw, expr); ok {
 		return scatterAxis{axis: a}, true
 	}
@@ -587,11 +591,18 @@ func parseScatterAxis(raw json.RawMessage, expr bool) (scatterAxis, bool) {
 	if uint32(g.Extent[1]-g.Extent[0]) == math.MaxUint32 {
 		return scatterAxis{}, false
 	}
+	step := int32(1)
+	if g.Step != nil {
+		step = *g.Step
+	}
+	if step < 1 || g.Offset < 0 {
+		return scatterAxis{}, false
+	}
 	jitter := g.Distribution == "jittered_grid"
 	if !jitter && g.Distribution != "fixed_grid" {
 		return scatterAxis{}, false
 	}
-	return scatterAxis{axis: axis{min: g.Extent[0], max: g.Extent[1]}, grid: true, jitter: jitter, step: max(g.Step, 1), offset: g.Offset}, true
+	return scatterAxis{axis: axis{min: g.Extent[0], max: g.Extent[1]}, grid: true, jitter: jitter, step: step, offset: g.Offset}, true
 }
 
 func (f *scatterFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {

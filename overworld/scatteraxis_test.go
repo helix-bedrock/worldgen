@@ -56,3 +56,24 @@ func TestNarrowInverseGaussian(t *testing.T) {
 		t.Errorf("drew %v, want both 4 and 5", seen)
 	}
 }
+
+// Settings BDS does not load leave the scatter out.
+func TestScatterRefused(t *testing.T) {
+	o := newConfigured(t, nil)
+	const axes = `"x":0,"y":0,"z":0`
+	for js, want := range map[string]bool{
+		`{` + axes + `}`: true,
+		`{"x":0,"z":0}`:  false,
+		`{` + axes + `,"scatter_chance":{"numerator":1,"denominator":30}}`:                true,
+		`{` + axes + `,"scatter_chance":{"numerator":1,"denominator":0}}`:                 false,
+		`{` + axes + `,"scatter_chance":{"numerator":0,"denominator":1}}`:                 false,
+		`{"y":0,"z":0,"x":{"distribution":"fixed_grid","extent":[0,1],"step_size":0}}`:    false,
+		`{"y":0,"z":0,"x":{"distribution":"fixed_grid","extent":[0,1],"grid_offset":-1}}`: false,
+		`{"y":0,"z":0,"x":{"distribution":"fixed_grid","extent":[0,1],"grid_offset":1}}`:  true,
+	} {
+		f, err := o.parseFeature("minecraft:scatter_feature", json.RawMessage(js), o.features)
+		if got := err == nil && f != nil; got != want {
+			t.Errorf("%s: loaded %v, want %v", js, got, want)
+		}
+	}
+}

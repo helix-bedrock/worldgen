@@ -266,7 +266,10 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 		}
 		if len(r.Distribution.Scatter) > 0 {
 			var frac rawScatterFraction
-			if json.Unmarshal(r.Distribution.Scatter, &frac) == nil && frac.Denominator > 0 {
+			if json.Unmarshal(r.Distribution.Scatter, &frac) == nil {
+				if !frac.valid() {
+					continue
+				}
 				rule.num, rule.den = frac.Numerator, frac.Denominator
 			} else if v, ok := constFloat(r.Distribution.Scatter); ok {
 				rule.percent = v
@@ -295,7 +298,7 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 		good := true
 		for i, a := range []json.RawMessage{r.Distribution.X, r.Distribution.Y, r.Distribution.Z} {
 			var ok bool
-			if rule.axes[i], ok = parseScatterAxis(a, i == 1); !ok || len(a) == 0 {
+			if rule.axes[i], ok = parseScatterAxis(a, i == 1); !ok {
 				good = false
 			}
 		}
