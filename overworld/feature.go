@@ -111,7 +111,7 @@ type featureRule struct {
 	num, den int32
 	percent  float32
 	order    [3]int // axis indices in evaluation order (0 x, 1 y, 2 z)
-	axes     [3]axis
+	axes     [3]scatterAxis
 }
 
 // coordinateOrders maps coordinate_eval_order to the axis order. BDS's enum
@@ -295,7 +295,7 @@ func (o *Overworld) loadFeatureRules(fsys fs.FS, dir string, packs []fs.FS, defs
 		good := true
 		for i, a := range []json.RawMessage{r.Distribution.X, r.Distribution.Y, r.Distribution.Z} {
 			var ok bool
-			if rule.axes[i], ok = parseAxis(a, i == 1); !ok {
+			if rule.axes[i], ok = parseScatterAxis(a, i == 1); !ok || len(a) == 0 {
 				good = false
 			}
 		}
@@ -419,8 +419,7 @@ func parseAxis(raw json.RawMessage, expr bool) (axis, bool) {
 	}
 	kind, ok := k[a.Distribution]
 	if !ok {
-		// fixed_grid and jittered_grid keep per-axis state; not needed by
-		// any rule the runtime loads yet.
+		// Grids count the tries: parseScatterAxis reads them.
 		return axis{}, false
 	}
 	return axis{kind: kind, min: lo, max: hi}, true
@@ -1289,6 +1288,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 					heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid}
 				for i := n - 1; i >= 0; i-- {
 					var pos [3]int32
+					idx := uint32(i)
 					for _, a := range r.order {
 						switch r.axes[a].kind {
 						case distHeightmap:
@@ -1299,7 +1299,7 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 							env.worldX, env.worldY, env.worldZ = float32(world[0]), float32(world[1]), float32(world[2])
 							pos[a] = int32(math.Round(float64(r.axes[a].expr.eval(&env))))
 						default:
-							pos[a] = base[a] + r.axes[a].sample(&rule)
+							pos[a] = base[a] + r.axes[a].draw(&idx, &rule)
 						}
 						if slow {
 							world[a] = pos[a]

@@ -10,7 +10,7 @@ import (
 // A grid axis takes the remainder of its lower end, offset and steps, and hands the rest of
 // the try's number to the next axis.
 func TestScatterGridAxis(t *testing.T) {
-	ax, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [-1, 1], "step_size": 2, "grid_offset": 1}`))
+	ax, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [-1, 1], "step_size": 2, "grid_offset": 1}`), false)
 	if !ok {
 		t.Fatal("not parsed")
 	}
@@ -21,7 +21,7 @@ func TestScatterGridAxis(t *testing.T) {
 			t.Errorf("try %d: %d, rest %d, want %v", i, got, idx, want)
 		}
 	}
-	jitter, ok := parseScatterAxis(json.RawMessage(`{"distribution": "jittered_grid", "extent": [0, 63], "step_size": 8}`))
+	jitter, ok := parseScatterAxis(json.RawMessage(`{"distribution": "jittered_grid", "extent": [0, 63], "step_size": 8}`), false)
 	if !ok {
 		t.Fatal("jittered grid not parsed")
 	}
@@ -37,10 +37,10 @@ func TestScatterGridAxis(t *testing.T) {
 	if !moved {
 		t.Error("the jitter never moved a position")
 	}
-	if _, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [1, -1]}`)); ok {
+	if _, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [1, -1]}`), false); ok {
 		t.Error("an extent that ends before it starts parsed")
 	}
-	if _, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [-2147483648, 2147483647]}`)); ok {
+	if _, ok := parseScatterAxis(json.RawMessage(`{"distribution": "fixed_grid", "extent": [-2147483648, 2147483647]}`), false); ok {
 		t.Error("an extent with no size parsed")
 	}
 }

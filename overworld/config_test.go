@@ -566,3 +566,32 @@ func TestConfigJSON(t *testing.T) {
 		t.Error("an unknown field was accepted")
 	}
 }
+
+// A rule's grid axes share out the number of its tries: x counts first, z takes over when a
+// row is full.
+func TestConfigPackGridRule(t *testing.T) {
+	pack := fstest.MapFS{
+		"feature_rules/grid.json": {Data: []byte(`{"format_version":"1.13.0",
+			"minecraft:feature_rules":{"description":{"identifier":"test:grid","places_feature":"test:diamond"},
+			"conditions":{"placement_pass":"surface_pass"},
+			"distribution":{"iterations":16,"coordinate_eval_order":"xzy",
+			"x":{"distribution":"fixed_grid","extent":[0,15],"step_size":4},"y":300,
+			"z":{"distribution":"fixed_grid","extent":[0,15],"step_size":4,"grid_offset":1}}}}`)},
+		"features/diamond.json": {Data: []byte(`{"format_version":"1.13.0","minecraft:single_block_feature":{
+			"description":{"identifier":"test:diamond"},"places_block":"minecraft:diamond_block",
+			"enforce_survivability_rules":false,"enforce_placement_rules":false}}`)},
+	}
+	cfg := Vanilla()
+	cfg.AddPack(pack)
+	o := newConfigured(t, cfg)
+	var c Chunk
+	NewTerrainCache(o, 256).Generate(forestX, forestZ, &c)
+	for z := range 16 {
+		for x := range 16 {
+			got := o.blockName(uint32(c.Blocks[(300-MinY)<<8|z<<4|x])) == "minecraft:diamond_block"
+			if want := x%4 == 0 && z%4 == 1; got != want {
+				t.Errorf("%d, %d: diamond %v, want %v", x, z, got, want)
+			}
+		}
+	}
+}

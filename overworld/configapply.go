@@ -303,10 +303,11 @@ func (o *Overworld) applyRules(c *Config, defs map[string]*biome.Def, biomeIDs m
 		if r.Percent > 0 {
 			rule.percent = r.Percent
 		}
-		rule.axes = [3]axis{{kind: distUniform, min: 0, max: 16}, {kind: distHeightmap}, {kind: distUniform, min: 0, max: 16}}
+		chunk := scatterAxis{axis: axis{kind: distUniform, min: 0, max: 16}}
+		rule.axes = [3]scatterAxis{chunk, {axis: axis{kind: distHeightmap}}, chunk}
 		for i, a := range []Axis{r.X, r.Y, r.Z} {
 			if a.set {
-				rule.axes[i] = a.a
+				rule.axes[i] = scatterAxis{axis: a.a}
 			}
 		}
 		biomes := map[uint32]bool{}

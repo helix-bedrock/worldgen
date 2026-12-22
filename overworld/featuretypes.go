@@ -532,7 +532,7 @@ func (o *Overworld) parseScatter(raw json.RawMessage, set *featureSet) (placer, 
 		}
 	}
 	for i, a := range []json.RawMessage{r.X, r.Y, r.Z} {
-		ax, ok := parseScatterAxis(a)
+		ax, ok := parseScatterAxis(a, false)
 		if !ok {
 			return nil, nil
 		}
@@ -565,11 +565,13 @@ type rawScatterGrid struct {
 	Offset       int32   `json:"grid_offset"`
 }
 
-func parseScatterAxis(raw json.RawMessage) (scatterAxis, bool) {
+// parseScatterAxis reads one axis of a scatter feature or a feature rule; expr
+// allows any Molang expression (see parseAxis).
+func parseScatterAxis(raw json.RawMessage, expr bool) (scatterAxis, bool) {
 	if len(raw) == 0 {
 		return scatterAxis{}, true
 	}
-	if a, ok := parseAxis(raw, false); ok {
+	if a, ok := parseAxis(raw, expr); ok {
 		return scatterAxis{axis: a}, true
 	}
 	var g rawScatterGrid
