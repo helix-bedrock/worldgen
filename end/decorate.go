@@ -577,8 +577,8 @@ func chorusSides() [6][3]int32 {
 }
 
 // joinChorus sets the connection states of the chorus plants the origin
-// placed, as BDS's chorus plant does: a side joins a chorus plant
-// or flower, and the bottom also joins end stone. Plants are grown with no
+// placed: a side joins a chorus plant or flower. The bottom of a generated plant does not
+// join the end stone it stands on (matches BDS). Plants are grown with no
 // connections, so the growth checks compare one state; the states are set
 // once the origin is done. Neighbours another origin placed are not seen.
 func (e *End) joinChorus(r *region) {
@@ -603,7 +603,7 @@ func (e *End) chorusJoins(r *region, x, y, z int32) int {
 	join := 0
 	for k, d := range chorusSides() {
 		nb := r.at(x+d[0], y+d[1], z+d[2])
-		if nb == e.deco.chorusPlant || nb == e.deco.chorusFlower || k == 0 && nb == e.ids.endStone {
+		if nb == e.deco.chorusPlant || nb == e.deco.chorusFlower {
 			join |= 1 << k
 		}
 	}
@@ -627,7 +627,7 @@ func (e *End) joinChorusChunk(c *Chunk) {
 				continue
 			}
 			nb := uint32(c.Blocks[ny<<8|nz<<4|nx])
-			if e.isChorus(nb) || k == 0 && nb == e.ids.endStone {
+			if e.isChorus(nb) {
 				join |= 1 << k
 			} else {
 				join &^= 1 << k
