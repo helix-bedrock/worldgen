@@ -250,11 +250,12 @@ type shLayout struct {
 
 // layStronghold is the start: a StairsDown at y 64 and the pieces grown
 // from it, then moved under the sea level.
-// VERIFY: the start random is assumed to be seeded with the start chunk's
-// population seed, as for the other structure starts.
+// The random is the start chunk's, after the one draw the test whether a
+// stronghold starts in the chunk takes.
 func (o *Overworld) layStronghold(cx, cz int32) *stronghold {
 	var r rand.MT
 	r.Seed(populationSeed(o.seed, cx, cz))
+	r.Uint32()
 	l := &shLayout{prev: shNone, imposed: shNone, weights: []shWeight{
 		{shStraight, 40, 0, 0, 0}, {shPrisonHall, 5, 5, 0, 0}, {shLeftTurn, 20, 0, 0, 0}, {shRightTurn, 20, 0, 0, 0},
 		{shRoomCrossing, 10, 6, 0, 0}, {shStraightStairsDown, 5, 5, 0, 0}, {shStairsDown, 5, 5, 0, 0},
