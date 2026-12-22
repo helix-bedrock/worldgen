@@ -78,12 +78,11 @@ func (f *flowerBedFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 	return blockPos{x, y, z}, true
 }
 
-// holdsPlant reports whether a block's top face holds a thin plant such as
-// leaf litter or a mushroom (upwards).
-// VERIFY: BDS reads a support flag per block; taken to be solid blocks
-// that fully block light, and leaves.
+// holdsPlant reports whether a mushroom stands on a block: a solid one that
+// fully blocks light, so not on leaves.
+// VERIFY: BDS reads a support flag per block.
 func (o *Overworld) holdsPlant(b uint32) bool {
-	return o.solidMaterial(b) && o.reg.LightDampening(b) >= 15 || o.hasBlockTag(b, "leaves")
+	return o.solidMaterial(b) && o.reg.LightDampening(b) >= 15
 }
 
 // mushroomFeature makes up to count tries around the origin; each puts the
