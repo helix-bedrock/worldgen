@@ -3,8 +3,8 @@ package overworld
 import "testing"
 
 // TestCampBeards checks a camp dug into a hill: its campsite, two blocks lower
-// than the tent it hangs on, levels the ground at the tent's height, and their
-// connection adds two junctions (compared with a BDS world).
+// than the tent it hangs on, levels the ground at the tent's height, as does
+// the tent's spruce, and their connection adds two junctions (compared with a BDS world).
 func TestCampBeards(t *testing.T) {
 	reg, ids := testRegistry(t)
 	o, err := NewOverworld(236621124415672384, reg, ids)
@@ -12,8 +12,8 @@ func TestCampBeards(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := o.encapsulations(-36, 118)
-	if e == nil || len(e.beards) != 2 || len(e.junctions) != 2 {
-		t.Fatalf("encapsulations = %+v, want 2 beards and 2 junctions", e)
+	if e == nil || len(e.beards) != 3 || len(e.junctions) != 2 {
+		t.Fatalf("encapsulations = %+v, want 3 beards and 2 junctions", e)
 	}
 	for _, b := range e.beards {
 		if b.ground != 88 {

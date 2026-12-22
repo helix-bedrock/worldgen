@@ -780,7 +780,7 @@ func (a *djAssembly) fit(q djState, j structure.JigsawBlock, dir [3]int32, targe
 		for _, rot := range rots {
 			cand := &structure.Piece{Element: el, Template: tpl, Rotation: rot}
 			for _, cj := range a.sortedJigsaws(cand) {
-				if cj.Facing != want || cj.Name != j.Target || j.Aligned && cj.Top != j.Top {
+				if cj.Facing != want || cj.Name != j.Target && !joinsFeature(el, j) || j.Aligned && cj.Top != j.Top {
 					continue
 				}
 				pos := [3]int32{target[0] - cj.Pos[0], target[1] - cj.Pos[1], target[2] - cj.Pos[2]}
@@ -823,6 +823,14 @@ func (a *djAssembly) fit(q djState, j structure.JigsawBlock, dir [3]int32, targe
 var featureTemplate = &structure.JigsawTemplate{Template: &structure.Template{},
 	Jigsaws: []structure.JigsawBlock{{Facing: "down", Top: "south", Name: "minecraft:bottom", Target: "minecraft:empty", Pool: "minecraft:empty",
 		Attachment: "minecraft:bottom"}}}
+
+// joinsFeature reports whether jigsaw j joins feature element el by the name
+// minecraft:down. Most camp trees hang on minecraft:bottom, but almost a
+// third of the tree jigsaws name minecraft:down instead.
+// VERIFY: seen for one spruce in a snowy taiga tent.
+func joinsFeature(el *structure.Element, j structure.JigsawBlock) bool {
+	return el.Feature != "" && j.Target == "minecraft:down"
+}
 
 // missingTemplate stands in for an element whose template does not exist
 // (BDS's trial chamber decor pool names one such pot). As in BDS it is still
