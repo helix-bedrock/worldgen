@@ -1,9 +1,11 @@
 package overworld
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -41,8 +43,9 @@ func joinKindOf(name string) uint8 {
 // Rule features never trigger it (village features do, see joinIn), so a fence does not join a tree or plant
 // decorated next to it. connectBlocks reads every neighbour from near, the
 // chunk's terrain with its structures and without features (nil: air).
-// Fences join fences of their kind, fence gates along their wall and
-// full faces; panes and bars join panes, bars and full faces.
+// What a fence, pane or bar joins is helix-data's connection table: fences of
+// its kind, gates along their wall and most full blocks, but no pumpkin,
+// melon, chest or leaves.
 // VERIFY: blocks code-built pieces (strongholds, mineshafts) set without a
 // template are joined the same way here; their placement path was not read.
 func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32) *PackedChunk) {
@@ -80,16 +83,17 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 // joinThin is fence, pane or iron bar id at (x, y, z) joined to the blocks
 // around it.
 func (o *Overworld) joinThin(at func(x, y, z int32) uint32, id uint32, x, y, z int32) uint32 {
+	group := uint8(thinGroup)
+	if o.joinKind[id] == joinFence {
+		group = woodFenceGroup
+		if o.blockName(id) == blockname.NetherBrickFence {
+			group = netherFenceGroup
+		}
+	}
 	nid := id
 	for _, side := range joinSides() {
 		nb := at(x+side.dx, y, z+side.dz)
-		join := o.faceSturdy(nb, side.facing)
-		if o.joinKind[id] == joinFence {
-			join = join || o.gateAccepts(nb, side.dx != 0) || (o.isFence(nb) && o.netherFence(nb) == o.netherFence(id))
-		} else {
-			join = join || int(nb) < len(o.joinKind) && o.joinKind[nb] == joinPane
-		}
-		nid = o.withProp(nid, "minecraft:connection_"+side.name, join)
+		nid = o.withProp(nid, "minecraft:connection_"+side.name, o.joinAccepts(nb, group, side.touch))
 	}
 	return nid
 }
@@ -186,11 +190,7 @@ func (o *Overworld) joinWall(at func(x, y, z int32) uint32, id uint32, x, y, z i
 	for i, side := range joinSides() {
 		nb := at(x+side.dx, y, z+side.dz)
 		arms[i] = statename.ValueNone
-		k := uint8(0)
-		if int(nb) < len(o.joinKind) {
-			k = o.joinKind[nb]
-		}
-		if k == joinWall || k == joinPane || o.gateAccepts(nb, side.dx != 0) || k != joinFence && o.faceSturdy(nb, side.facing) {
+		if o.joinAccepts(nb, wallGroup, side.touch) {
 			arms[i] = statename.ValueShort
 			if a := o.wallArm(armed, side.name); o.coversWall(above, side.facing) || a == statename.ValueTall || placing && a == statename.ValueShort {
 				arms[i] = statename.ValueTall
@@ -297,15 +297,17 @@ func (n *neighbourChunks) at(x, y, z int32) uint32 {
 
 // joinSides are the four sides a block joins on, with the face of the
 // neighbour that touches it (the stairs' weirdo_direction of a full back
-// face on that side).
+// face on that side) and that face's bit number in the connection table (down,
+// up, north, south, west, east).
 type joinSide struct {
 	name   string
 	dx, dz int32
 	facing int32
+	touch  uint8
 }
 
 func joinSides() [4]joinSide {
-	return [4]joinSide{{"north", 0, -1, 2}, {"east", 1, 0, 1}, {"south", 0, 1, 3}, {"west", -1, 0, 0}}
+	return [4]joinSide{{"north", 0, -1, 2, 3}, {"east", 1, 0, 1, 4}, {"south", 0, 1, 3, 2}, {"west", -1, 0, 0, 5}}
 }
 
 // faceSturdy reports whether the face of nb that touches a fence or pane is
@@ -332,32 +334,68 @@ func (o *Overworld) faceSturdy(nb uint32, facing int32) bool {
 	return o.fullBlock(nb)
 }
 
-// gateAccepts reports whether a fence gate joins a fence beside it: only
-// along the gate's wall, east and west of a gate facing north or south
-// (BDS's gate connection rule).
-func (o *Overworld) gateAccepts(gate uint32, eastWest bool) bool {
-	if !o.isFenceGate(gate) {
-		return false
-	}
-	st, ok := o.reg.State(gate)
-	if !ok {
-		return false
-	}
-	d, _ := st.Props[statename.CardinalDirection].(string)
-	return eastWest == (d == "north" || d == "south")
-}
-
-// isFence, isFenceGate and netherFence sort fences for the connection
-// rule: wooden fences join each other, the nether brick fence only its own
-// kind.
+// isFence reports whether id is a fence of any kind.
 func (o *Overworld) isFence(id uint32) bool {
 	return strings.HasSuffix(o.blockName(id), "_fence")
 }
 
-func (o *Overworld) isFenceGate(id uint32) bool {
-	return strings.HasSuffix(o.blockName(id), "fence_gate")
+// The groups of blocks that join others, as helix-data's connection table
+// numbers them.
+const (
+	woodFenceGroup = iota
+	netherFenceGroup
+	wallGroup
+	thinGroup
+)
+
+// joinRule is what a block lets join it: a bit per group and per face. A block
+// without a rule lets everything join.
+type joinRule struct {
+	has           bool
+	groups, faces uint8
 }
 
-func (o *Overworld) netherFence(id uint32) bool {
-	return o.blockName(id) == blockname.NetherBrickFence
+// loadJoinRules reads the connection table for every state.
+func (o *Overworld) loadJoinRules() error {
+	var doc struct {
+		// Blocks are the rules by block name.
+		Blocks map[string]struct {
+			Groups int `json:"groups"`
+			Faces  int `json:"faces"`
+			// States are the rules of a block that has one per state; one
+			// with groups -1 has none.
+			States []struct {
+				States map[string]any `json:"states"`
+				Groups int            `json:"groups"`
+				Faces  int            `json:"faces"`
+			} `json:"states"`
+		} `json:"blocks"`
+	}
+	if err := blocktable.Decode("connections", &doc); err != nil {
+		return fmt.Errorf("worldgen: connections: %w", err)
+	}
+	o.joinRules = make([]joinRule, o.reg.Len())
+	for i := range o.joinRules {
+		if c, ok := doc.Blocks[o.names[i]]; ok && len(c.States) == 0 {
+			o.joinRules[i] = joinRule{has: true, groups: uint8(c.Groups), faces: uint8(c.Faces)}
+		}
+	}
+	for name, c := range doc.Blocks {
+		for _, s := range c.States {
+			if id, ok := o.reg.Lookup(name, s.States); ok && s.Groups >= 0 {
+				o.joinRules[id] = joinRule{has: true, groups: uint8(s.Groups), faces: uint8(s.Faces)}
+			}
+		}
+	}
+	return nil
+}
+
+// joinAccepts reports whether block nb lets a block of group join it on its
+// face touch.
+func (o *Overworld) joinAccepts(nb uint32, group, touch uint8) bool {
+	if int(nb) >= len(o.joinRules) {
+		return false
+	}
+	r := o.joinRules[nb]
+	return !r.has || r.groups&(1<<group) != 0 && r.faces&(1<<touch) != 0
 }
