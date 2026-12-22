@@ -183,6 +183,9 @@ func (n *Nether) loadSurfaces(biomeIDs map[string]uint32) error {
 				}
 			}
 			bs.adjustments = append(bs.adjustments, adj)
+			if len(bs.adjustments) > maxAdjustments {
+				return fmt.Errorf("worldgen: more than %d material adjustments in a Nether biome", maxAdjustments)
+			}
 		}
 		n.surfaces[b.id] = bs
 	}
@@ -239,18 +242,35 @@ type column struct {
 	x, z   int
 	wx, wz int32
 	noise  float32
+	// adj is the adjustment noise at the column for each of the biome's
+	// adjustments, the same at every height.
+	adj [maxAdjustments]float32
 }
 
-// adjusted is the materials at height y after the adjustments.
-func (n *Nether) adjusted(b *biomeSurface, col *column, y int32) surfaceMats {
+// maxAdjustments is the most material adjustments a biome may have.
+const maxAdjustments = 4
+
+// sampleAdjustments fills col.adj for the adjustments of b.
+func (n *Nether) sampleAdjustments(b *biomeSurface, col *column) {
+	for i := range b.adjustments {
+		if f := b.adjustments[i].freq; i > 0 && f == b.adjustments[i-1].freq {
+			col.adj[i] = col.adj[i-1]
+		} else {
+			col.adj[i] = n.surfNoise.adjustment.Sum3(f*float32(col.wx), 0, f*float32(col.wz)) * n.surfNoise.adjustment.Scale
+		}
+	}
+}
+
+// adjusted is the materials at height y after the adjustments, whose noise
+// col holds.
+func adjusted(b *biomeSurface, col *column, y int32) surfaceMats {
 	m := b.mats
-	for _, a := range b.adjustments {
+	for i := range b.adjustments {
+		a := &b.adjustments[i]
 		if y < a.yMin || y > a.yMax {
 			continue
 		}
-		f := a.freq
-		v := n.surfNoise.adjustment.Sum3(f*float32(col.wx), 0, f*float32(col.wz)) * n.surfNoise.adjustment.Scale
-		if v < a.min || v >= a.max {
+		if v := col.adj[i]; v < a.min || v >= a.max {
 			continue
 		}
 		dst := [5]*uint32{&m.top, &m.mid, &m.seaFloor, &m.foundation, &m.sea}
@@ -277,7 +297,8 @@ func (n *Nether) overworldSurface(c *Chunk, mt *rand.MT, col *column, b *biomeSu
 	run := int32(-1)
 	// The materials carried down start as the adjusted ones at the top of
 	// the world.
-	cur := n.adjusted(b, col, Height-1)
+	n.sampleAdjustments(b, col)
+	cur := adjusted(b, col, Height-1)
 	prevTop, prevMid := cur.top, cur.mid
 	surfaceY := int32(SeaLevel)
 	// BDS starts the walk at the chunk's height map, which the Nether
@@ -302,7 +323,7 @@ func (n *Nether) overworldSurface(c *Chunk, mt *rand.MT, col *column, b *biomeSu
 		if blk != n.ids.netherrack {
 			continue
 		}
-		cur = n.adjusted(b, col, y)
+		cur = adjusted(b, col, y)
 		switch {
 		case run == -1:
 			topB, fill := n.ids.air, cur.foundation
