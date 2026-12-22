@@ -1150,6 +1150,7 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 	}
 	conv := o.st.TemplateStatesMirror(jt, p.rot, p.mirror)
 	var markers []templateMarker
+	var set [][3]int32
 	for _, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		rp := structure.RotatePos(structure.MirrorPos(tb.Pos, p.mirror), p.rot)
@@ -1168,6 +1169,7 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 			continue
 		}
 		b.dropEntity(pos)
+		set = append(set, pos)
 		if cs.Water && o.holdsLiquid[o.blockName(cs.ID)] {
 			i := (pos[1]-MinY)<<8 | (pos[2]&15)<<4 | pos[0]&15
 			b.c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
@@ -1176,6 +1178,7 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
+	b.joinPieceWalls(set)
 	for _, m := range markers {
 		// The chest's turn before the piece's: 0 north, 1 east, 2 south,
 		// 3 west; a mirror swaps the sides it flips.

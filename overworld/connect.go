@@ -53,7 +53,7 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 		x, y, z := cx*16+int32(i&15), int32(i>>8)+MinY, cz*16+int32(i>>4&15)
 		switch kind {
 		case joinWall:
-			c.Blocks[i] = uint16(o.joinWall(&n, id, x, y, z))
+			c.Blocks[i] = uint16(o.joinWall(n.at, id, x, y, z, false))
 			continue
 		case joinStairs:
 			c.Blocks[i] = uint16(structure.WithCorner(o.reg, id, structure.StairCorner(o.reg, id, func(dx, dz int32) uint32 {
@@ -83,13 +83,21 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 // it and a full face; it is tall under a block that covers it. The post
 // goes only from a straight wall, unless the block above holds it up. BDS
 // joins the walls of a piece from the bottom up, so the wall above still
-// has no arms when it looks: walls never make each other tall.
-func (o *Overworld) joinWall(n *neighbourChunks, id uint32, x, y, z int32) uint32 {
-	above := n.at(x, y+1, z)
+// has no arms when it looks: walls of one piece never make each other tall.
+//
+// placing is set while a piece is being placed (joinPieceWalls): then the
+// arms of the wall above count, which it has when an earlier piece put it
+// there. Afterwards an arm made tall that way stays tall.
+func (o *Overworld) joinWall(at func(x, y, z int32) uint32, id uint32, x, y, z int32, placing bool) uint32 {
+	above := at(x, y+1, z)
+	armed := id
+	if placing {
+		armed = above
+	}
 	var arms [4]string
 	nid := id
 	for i, side := range joinSides() {
-		nb := n.at(x+side.dx, y, z+side.dz)
+		nb := at(x+side.dx, y, z+side.dz)
 		arms[i] = statename.ValueNone
 		k := uint8(0)
 		if int(nb) < len(o.joinKind) {
@@ -97,7 +105,7 @@ func (o *Overworld) joinWall(n *neighbourChunks, id uint32, x, y, z int32) uint3
 		}
 		if k == joinWall || k == joinPane || o.gateAccepts(nb, side.dx != 0) || k != joinFence && o.faceSturdy(nb, side.facing) {
 			arms[i] = statename.ValueShort
-			if o.coversWall(above, side.facing) {
+			if a := o.wallArm(armed, side.name); o.coversWall(above, side.facing) || a == statename.ValueTall || placing && a == statename.ValueShort {
 				arms[i] = statename.ValueTall
 			}
 		}
@@ -112,6 +120,42 @@ func (o *Overworld) joinWall(n *neighbourChunks, id uint32, x, y, z int32) uint3
 		post = north == statename.ValueShort || east == statename.ValueShort
 	}
 	return o.withProp(nid, statename.WallPostBit, post)
+}
+
+// wallArm is the arm of wall id on a side, "" when id is not a wall.
+func (o *Overworld) wallArm(id uint32, side string) string {
+	if int(id) >= len(o.joinKind) || o.joinKind[id] != joinWall {
+		return ""
+	}
+	st, _ := o.reg.State(id)
+	arm, _ := st.Props["wall_connection_type_"+side].(string)
+	return arm
+}
+
+// joinPieceWalls joins the walls a piece has just placed at the positions
+// set, in the template's order, from the blocks of the chunk alone. The walls
+// of earlier pieces beside or under those blocks then join again.
+func (b *scBuild) joinPieceWalls(set [][3]int32) {
+	own := map[[3]int32]bool{}
+	for _, p := range set {
+		own[p] = true
+		b.joinPlacedWall(p)
+	}
+	for _, p := range set {
+		for _, d := range [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}} {
+			if q := ([3]int32{p[0] + d[0], p[1] + d[1], p[2] + d[2]}); !own[q] {
+				b.joinPlacedWall(q)
+			}
+		}
+	}
+}
+
+// joinPlacedWall joins the wall at p, if there is one, as it is while pieces
+// are being placed.
+func (b *scBuild) joinPlacedWall(p [3]int32) {
+	if id := b.get(p[0], p[1], p[2]); b.o.joinKind[id] == joinWall {
+		b.setWorld(p[0], p[1], p[2], b.o.joinWall(b.get, id, p[0], p[1], p[2], true))
+	}
 }
 
 // wallMiddle asks coversWall about a wall's middle instead of an arm.
