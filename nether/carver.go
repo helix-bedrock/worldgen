@@ -51,6 +51,8 @@ type netherCarver struct {
 	sin        *[65536]float32
 	// lava and cuts are by state: any lava, and the blocks it may cut.
 	lava, cuts []bool
+	// starts remembers by seed whether a source chunk begins any tunnel.
+	starts *rand.SeedMemo
 }
 
 // carverFile is the nether_cave_carver_feature file.
@@ -88,6 +90,7 @@ func (n *Nether) loadCarver() error {
 	cv.a = int32(r.Uint32()>>1) | 1
 	cv.b = int32(r.Uint32()>>1) | 1
 	cv.sin = feature.SinTable()
+	cv.starts = new(rand.SeedMemo)
 	// BDS compares block types: lava (its liquid states included) stops a
 	// step; netherrack, dirt, coarse dirt and grass blocks are cut.
 	cuts := map[string]bool{
@@ -113,18 +116,23 @@ func (cv *netherCarver) carve(seed int64, cx, cz int32, c *Chunk) {
 	var r rand.MT
 	for sx := cx - 8; sx <= cx+8; sx++ {
 		for sz := cz - 8; sz <= cz+8; sz++ {
-			r.Seed(uint32(seed) ^ uint32(cv.a*sx+cv.b*sz))
-			cv.start(&r, sx, sz, cx, cz, c)
+			s := uint32(seed) ^ uint32(cv.a*sx+cv.b*sz)
+			if any, known := cv.starts.Lookup(s); known && !any {
+				continue
+			}
+			r.Seed(s)
+			cv.starts.Store(s, cv.start(&r, sx, sz, cx, cz, c))
 		}
 	}
 }
 
-// start lays out the tunnels that begin in source chunk (sx, sz).
-func (cv *netherCarver) start(r *rand.MT, sx, sz, cx, cz int32, c *Chunk) {
+// start lays out the tunnels that begin in source chunk (sx, sz) and reports
+// whether there are any.
+func (cv *netherCarver) start(r *rand.MT, sx, sz, cx, cz int32, c *Chunk) bool {
 	n := r.IntN(r.IntN(r.IntN(ncStartBound)+1) + 1)
 	skip := r.IntN(cv.skipChance)
 	if !(n > 0 && skip == 0) {
-		return
+		return false
 	}
 	for range n {
 		z := float32(16*sz + r.IntN(16))
@@ -147,6 +155,7 @@ func (cv *netherCarver) start(r *rand.MT, sx, sz, cx, cz int32, c *Chunk) {
 			cv.tunnel(r, cx, cz, x, y, z, t, yaw, pitch, ncYScale, 0, 0, c)
 		}
 	}
+	return true
 }
 
 // unit is a raw draw scaled to [0, 1) through a double, as BDS does.
