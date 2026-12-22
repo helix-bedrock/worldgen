@@ -33,19 +33,9 @@ func (f *waterlilyFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (bl
 	return blockPos{x, y, z}, true
 }
 
-// builtOver is BlockType's canBeBuiltOver: the block's replaceable
-// component.
-// VERIFY: the replaceable set is taken to be air and the small single plants.
-func (o *Overworld) builtOver(b uint32) bool {
-	if b == o.ids.air {
-		return true
-	}
-	switch o.blockName(b) {
-	case blockname.ShortGrass, blockname.Fern, blockname.Deadbush, blockname.ShortDryGrass:
-		return true
-	}
-	return false
-}
+// builtOver reports whether a block can be built over (helix-data's list of
+// the blocks a placed block replaces).
+func (o *Overworld) builtOver(b uint32) bool { return o.placedOver(b) }
 
 // cactusFeature is BDS's CactusFeature (place): 10 tries in a box
 // seven blocks out and three up and down, each a cactus column of 1 to 3 into

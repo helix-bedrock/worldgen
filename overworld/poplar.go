@@ -4,7 +4,6 @@ import (
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
 
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -285,23 +284,6 @@ func (t *treeFeature) fallenTrunk(w *featureWorld, x, y, z, h int32, r *rand.MT)
 	return blockPos{x, top + 1, z}, true
 }
 
-// treeFree reports whether a fallen log may lie where b is: air or a block
-// BDS marks replaceable.
-// VERIFY: the replaceable set is Java's "replaceable" block tag with
-// Bedrock names; BDS's own flag was not exported.
-func (o *Overworld) treeFree(b uint32) bool {
-	switch b {
-	case o.ids.air, o.ids.water, o.ids.flowingWater, o.ids.lava, o.ids.flowingLava:
-		return true
-	}
-	switch o.blockName(b) {
-	case blockname.ShortGrass, blockname.TallGrass, blockname.Fern, blockname.LargeFern,
-		blockname.Deadbush, blockname.Seagrass, blockname.Fire, blockname.SoulFire,
-		blockname.SnowLayer, blockname.Vine, blockname.GlowLichen, blockname.ResinClump,
-		"minecraft:light_block", blockname.StructureVoid, blockname.CrimsonRoots,
-		blockname.WarpedRoots, blockname.NetherSprouts, blockname.HangingRoots,
-		blockname.LeafLitter, blockname.ShortDryGrass, blockname.TallDryGrass, blockname.Bush:
-		return true
-	}
-	return false
-}
+// treeFree reports whether a fallen log may lie where b is: air, a liquid or
+// a block that can be built over.
+func (o *Overworld) treeFree(b uint32) bool { return o.placedOver(b) || o.liquidMaterial(b) }
