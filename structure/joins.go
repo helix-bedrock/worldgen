@@ -53,6 +53,8 @@ func (j *Joins) Wall(at func(x, y, z int32) uint32, id uint32, x, y, z int32, pl
 			arms[i] = j.arm(id, side.Name)
 		} else if j.Accepts(nb, WallGroup, side.Touch) {
 			arms[i] = statename.ValueShort
+		}
+		if arms[i] == statename.ValueShort {
 			if a := j.arm(armed, side.Name); j.covers(above, side.facing) || a == statename.ValueTall || placing && a == statename.ValueShort {
 				arms[i] = statename.ValueTall
 			}
