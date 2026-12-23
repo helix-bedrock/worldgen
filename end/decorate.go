@@ -877,7 +877,7 @@ const writesScale = 4
 // placements of at most writesScale times as many origins. How many of them it keeps follows
 // what is asked for (lru.NewForPlayers).
 func NewCache(e *End, size int) *Cache {
-	return &Cache{e: e, built: lru.NewForPlayers[*builtChunk](size), writes: lru.NewForPlayers[*originWrites](size * writesScale)}
+	return &Cache{e: e, built: lru.NewForPlayers[*builtChunk](size, lru.GrowCheap), writes: lru.NewForPlayers[*originWrites](size*writesScale, lru.GrowCheap)}
 }
 
 // at returns the built chunk (cx, cz). It is shared: callers must not modify

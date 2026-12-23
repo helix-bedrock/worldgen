@@ -608,7 +608,7 @@ const writesScale = 4
 // cache should hold the ring of chunks being loaded around every player. How many of them it
 // keeps follows what is asked for (lru.NewForPlayers).
 func NewCache(n *Nether, size int) *Cache {
-	return &Cache{n: n, terrain: lru.NewForPlayers[*Chunk](size + size/2), writes: lru.NewForPlayers[*originWrites](size * writesScale)}
+	return &Cache{n: n, terrain: lru.NewForPlayers[*Chunk](size+size/2, lru.GrowCheap), writes: lru.NewForPlayers[*originWrites](size*writesScale, lru.GrowCheap)}
 }
 
 // Terrain returns the undecorated chunk at (chunkX, chunkZ). It is shared:

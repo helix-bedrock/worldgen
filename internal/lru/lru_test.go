@@ -65,11 +65,11 @@ func TestRangeBounded(t *testing.T) {
 // TestForPlayers checks that a cache for players starts small, never below leastSize, and holds
 // what many of them read by turns once they do.
 func TestForPlayers(t *testing.T) {
-	if small := NewForPlayers[int32](1); small.size != leastSize || small.most != leastSize {
+	if small := NewForPlayers[int32](1, GrowCheap); small.size != leastSize || small.most != leastSize {
 		t.Errorf("holds %d to %d values, want %d", small.size, small.most, leastSize)
 	}
 	const most = 100 * leastSize
-	l := NewForPlayers[int32](most)
+	l := NewForPlayers[int32](most, GrowCheap)
 	if l.size != most/leastShare {
 		t.Errorf("begins with %d values, want %d", l.size, most/leastShare)
 	}
@@ -78,6 +78,18 @@ func TestForPlayers(t *testing.T) {
 	}
 	if n := builds(&l, 0, most/2); n != 0 {
 		t.Errorf("made %d of %d values read again and again", n, most/2)
+	}
+}
+
+// TestGrowBy checks that a cache for players grows by as much as it was told for each value made again.
+func TestGrowBy(t *testing.T) {
+	const most, again = 100 * leastSize, 10
+	for _, growBy := range []int{GrowCheap, GrowCostly} {
+		l := NewForPlayers[int32](most, growBy)
+		builds(&l, 0, most/2)
+		if n := builds(&l, 0, again); n != again || l.size != most/leastShare+again*growBy {
+			t.Errorf("size %d after %d values made again, want %d more than %d", l.size, n, again*growBy, most/leastShare)
+		}
 	}
 }
 

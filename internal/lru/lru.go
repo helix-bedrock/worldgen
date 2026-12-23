@@ -7,10 +7,14 @@ import (
 )
 
 const (
-	// growBy is how many values more an LRU keeps for each value it made again that a larger
-	// one would still have had.
-	growBy = 2
-	// shrinkEvery is how many new values in a row make an LRU keep one value less. With growBy
+	// GrowCheap is how many values more an LRU keeps for each value it made again that a larger
+	// one would still have had, for values quickly made.
+	GrowCheap = 2
+	// GrowCostly is GrowCheap for values that take long to make, as terrain does. Replaying the
+	// 4,800 chunks a server made for ten flying players, terrain and placements that grow by 8
+	// took a fifth less time a chunk than by 2, in 5 MB more.
+	GrowCostly = 8
+	// shrinkEvery is how many new values in a row make an LRU keep one value less. With GrowCheap
 	// it settles where some values are made again now and then. For players flying over new land
 	// in ten places, growing by 4 and shrinking every 16 took half as much memory again for 4%
 	// fewer chunks made; growing by 1 made 10% more.
@@ -31,6 +35,7 @@ const (
 // for by several goroutines at once is made once.
 type LRU[V any] struct {
 	least, most int
+	growBy      int // how many values more it keeps for each made again
 	mu          sync.Mutex
 	size        int // how many values it keeps now
 	fresh       int // the new values since it last grew or shrank
@@ -53,15 +58,19 @@ func New[V any](size int) LRU[V] { return NewRange[V](size, size) }
 // NewForPlayers returns a cache of what the chunks around players are made of, holding at most
 // most values and at least leastSize. How many it keeps between a leastShare of that and all of
 // it follows the players: ten who load new land in ten places read by turns what one never does.
-func NewForPlayers[V any](most int) LRU[V] {
+// For each value it makes again it keeps growBy more: GrowCheap or GrowCostly.
+func NewForPlayers[V any](most, growBy int) LRU[V] {
 	most = max(most, leastSize)
-	return NewRange[V](max(most/leastShare, leastSize), most)
+	return newLRU[V](max(most/leastShare, leastSize), most, growBy)
 }
 
 // NewRange returns a cache holding at most least values to begin with, and up
 // to most when those asking read more places than that by turns.
-func NewRange[V any](least, most int) LRU[V] {
-	return LRU[V]{least: least, most: max(least, most), size: least,
+func NewRange[V any](least, most int) LRU[V] { return newLRU[V](least, most, GrowCheap) }
+
+// newLRU returns a cache holding least values to begin with and up to most, growing by growBy.
+func newLRU[V any](least, most, growBy int) LRU[V] {
+	return LRU[V]{least: least, most: max(least, most), size: least, growBy: growBy,
 		entries: map[[2]int32]*list.Element{}, order: list.New(), gone: list.New()}
 }
 
@@ -104,7 +113,7 @@ func (l *LRU[V]) Get(pos [2]int32, build func() V) V {
 // lately. Under mu.
 func (l *LRU[V]) resize(again bool) {
 	if again {
-		l.size, l.fresh = min(l.size+growBy, l.most), 0
+		l.size, l.fresh = min(l.size+l.growBy, l.most), 0
 		return
 	}
 	if l.fresh++; l.fresh >= shrinkEvery {
