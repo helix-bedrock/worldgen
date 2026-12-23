@@ -37,8 +37,10 @@ const cacheScale = 2
 func stageCount(size int) int { return size * 3 / 4 }
 
 // leastShare is the part of its size a TerrainCache begins with and goes back to: one player
-// walking into new land reads the terrain of some 300 chunks by turns.
-const leastShare = 16
+// walking into new land reads the terrain of some 300 chunks by turns, and one who joins or is
+// teleported a whole view's at once. A cache that begins with a sixteenth makes many of those
+// again before it has grown.
+const leastShare = 6
 
 // leastSize is the smallest size of a TerrainCache, enough to make a few chunks side by side.
 const leastSize = 64
