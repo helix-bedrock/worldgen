@@ -1,0 +1,35 @@
+package overworld
+
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/worldgen/structure"
+)
+
+// TestTemplateFacing checks facing_direction of template blocks: a head
+// on the floor faces up, as in the ancient cities of BDS worlds.
+func TestTemplateFacing(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(1, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		props map[string]string
+		want  int32
+	}{
+		{blockname.SkeletonSkull, map[string]string{"rotation": "4"}, 1},
+	} {
+		cs, _, ok := o.st.ConvertJavaState(structure.TemplateState{Name: c.name, Props: c.props})
+		if !ok {
+			t.Fatalf("%s: not converted", c.name)
+		}
+		st, _ := reg.State(cs)
+		if got := structure.NBTInt(st.Props[statename.FacingDirection]); got != c.want {
+			t.Errorf("%s %v: facing_direction %d, want %d", c.name, c.props, got, c.want)
+		}
+	}
+}

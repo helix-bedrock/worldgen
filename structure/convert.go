@@ -224,7 +224,7 @@ func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[stri
 			beID = nbtkey.BlockEntitySign
 		case strings.HasSuffix(name, "_banner"):
 			beID = nbtkey.BlockEntityBanner
-		case strings.HasSuffix(name, "_skull") || strings.HasSuffix(name, "_head"):
+		case isHead(name):
 			beID = nbtkey.BlockEntitySkull
 		case strings.HasSuffix(name, "shulker_box"):
 			beID = nbtkey.BlockEntityShulkerBox
@@ -252,6 +252,14 @@ func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[stri
 	}
 	return d
 }
+
+// isHead reports whether a block is a mob or player head, by its name.
+func isHead(name string) bool {
+	return strings.HasSuffix(name, "_skull") || strings.HasSuffix(name, "_head")
+}
+
+// facingUp is facing_direction for a block that stands on the floor.
+const facingUp int32 = 1
 
 // javaFacing maps a Java facing to Bedrock's facing_direction.
 func javaFacing(f string) (int32, bool) {
@@ -575,6 +583,11 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 					setProp(props, statename.Height, n-1)
 				case "rotation":
 					setProp(props, statename.GroundSignDirection, n)
+					// Only a head on the floor has a rotation. Bedrock keeps the
+					// angle in the block entity and the block says "on the floor".
+					if isHead(target) {
+						setProp(props, statename.FacingDirection, facingUp)
+					}
 				case "pickles":
 					setProp(props, statename.ClusterCount, n-1)
 				case "bites":
@@ -592,7 +605,7 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 	if strings.HasSuffix(target, "button") {
 		switch st.Props["face"] {
 		case "floor":
-			setProp(props, statename.FacingDirection, int32(1))
+			setProp(props, statename.FacingDirection, facingUp)
 		case "ceiling":
 			setProp(props, statename.FacingDirection, int32(0))
 		}
