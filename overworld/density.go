@@ -130,17 +130,44 @@ func (o *Overworld) cornerDensity(cx, cy, cz float32, j int, col column, noise f
 
 func lerp(t, a, b float32) float32 { return a + t*(b-a) }
 
-// interp interpolates grid g inside cell (i, j, k) at block offsets
-// (dx, dy, dz), in BDS's order: along z, then x, then y.
-func interp(g *densityGrid, i, j, k, dx, dy, dz int) float32 {
-	tz := 0.25 * float32(dz)
-	tx := 0.25 * float32(dx)
-	ty := 0.125 * float32(dy)
+// cellRow interpolates the grids at the blocks of one column of a cell: cell (i, j, k), offsets
+// (dx, dz). What the blocks share is worked out once for each grid read (see at).
+type cellRow struct {
+	g               *grids
+	i, j, k, dx, dz int
+	// lo and hi are each grid along the bottom and the top of the cell at the column, the
+	// density last; have has a bit for each that is worked out.
+	lo, hi [auxCount + 1]float32
+	have   uint16
+}
+
+// densityRow is the density's place in a cellRow, behind the auxiliary grids.
+const densityRow = auxCount
+
+// at interpolates grid n (an aux constant or densityRow) at height dy in the cell, in BDS's
+// order: along z, then x, then y.
+func (r *cellRow) at(n, dy int) float32 {
+	if r.have&(1<<n) == 0 {
+		r.load(n)
+	}
+	return lerp(0.125*float32(dy), r.lo[n], r.hi[n])
+}
+
+// load works out lo and hi of grid n.
+func (r *cellRow) load(n int) {
+	g := &r.g.density
+	if n != densityRow {
+		g = &r.g.aux[n]
+	}
+	i, j, k := r.i, r.j, r.k
+	tz := 0.25 * float32(r.dz)
+	tx := 0.25 * float32(r.dx)
 	z00 := lerp(tz, g.at(i, j, k), g.at(i, j, k+1))
 	z10 := lerp(tz, g.at(i+1, j, k), g.at(i+1, j, k+1))
 	z01 := lerp(tz, g.at(i, j+1, k), g.at(i, j+1, k+1))
 	z11 := lerp(tz, g.at(i+1, j+1, k), g.at(i+1, j+1, k+1))
-	return lerp(ty, lerp(tx, z00, z10), lerp(tx, z01, z11))
+	r.lo[n], r.hi[n] = lerp(tx, z00, z10), lerp(tx, z01, z11)
+	r.have |= 1 << n
 }
 
 // squeeze is the final density shaping; only its sign decides solid or not.
@@ -184,11 +211,12 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 			for j := range cells {
 				for dz := range cellXZ {
 					for dx := range cellXZ {
+						row := cellRow{g: g, i: i, j: j, k: k, dx: dx, dz: dz}
 						for dy := range cellY {
 							x, z := i*cellXZ+dx, k*cellXZ+dz
 							y := MinY + j*cellY + dy
 							wx, wy, wz := chunkX*16+int32(x), int32(y), chunkZ*16+int32(z)
-							b, fluid := o.fillBlock(g, aq, adj, beards, bury, enc, i, j, k, dx, dy, dz, wx, wy, wz)
+							b, fluid := o.fillBlock(&row, dy, aq, adj, beards, bury, enc, wx, wy, wz)
 							c.set(x, y, z, b)
 							if fluid && aq.needsTick() {
 								c.Ticks = append(c.Ticks, Tick{X: wx, Y: wy, Z: wz, Block: b, Delay: fluidTickDelay})
@@ -228,11 +256,11 @@ func (o *Overworld) clearCells(c *Chunk, i, k, first int) {
 	}
 }
 
-// fillBlock returns the block at (x, y, z) and whether it is aquifer fluid.
-func (o *Overworld) fillBlock(g *grids, aq *aquifer, adj []beardShaver, beards []beardBox, bury []structure.Box, enc *encapsulation, i, j, k, dx, dy, dz int, x, y, z int32) (uint32, bool) {
-	d := squeeze(interp(&g.density, i, j, k, dx, dy, dz))
-	if y >= MinY+4 && d > 0 && interp(&g.aux[auxNoodle], i, j, k, dx, dy, dz) >= 0 {
-		t := (interp(&g.aux[auxNoodleThickness], i, j, k, dx, dy, dz) + 1) * 0.5
+// fillBlock returns the block at (x, y, z), dy blocks up in row's cell, and whether it is aquifer fluid.
+func (o *Overworld) fillBlock(row *cellRow, dy int, aq *aquifer, adj []beardShaver, beards []beardBox, bury []structure.Box, enc *encapsulation, x, y, z int32) (uint32, bool) {
+	d := squeeze(row.at(densityRow, dy))
+	if y >= MinY+4 && d > 0 && row.at(auxNoodle, dy) >= 0 {
+		t := (row.at(auxNoodleThickness, dy) + 1) * 0.5
 		th := float32(0.05)
 		if t >= 0 {
 			th = 0.1
@@ -240,8 +268,8 @@ func (o *Overworld) fillBlock(g *grids, aq *aquifer, adj []beardShaver, beards [
 				th = t*0.05 + 0.05
 			}
 		}
-		a := mathx.AbsFloat(interp(&g.aux[auxRidgeA], i, j, k, dx, dy, dz)*1.5) - th
-		b := mathx.AbsFloat(interp(&g.aux[auxRidgeB], i, j, k, dx, dy, dz)*1.5) - th
+		a := mathx.AbsFloat(row.at(auxRidgeA, dy)*1.5) - th
+		b := mathx.AbsFloat(row.at(auxRidgeB, dy)*1.5) - th
 		d = min(max(b, a), d)
 	}
 	if enc != nil {
@@ -275,12 +303,12 @@ func (o *Overworld) fillBlock(g *grids, aq *aquifer, adj []beardShaver, beards [
 	if o.terrain.NoOreVeins {
 		return block, false
 	}
-	return o.oreVein(g, i, j, k, dx, dy, dz, x, y, z, block), false
+	return o.oreVein(row, dy, x, y, z, block), false
 }
 
 // oreVein places copper or iron veins in solid ground.
-func (o *Overworld) oreVein(g *grids, i, j, k, dx, dy, dz int, x, y, z int32, block uint32) uint32 {
-	v := interp(&g.aux[auxVeininess], i, j, k, dx, dy, dz)
+func (o *Overworld) oreVein(row *cellRow, dy int, x, y, z int32, block uint32) uint32 {
+	v := row.at(auxVeininess, dy)
 	vein := &o.ids.veins[0]
 	if v <= 0 {
 		vein = &o.ids.veins[1]
@@ -307,8 +335,8 @@ func (o *Overworld) oreVein(g *grids, i, j, k, dx, dy, dz int, x, y, z int32, bl
 	if !(r.Float() <= 0.7) {
 		return block
 	}
-	a := mathx.AbsFloat(interp(&g.aux[auxVeinA], i, j, k, dx, dy, dz)) + -0.08
-	b := mathx.AbsFloat(interp(&g.aux[auxVeinB], i, j, k, dx, dy, dz)) + -0.08
+	a := mathx.AbsFloat(row.at(auxVeinA, dy)) + -0.08
+	b := mathx.AbsFloat(row.at(auxVeinB, dy)) + -0.08
 	if !(max(a, b) < 0) {
 		return block
 	}
@@ -366,8 +394,9 @@ func (o *Overworld) DensityColumn(x, z int32) []float32 {
 	lx, lz := int(x&15), int(z&15)
 	out := make([]float32, Height)
 	for j := range gridY - 1 {
+		row := cellRow{g: g, i: lx / cellXZ, j: j, k: lz / cellXZ, dx: lx % cellXZ, dz: lz % cellXZ}
 		for dy := range cellY {
-			out[j*cellY+dy] = interp(&g.density, lx/cellXZ, j, lz/cellXZ, lx%cellXZ, dy, lz%cellXZ)
+			out[j*cellY+dy] = row.at(densityRow, dy)
 		}
 	}
 	return out
