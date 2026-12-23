@@ -618,14 +618,12 @@ func (b *msBuild) maybeFill(p *msPiece, chance float32, x0, y0, z0, x1, y1, z1 i
 	}
 }
 
-// edgesLiquid is the piece's skip test: liquid on the faces of its box
-// (grown by one, cut to the chunk), or the deep dark at its middle.
-func (b *msBuild) edgesLiquid(p *msPiece) bool {
-	x0, y0, z0 := max(p.bb.X0-1, b.cbox.X0), max(p.bb.Y0-1, b.cbox.Y0), max(p.bb.Z0-1, b.cbox.Z0)
-	x1, y1, z1 := min(p.bb.X1+1, b.cbox.X1), min(p.bb.Y1+1, b.cbox.Y1), min(p.bb.Z1+1, b.cbox.Z1)
-	mx, my, mz := (x0+x1)/2, (y0+y1)/2, (z0+z1)/2
-	if my >= MinY && my < MaxY && mx>>4 == b.cx && mz>>4 == b.cz &&
-		b.c.Biome(int(mx&15), int(my), int(mz&15)) == b.o.deepDark {
+// skips is the piece's skip test in the chunk of box: liquid on the faces of
+// its box (grown by one, cut to the chunk), or the deep dark at its middle.
+func (b *msBuild) skips(p *msPiece, box structure.Box) bool {
+	x0, y0, z0 := max(p.bb.X0-1, box.X0), max(p.bb.Y0-1, box.Y0), max(p.bb.Z0-1, box.Z0)
+	x1, y1, z1 := min(p.bb.X1+1, box.X1), min(p.bb.Y1+1, box.Y1), min(p.bb.Z1+1, box.Z1)
+	if my := (y0 + y1) / 2; my >= MinY && my < MaxY && b.biome((x0+x1)/2, my, (z0+z1)/2) == b.o.deepDark {
 		return true
 	}
 	for x := x0; x <= x1; x++ {
@@ -637,6 +635,35 @@ func (b *msBuild) edgesLiquid(p *msPiece) bool {
 				if b.o.liquidMaterial(b.get(x, y, z)) {
 					return true
 				}
+			}
+		}
+	}
+	return false
+}
+
+// biome is the biome at a position in the chunk or a direct neighbour.
+func (b *msBuild) biome(x, y, z int32) uint32 {
+	if x>>4 == b.cx && z>>4 == b.cz {
+		return b.c.Biome(int(x&15), int(y), int(z&15))
+	}
+	if b.raw != nil && b.readable(x, z) {
+		if n := b.raw(x>>4, z>>4); n != nil {
+			return n.Biome(int(x&15), int(y), int(z&15))
+		}
+	}
+	return ^uint32(0)
+}
+
+// builtBeside reports whether a chunk beside this one that the piece reaches
+// builds it.
+func (b *msBuild) builtBeside(p *msPiece) bool {
+	for cx := max(p.bb.X0>>4, b.cx-1); cx <= min(p.bb.X1>>4, b.cx+1); cx++ {
+		for cz := max(p.bb.Z0>>4, b.cz-1); cz <= min(p.bb.Z1>>4, b.cz+1); cz++ {
+			if cx == b.cx && cz == b.cz {
+				continue
+			}
+			if !b.skips(p, structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)) {
+				return true
 			}
 		}
 	}
@@ -713,13 +740,11 @@ func (b *msBuild) build(ms *mineshaft) {
 		if p.kind == msCorridor {
 			b.cartSpots(p)
 		}
-		if b.edgesLiquid(p) {
-			continue
+		if (p.kind == msCorridor || p.kind == msCrossing) && b.builtBeside(p) {
+			again = append(again, p)
 		}
-		if p.kind == msCorridor || p.kind == msCrossing {
-			if !p.bb.Inside(b.cbox) {
-				again = append(again, p)
-			}
+		if b.skips(p, b.cbox) {
+			continue
 		}
 		switch p.kind {
 		case msRoom:
@@ -733,7 +758,8 @@ func (b *msBuild) build(ms *mineshaft) {
 		}
 	}
 	// A piece reaching a neighbour chunk lays its floor planks again when
-	// that chunk is built: over the air this chunk's later pieces carved.
+	// that chunk is built: over the air this chunk's later pieces carved, and
+	// also when this chunk skips the piece.
 	for _, p := range again {
 		b.floorPlanks(p)
 	}
