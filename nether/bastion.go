@@ -166,13 +166,22 @@ func (n *Nether) bastionsReach(cx, cz int32, f func(b *bastion)) {
 // placeBastions writes the bastion pieces that reach chunk (cx, cz) into c.
 func (n *Nether) placeBastions(cx, cz int32, c *Chunk) {
 	chunkBox := structure.NewBox(cx*16, 0, cz*16, cx*16+15, Height-1, cz*16+15)
+	at := func(x, y, z int32) uint32 {
+		if !chunkBox.Contains([3]int32{x, y, z}) {
+			return structure.NoBlock
+		}
+		return c.Block(int(x&15), int(y), int(z&15))
+	}
+	set := func(x, y, z int32, id uint32) { c.set(int(x&15), int(y), int(z&15), id) }
 	n.bastionsReach(cx, cz, func(b *bastion) {
 		if !b.bb.Intersects(chunkBox) {
 			return
 		}
 		for _, p := range b.pieces {
 			if p.BB.Intersects(chunkBox) {
-				n.st.PlacePiece(p, chunkWorld{c}, chunkBox, nil)
+				w := wallWorld{chunkWorld: chunkWorld{c}}
+				n.st.PlacePiece(p, &w, chunkBox, nil)
+				n.joins.PieceWalls(at, set, w.placed)
 			}
 		}
 	})
@@ -197,6 +206,22 @@ func (w chunkWorld) Entity(be structure.BlockEntity) {
 
 func (w chunkWorld) Mob(m structure.EntitySpawn) {
 	w.c.Entities = append(w.c.Entities, m)
+}
+
+// allFaces is the support of a block with six full faces.
+const allFaces = 1<<6 - 1
+
+// wallWorld is a chunkWorld that keeps the positions of the blocks placed, for the walls
+// among and beside them to join.
+type wallWorld struct {
+	chunkWorld
+	placed [][3]int32
+}
+
+// Set places a block and notes where.
+func (w *wallWorld) Set(x, y, z int32, id uint32, water bool) bool {
+	w.placed = append(w.placed, [3]int32{x, y, z})
+	return w.chunkWorld.Set(x, y, z, id, water)
 }
 
 // bastionKind is the index in BastionKinds of a bastion, given the random

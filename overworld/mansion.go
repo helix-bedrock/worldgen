@@ -1178,7 +1178,7 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
-	b.joinPieceWalls(set)
+	o.joins.PieceWalls(b.get, func(x, y, z int32, id uint32) { b.setWorld(x, y, z, id) }, set)
 	for _, m := range markers {
 		// The chest's turn before the piece's: 0 north, 1 east, 2 south,
 		// 3 west; a mirror swaps the sides it flips.

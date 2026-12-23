@@ -163,8 +163,8 @@ type Overworld struct {
 	// joinKind sorts each block state for connectBlocks (joinFence,
 	// joinPane, or 0 for blocks that take no connections).
 	joinKind []uint8
-	// joinRules is what each block state lets join it.
-	joinRules []joinRule
+	// joins is what each block state lets join it.
+	joins *structure.Joins
 	// villageBiome marks the biomes with a minecraft:village_type;
 	// villageType holds its type.
 	villageBiome []bool
@@ -490,7 +490,7 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 		}
 		o.joinKind[i] = joinKindOf(st.Name)
 	}
-	if err := o.loadJoinRules(); err != nil {
+	if o.joins, err = structure.NewJoins(reg, o.fullBlock); err != nil {
 		return nil, err
 	}
 	var precipitation struct {

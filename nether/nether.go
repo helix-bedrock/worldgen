@@ -90,7 +90,9 @@ type Nether struct {
 	// st prepares structure templates; bastionData holds the bastion
 	// pools, bastionBiomes the biomes a bastion may start in and bastions
 	// the assembled ones by start chunk.
-	st            *structure.Lib
+	st *structure.Lib
+	// joins joins the walls of the bastions.
+	joins         *structure.Joins
 	bastionData   *structure.JigsawData
 	bastionBiomes map[uint32]bool
 	bastions      lru.Recent // [2]int32 -> *bastion
@@ -175,6 +177,9 @@ func New(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, opts ...O
 		return nil, err
 	}
 	if n.st, err = structure.NewLib(seed, reg); err != nil {
+		return nil, err
+	}
+	if n.joins, err = structure.NewJoins(reg, func(b uint32) bool { return int(b) < len(n.support) && n.support[b] == allFaces }); err != nil {
 		return nil, err
 	}
 	n.st.SetPacks(o.cfg.packs, o.cfg.Structures.templates)
