@@ -173,9 +173,15 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 	for i := fillHeight << 8; i < len(c.Blocks); i++ {
 		c.Blocks[i] = uint16(o.ids.air)
 	}
+	adjusted := adj != nil || beards != nil || bury != nil || enc != nil
 	for i := range gridXZ - 1 {
 		for k := range gridXZ - 1 {
-			for j := range gridY - 1 {
+			cells := gridY - 1
+			if !adjusted {
+				cells = o.openCell(&g.density, i, k, aq.prelimAt(chunkX*4+int32(i), chunkZ*4+int32(k)))
+				o.clearCells(c, i, k, cells)
+			}
+			for j := range cells {
 				for dz := range cellXZ {
 					for dx := range cellXZ {
 						for dy := range cellY {
@@ -190,6 +196,33 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 						}
 					}
 				}
+			}
+		}
+	}
+}
+
+// openCell returns the first cell of cell column (i, k) that BDS leaves as
+// air: above the cell of the sea level and of the preliminary surface level
+// prelim, the cells with a negative density at all four lower corners are not filled
+// at all, so no aquifer wall stands there either.
+func (o *Overworld) openCell(g *densityGrid, i, k int, prelim int32) int {
+	low := int(uint8(o.seaLevel-MinY)) / cellY
+	low = max(low, int(uint8((prelim-MinY)/cellY)))
+	top := gridY - 1
+	for top-1 > low && g.at(i, top-1, k) < 0 && g.at(i, top-1, k+1) < 0 && g.at(i+1, top-1, k) < 0 && g.at(i+1, top-1, k+1) < 0 {
+		top--
+	}
+	return top
+}
+
+// clearCells sets the blocks of cell column (i, k) from cell first up to air.
+func (o *Overworld) clearCells(c *Chunk, i, k, first int) {
+	air := uint16(o.ids.air)
+	for y := first * cellY; y < fillHeight; y++ {
+		for dz := range cellXZ {
+			row := y<<8 | (k*cellXZ+dz)<<4 | i*cellXZ
+			for dx := range cellXZ {
+				c.Blocks[row+dx] = air
 			}
 		}
 	}
