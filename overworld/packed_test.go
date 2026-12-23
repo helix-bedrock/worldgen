@@ -175,3 +175,15 @@ func TestPackWater(t *testing.T) {
 		}
 	}
 }
+
+// TestColumnIndex checks that every block of a chunk has a column index of its own that leads back.
+func TestColumnIndex(t *testing.T) {
+	seen := make([]bool, 16*16<<columnShift)
+	for i := range uint32(16 * 16 * Height) {
+		at := columnIndex(i)
+		if seen[at] || fromColumnIndex(at) != i {
+			t.Fatalf("Chunk index %d has column index %d, which leads to %d", i, at, fromColumnIndex(at))
+		}
+		seen[at] = true
+	}
+}

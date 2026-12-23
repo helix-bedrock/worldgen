@@ -775,13 +775,42 @@ type writeList struct {
 // origin to two east/south; only the 3x3 view (inView) is ever written.
 // It is immutable once made.
 type featureWrites struct {
-	off      [17]int32                   // slot i holds blocks[off[i]:off[i+1]]
-	count    [16]int32                   // blocks placed, by slot
-	subs     [16]subSet                  // the sub-chunks with a block placed, by slot
-	blocks   []byte                      // Chunk index and block of each, in their order (see appendDelta)
-	entities [16][]structure.BlockEntity // by slot; nil for most origins
-	ticks    [16][]Tick                  // by slot; nil for most origins
-	wet      [16][]uint32                // by slot; nil for most origins
+	off    [17]int32      // slot i holds blocks[off[i]:off[i+1]]
+	count  [16]int32      // blocks placed, by slot
+	subs   [16]subSet     // the sub-chunks with a block placed, by slot
+	blocks []byte         // column index and block of each, in their order (see appendDelta)
+	extras *featureExtras // nil for most origins
+}
+
+// featureExtras is what an origin's features place besides blocks, by slot as in featureWrites.
+type featureExtras struct {
+	entities [16][]structure.BlockEntity
+	ticks    [16][]Tick
+	wet      [16][]uint32 // Chunk indices made waterlogged
+}
+
+// empty reports whether there is nothing in e.
+func (e *featureExtras) empty() bool {
+	for i := range e.wet {
+		if len(e.entities[i]) > 0 || len(e.ticks[i]) > 0 || len(e.wet[i]) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// columnShift is how many bits a height in a chunk takes.
+const columnShift = 9
+
+// columnIndex is Chunk index i with the height in the lowest bits and x in the highest. The
+// blocks of a vein, x outer and y inner, are then one step apart in a list (appendDelta).
+func columnIndex(i uint32) uint32 {
+	return (i&15)<<4<<columnShift | (i>>4&15)<<columnShift | i>>8
+}
+
+// fromColumnIndex is the Chunk index of column index i.
+func fromColumnIndex(i uint32) uint32 {
+	return i&(1<<columnShift-1)<<8 | (i>>columnShift&15)<<4 | i>>4>>columnShift
 }
 
 // originPhases is how many phases origin chunks are decorated in.
@@ -829,13 +858,15 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 		fw.count[i] = int32(len(s.pos))
 		var at, last uint32
 		for k, p := range s.pos {
-			list = appendDelta(list, p, uint32(s.blk[k]), &at, &last)
+			list = appendDelta(list, columnIndex(p), uint32(s.blk[k]), &at, &last)
 			fw.subs[i].add(int(p))
 		}
 		fw.off[i+1] = int32(len(list))
 	}
 	fw.blocks = append([]byte(nil), list...)
-	fw.entities, fw.ticks, fw.wet = w.entities, w.ticks, w.wet
+	if e := (featureExtras{entities: w.entities, ticks: w.ticks, wet: w.wet}); !e.empty() {
+		fw.extras = &e
+	}
 	return fw
 }
 
@@ -853,14 +884,16 @@ func (o *Overworld) applyWrites(c *Chunk, base *PackedChunk, fw *featureWrites, 
 	dropped := dropBuf[:0]
 	first := writes
 	for range n {
-		i, v := first.next()
+		at, v := first.next()
+		i := fromColumnIndex(at)
 		b := uint16(v)
 		if bottom, ok := o.plantBottom(i, b); ok && o.pairTaken(c, base, bottom, b) {
 			dropped = append(dropped, bottom, bottom+chunkLayer)
 		}
 	}
 	for range n {
-		i, v := writes.next()
+		at, v := writes.next()
+		i := fromColumnIndex(at)
 		b := uint16(v)
 		if _, ok := o.plantBottom(i, b); ok {
 			// A two-block plant is kept or dropped whole: dropping only its
@@ -882,15 +915,18 @@ func (o *Overworld) applyWrites(c *Chunk, base *PackedChunk, fw *featureWrites, 
 			c.Water[i>>6] &^= 1 << (i & 63)
 		}
 	}
-	for _, i := range fw.wet[slot] {
+	if fw.extras == nil {
+		return
+	}
+	for _, i := range fw.extras.wet[slot] {
 		if o.holdsWater(uint32(c.Blocks[i])) {
 			c.Water[i>>6] |= 1 << (i & 63)
 		}
 	}
 	// A later origin may replace the block; dropOverwrittenBlockEntities
 	// then removes its entity.
-	c.BlockEntities = append(c.BlockEntities, fw.entities[slot]...)
-	c.Ticks = append(c.Ticks, fw.ticks[slot]...)
+	c.BlockEntities = append(c.BlockEntities, fw.extras.entities[slot]...)
+	c.Ticks = append(c.Ticks, fw.extras.ticks[slot]...)
 }
 
 // chunkLayer is the Chunk.Blocks index step from one y to the next.
