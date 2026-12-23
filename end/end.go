@@ -145,8 +145,13 @@ func (e *End) GenerateChunk(chunkX, chunkZ int32, c *Chunk) {
 func (e *End) baseChunk(chunkX, chunkZ int32, c *Chunk) {
 	c.BlockEntities = c.BlockEntities[:0]
 	c.Entities = c.Entities[:0]
-	for i := range c.Blocks {
+	// The first layer is set, then copied to twice as many layers each time.
+	const layer = 16 * 16
+	for i := range layer {
 		c.Blocks[i] = uint16(e.ids.air)
+	}
+	for n := layer; n < len(c.Blocks); n *= 2 {
+		copy(c.Blocks[n:], c.Blocks[:n])
 	}
 	for i := range c.Biomes {
 		c.Biomes[i] = e.biome

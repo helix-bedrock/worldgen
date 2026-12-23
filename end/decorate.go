@@ -3,7 +3,6 @@ package end
 import (
 	"maps"
 	"math"
-	"sync/atomic"
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
@@ -111,8 +110,22 @@ func (e *End) build(cx, cz int32, t *builtChunk) {
 	e.placeCities(cx, cz, &t.Chunk)
 }
 
+// originPhases is how many phases origin chunks are decorated in.
+const originPhases = 4
+
+// originPhase is the phase origin chunk (ox, oz) is decorated in, as in the
+// overworld: (even x, even z), (odd, even), (odd, odd), (even, odd). An
+// origin sees all that earlier phases placed.
+func originPhase(ox, oz int32) int {
+	if oz&1 == 0 {
+		return int(ox & 1)
+	}
+	return int(3 - ox&1)
+}
+
 // region is the block view one origin's features read and write: the
-// built chunks (terrain and End cities) of the 3x3 around it, plus its placements.
+// built chunks (terrain and End cities) of the 3x3 around it with what the
+// origins of earlier phases placed there, plus its placements.
 // It loads the terrain the first time a feature reads or writes it.
 type region struct {
 	e         *End
@@ -120,6 +133,7 @@ type region struct {
 	x0, z0    int32 // world coordinates of the north-west corner
 	loaded    bool
 	neighbour func(cx, cz int32) *builtChunk
+	writes    func(ox, oz int32) *originWrites
 	blocks    [regionSize * regionSize * Height]uint16
 	// ground is the ground of each of the 3x3 chunks, as in builtChunk.
 	ground [9]*groundMap
@@ -190,21 +204,23 @@ func (r *region) height(x, z int32) int32 {
 		return int32(h[z&15<<4|x&15])
 	}
 	for y := int32(Height - 1); y >= 0; y-- {
-		switch r.at(x, y, z) {
-		case r.e.ids.air, r.e.deco.chorusPlant, r.e.deco.chorusFlower:
+		switch b := r.at(x, y, z); b {
+		case r.e.ids.air:
 		default:
-			return y + 1
+			if !r.e.isChorus(b) {
+				return y + 1
+			}
 		}
 	}
 	return 0
 }
 
 // reset prepares the region for origin (ox, oz) without loading it.
-func (r *region) reset(ox, oz int32, neighbour func(cx, cz int32) *builtChunk) {
+func (r *region) reset(ox, oz int32, neighbour func(cx, cz int32) *builtChunk, writes func(ox, oz int32) *originWrites) {
 	r.ox, r.oz = ox, oz
 	r.x0, r.z0 = (ox-1)*16, (oz-1)*16
 	r.loaded = false
-	r.neighbour = neighbour
+	r.neighbour, r.writes = neighbour, writes
 	r.be = nil
 	for i := range r.slots {
 		r.slots[i].pos = r.slots[i].pos[:0]
@@ -212,8 +228,9 @@ func (r *region) reset(ox, oz int32, neighbour func(cx, cz int32) *builtChunk) {
 	}
 }
 
-// load fills the region from the built chunks once. A chunk
-// neighbour cannot provide reads as air.
+// load fills the region once, from the built chunks and the placements of
+// the origins of earlier phases, phase by phase. A chunk neighbour cannot
+// provide reads as air.
 func (r *region) load() {
 	if r.loaded {
 		return
@@ -241,16 +258,40 @@ func (r *region) load() {
 			}
 		}
 	}
+	for phase := range originPhase(r.ox, r.oz) {
+		for dx := int32(-2); dx <= 2; dx++ {
+			for dz := int32(-2); dz <= 2; dz++ {
+				if originPhase(r.ox+dx, r.oz+dz) == phase {
+					r.overlay(dx, dz, r.writes(r.ox+dx, r.oz+dz))
+				}
+			}
+		}
+	}
+}
+
+// overlay adds the placements of the origin dx, dz chunks from the region's
+// to the region's blocks.
+func (r *region) overlay(dx, dz int32, ow *originWrites) {
+	for slot := range int32(9) {
+		// The chunk's place in the region, 0 to 2 on each axis.
+		cx, cz := dx+slot/3, dz+slot%3
+		if uint32(cx) > 2 || uint32(cz) > 2 {
+			continue
+		}
+		for k := ow.off[slot]; k < ow.off[slot+1]; k++ {
+			p := int32(ow.pos[k])
+			r.blocks[((p>>8)*regionSize+cz*16+p>>4&15)*regionSize+cx*16+p&15] = ow.blk[k]
+		}
+	}
 }
 
 // originWrites is everything one origin places, for the 3x3 chunks around
 // it. It is immutable once made.
 type originWrites struct {
-	off  [10]int32 // slot i holds pos/blk[off[i]:off[i+1]]
-	pos  []uint32
-	blk  []uint16
-	be   []structure.BlockEntity
-	uses atomic.Int32
+	off [10]int32 // slot i holds pos/blk[off[i]:off[i+1]]
+	pos []uint32
+	blk []uint16
+	be  []structure.BlockEntity
 }
 
 func (r *region) result() *originWrites {
@@ -624,7 +665,7 @@ func chorusSides() [6][3]int32 {
 // placed: a side joins a chorus plant or flower. The bottom of a generated plant does not
 // join the end stone it stands on (matches BDS). Plants are grown with no
 // connections, so the growth checks compare one state; the states are set
-// once the origin is done. Neighbours another origin placed are not seen.
+// once the origin is done. Neighbours another origin placed later are not seen.
 func (e *End) joinChorus(r *region) {
 	for s := range r.slots {
 		l := &r.slots[s]
@@ -647,7 +688,7 @@ func (e *End) chorusJoins(r *region, x, y, z int32) int {
 	join := 0
 	for k, d := range chorusSides() {
 		nb := r.at(x+d[0], y+d[1], z+d[2])
-		if nb == e.deco.chorusPlant || nb == e.deco.chorusFlower {
+		if e.isChorus(nb) {
 			join |= 1 << k
 		}
 	}
@@ -659,8 +700,9 @@ func (e *End) chorusJoins(r *region, x, y, z int32) int {
 // placed after the plant's own origin set them. Sides across the chunk's
 // edge keep what the origin set.
 func (e *End) joinChorusChunk(c *Chunk) {
-	for i, b := range c.Blocks {
-		if int(b) >= len(e.deco.chorusJoins) || e.deco.chorusJoins[b] < 0 {
+	air := uint16(e.ids.air)
+	for i, b := range &c.Blocks {
+		if b == air || int(b) >= len(e.deco.chorusJoins) || e.deco.chorusJoins[b] < 0 {
 			continue
 		}
 		x, y, z := i&15, i>>8, i>>4&15
@@ -750,14 +792,15 @@ func (e *End) gateway(r *region, x, y, z int32) {
 }
 
 // originWrites runs origin (ox, oz)'s decoration on the built chunks
-// neighbour provides.
-func (e *End) originWrites(ox, oz int32, neighbour func(cx, cz int32) *builtChunk) *originWrites {
+// neighbour provides and the placements of earlier phases' origins, which
+// writes provides.
+func (e *End) originWrites(ox, oz int32, neighbour func(cx, cz int32) *builtChunk, writes func(ox, oz int32) *originWrites) *originWrites {
 	r, _ := e.regions.Get().(*region)
 	if r == nil {
 		r = &region{e: e}
 	}
 	defer e.regions.Put(r)
-	r.reset(ox, oz, neighbour)
+	r.reset(ox, oz, neighbour, writes)
 	e.decorate(r, ox, oz)
 	e.joinChorus(r)
 	return r.result()
@@ -767,7 +810,7 @@ func (e *End) originWrites(ox, oz int32, neighbour func(cx, cz int32) *builtChun
 // the End city pieces in it, then the decoration, which grows around the
 // cities of the neighbours too (BDS builds every structure of the 3x3 chunks
 // first), then the pillars' crystals. neighbour must return the unchanged
-// GenerateChunk output of any chunk within 2 chunks, the target's own
+// GenerateChunk output of any chunk within 8 chunks, the target's own
 // included (nil for one it cannot provide: it reads as air). Cache does the
 // same with the neighbours kept. It is safe to call from many goroutines if
 // neighbour is.
@@ -786,18 +829,33 @@ func (e *End) Decorate(chunkX, chunkZ int32, c *Chunk, neighbour func(cx, cz int
 		return b
 	}
 	e.placeCities(chunkX, chunkZ, c)
-	e.decorateWith(chunkX, chunkZ, c, func(ox, oz int32) *originWrites { return e.originWrites(ox, oz, around) })
+	made := map[[2]int32]*originWrites{}
+	var writes func(ox, oz int32) *originWrites
+	writes = func(ox, oz int32) *originWrites {
+		pos := [2]int32{ox, oz}
+		ow, ok := made[pos]
+		if !ok {
+			ow = e.originWrites(ox, oz, around, writes)
+			made[pos] = ow
+		}
+		return ow
+	}
+	e.decorateWith(chunkX, chunkZ, c, writes)
 	e.joinChorusChunk(c)
 	e.placeCrystals(chunkX, chunkZ, c)
 	e.finishChunk(c)
 }
 
 // decorateWith applies the placements of the nine origins around chunk
-// (chunkX, chunkZ) to c.
+// (chunkX, chunkZ) to c, phase by phase.
 func (e *End) decorateWith(chunkX, chunkZ int32, c *Chunk, writes func(ox, oz int32) *originWrites) {
-	for ox := chunkX - 1; ox <= chunkX+1; ox++ {
-		for oz := chunkZ - 1; oz <= chunkZ+1; oz++ {
-			writes(ox, oz).apply(c, int(chunkX-ox+1)*3+int(chunkZ-oz+1), chunkX, chunkZ)
+	for phase := range originPhases {
+		for ox := chunkX - 1; ox <= chunkX+1; ox++ {
+			for oz := chunkZ - 1; oz <= chunkZ+1; oz++ {
+				if originPhase(ox, oz) == phase {
+					writes(ox, oz).apply(c, int(chunkX-ox+1)*3+int(chunkZ-oz+1), chunkX, chunkZ)
+				}
+			}
 		}
 	}
 }
@@ -811,12 +869,15 @@ type Cache struct {
 	writes lru.LRU[*originWrites]
 }
 
+// writesScale widens a Cache for the origins earlier phases need.
+// Placements are small next to the terrain.
+const writesScale = 4
+
 // NewCache returns a cache holding at most size built chunks and the
-// placements of at most size origins. Decorating a chunk reads the 5x5 built
-// chunks around it.
+// placements of at most writesScale times as many origins.
 func NewCache(e *End, size int) *Cache {
 	size = max(size, 64)
-	return &Cache{e: e, built: lru.New[*builtChunk](size), writes: lru.New[*originWrites](size)}
+	return &Cache{e: e, built: lru.New[*builtChunk](size), writes: lru.New[*originWrites](size * writesScale)}
 }
 
 // at returns the built chunk (cx, cz). It is shared: callers must not modify
@@ -842,17 +903,13 @@ func (c *Cache) Generate(chunkX, chunkZ int32, out *Chunk) {
 		be.Data = maps.Clone(be.Data)
 		out.BlockEntities = append(out.BlockEntities, be)
 	}
-	c.e.decorateWith(chunkX, chunkZ, out, func(ox, oz int32) *originWrites {
-		pos := [2]int32{ox, oz}
-		ow := c.writes.Get(pos, func() *originWrites { return c.e.originWrites(ox, oz, c.at) })
-		// After the nine chunks they reach have taken them, they are
-		// dropped: a chunk made again later recomputes them.
-		if ow.uses.Add(1) == 9 {
-			c.writes.Remove(pos)
-		}
-		return ow
-	})
+	c.e.decorateWith(chunkX, chunkZ, out, c.origin)
 	c.e.joinChorusChunk(out)
 	c.e.placeCrystals(chunkX, chunkZ, out)
 	c.e.finishChunk(out)
+}
+
+// origin returns the placements of origin (ox, oz).
+func (c *Cache) origin(ox, oz int32) *originWrites {
+	return c.writes.Get([2]int32{ox, oz}, func() *originWrites { return c.e.originWrites(ox, oz, c.at, c.origin) })
 }
