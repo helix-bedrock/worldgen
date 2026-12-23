@@ -29,8 +29,9 @@ func javaBlockName(name string) (string, bool) {
 	case "bricks":
 		return "brick_block", true
 	case "stone_slab":
-		// Java's plain stone slab; Bedrock's stone_slab name is not a block.
-		return "normal_stone_slab", true
+		// Java's plain stone slab, which BDS places as the smooth one: its old
+		// stone_slab block was the smooth stone slab.
+		return "smooth_stone_slab", true
 	case "terracotta":
 		return "hardened_clay", true
 	case "oak_fence_gate":

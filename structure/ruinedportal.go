@@ -45,7 +45,7 @@ import (
 // chunk and its neighbours; here the undecorated terrain. The underwater
 // test of the box corners runs only for worlds of a recent base game
 // version; it is assumed to run. A final pass that refreshes
-// blocks with the minecraft:corner state is not done. Java's stone_slab has
+// blocks with the minecraft:corner state is not done.
 
 // Ruined portal placement: linear spread. The Nether uses
 // the same salt on a smaller grid.
@@ -489,7 +489,7 @@ func (l *Lib) portalIDs() portalIDs {
 		netherrack: l.vanillaDefault("netherrack"), magma: l.vanillaDefault("magma"), cracked: l.vanillaDefault("cracked_stone_bricks"),
 		mossyBricks: l.vanillaDefault("mossy_stone_bricks"), crying: l.vanillaDefault("crying_obsidian"), lava: l.vanillaDefault("lava"),
 		slabMossy: l.vanillaDefault("mossy_stone_brick_slab"), wallMossy: l.vanillaDefault("mossy_stone_brick_wall"),
-		stoneSlab: l.vanillaDefault("normal_stone_slab"), brickSlab: l.vanillaDefault("stone_brick_slab"),
+		stoneSlab: l.vanillaDefault("smooth_stone_slab"), brickSlab: l.vanillaDefault("stone_brick_slab"),
 		blackstone: l.vanillaDefault("polished_blackstone"), chiseledBlackstone: l.vanillaDefault("chiseled_polished_blackstone"),
 		blackBricks: l.vanillaDefault("polished_blackstone_bricks"), crackedBlackBricks: l.vanillaDefault("cracked_polished_blackstone_bricks"),
 		blackSlab: l.vanillaDefault("polished_blackstone_brick_slab"), blackWall: l.vanillaDefault("polished_blackstone_brick_wall"),
