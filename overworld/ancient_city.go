@@ -1,6 +1,8 @@
 package overworld
 
 import (
+	"math"
+
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -133,7 +135,7 @@ func (o *Overworld) assembleCity(cx, cz int32, r *rand.MT) *city {
 	a := &structure.Assembly{Lib: o.st, Data: o.city, MaxDepth: cityMaxDepth, R: r, Pieces: []*structure.Piece{p},
 		Shapes: []structure.Shape{{In: []structure.Box{bounds}, Out: []structure.Box{p.BB}}},
 		Queue:  []structure.Queued{{Piece: p}},
-		Feature: &structure.JigsawTemplate{Template: &structure.Template{Size: [3]int32{1, 1, 1}},
+		Feature: &structure.JigsawTemplate{Template: &structure.Template{Size: [3]int32{}},
 			Jigsaws: []structure.JigsawBlock{{Facing: "down", Name: "minecraft:bottom", Target: "minecraft:empty", Pool: "minecraft:empty"}}},
 	}
 	a.Run()
@@ -142,7 +144,7 @@ func (o *Overworld) assembleCity(cx, cz int32, r *rand.MT) *city {
 
 // placeCities writes the pieces of ancient cities that reach chunk
 // (cx, cz) into c.
-// Feature elements are placed during decoration (cityFeatures).
+// Feature elements come after all structures of the chunk (cityPatches).
 // TODO: the beard_box terrain adaptation around the pieces.
 // loot is the chunk's container loot random (structure.Lib.ChunkLootRandom).
 func (o *Overworld) placeCities(cx, cz int32, c *Chunk, loot *rand.Xoroshiro) {
@@ -155,27 +157,112 @@ func (o *Overworld) placeCities(cx, cz int32, c *Chunk, loot *rand.Xoroshiro) {
 	})
 }
 
+// cityPatches runs the feature elements of the ancient cities standing in
+// chunk (cx, cz), their sculk patches, on c, that chunk with all its
+// structures. BDS places them right after the structures of the chunk, before
+// any chunk is decorated. raw gives undecorated terrain: the patches find the
+// chunks around theirs without structures (in BDS that depends on which chunk
+// is ready first).
+func (o *Overworld) cityPatches(cx, cz int32, c *Chunk, raw func(cx, cz int32) *PackedChunk) *featureWorld {
+	var own *PackedChunk
+	w := &featureWorld{o: o, ox: cx, oz: cz, lastX: math.MaxInt32, overlay: map[[2]int32]*overlayChunk{},
+		neighbour: func(nx, nz int32) *PackedChunk {
+			if nx != cx || nz != cz {
+				return raw(nx, nz)
+			}
+			if own == nil {
+				own = Pack(c)
+				own.terrain = raw(cx, cz)
+			}
+			return own
+		}}
+	defer w.release()
+	o.cityFeatures(w, cx, cz, populationSeed(o.seed, cx, cz))
+	return w
+}
+
+// placeCityPatches writes the part of chunk (cx, cz)'s own city patches that
+// lies in it into c.
+func (o *Overworld) placeCityPatches(cx, cz int32, c *Chunk, raw func(cx, cz int32) *PackedChunk) {
+	if o.hasCityPatch(cx, cz) {
+		o.applyPatches(c, o.cityPatches(cx, cz, c, raw), 0, 0)
+	}
+}
+
+// placeCityOverhang writes what the city patches of the chunks around
+// (cx, cz) put into it. It comes before the chunk's own structures, whose
+// blocks then cover it.
+func (o *Overworld) placeCityOverhang(cx, cz int32, c *Chunk, height func(x, z int32) int32, raw func(cx, cz int32) *PackedChunk) {
+	for nx := cx - 1; nx <= cx+1; nx++ {
+		for nz := cz - 1; nz <= cz+1; nz++ {
+			if nx == cx && nz == cz || !o.hasCityPatch(nx, nz) {
+				continue
+			}
+			p := raw(nx, nz)
+			if p == nil {
+				continue
+			}
+			n := new(Chunk)
+			p.Unpack(n)
+			o.placeStructurePieces(nx, nz, n, height, raw, nil)
+			o.applyPatches(c, o.cityPatches(nx, nz, n, raw), cx-nx, cz-nz)
+		}
+	}
+}
+
+// applyPatches writes what w placed in the chunk (dx, dz) chunks from its
+// origin into c, that chunk.
+func (o *Overworld) applyPatches(c *Chunk, w *featureWorld, dx, dz int32) {
+	slot := (dx+1)*4 + dz + 1
+	l := &w.slots[slot]
+	for k, i := range l.pos {
+		c.Blocks[i] = l.blk[k]
+		if !o.holdsWater(uint32(l.blk[k])) {
+			c.Water[i>>6] &^= 1 << (i & 63)
+		}
+	}
+	for _, i := range w.wet[slot] {
+		if o.holdsWater(uint32(c.Blocks[i])) {
+			c.Water[i>>6] |= 1 << (i & 63)
+		}
+	}
+	c.BlockEntities = append(c.BlockEntities, w.entities[slot]...)
+	c.Ticks = append(c.Ticks, w.ticks[slot]...)
+}
+
+// hasCityPatch reports whether a feature element of an ancient city stands in
+// chunk (cx, cz). A feature element has no blocks, so its box ends
+// one block before it starts: on a chunk border it meets no chunk's box, and
+// BDS never places it.
+func (o *Overworld) hasCityPatch(cx, cz int32) bool {
+	if o.rules == nil || o.skip.Decoration {
+		return false
+	}
+	found := false
+	o.forCityPieces(cx, cz, func(p *structure.Piece) bool {
+		found = p.Element.Feature != ""
+		return !found
+	})
+	return found
+}
+
 // cityFeatures places the feature elements of city pieces in origin chunk
-// (ox, oz) (the sculk patches, FeaturePoolElement place) at
-// each piece's position, in piece order. BDS hands them the random of the
-// structure post-process, a Mersenne Twister seeded with the chunk's
-// population seed.
-// VERIFY: BDS 1.26.52 runs this step outside; its exact place
-// in the decoration order was not read.
+// (ox, oz) at each piece's position, in piece order (see cityPatches), with
+// the structure post-process random: a Mersenne Twister seeded with the
+// chunk's population seed pop. A template piece before them draws one number
+// per chest it places in the chunk, as in a village (villageFeatures).
 func (o *Overworld) cityFeatures(w *featureWorld, ox, oz int32, pop uint32) {
-	var r *rand.MT
+	r := rand.NewMT(pop)
 	o.forCityPieces(ox, oz, func(p *structure.Piece) bool {
-		if p.Element.Feature == "" || p.Pos[0]>>4 != ox || p.Pos[2]>>4 != oz {
+		if p.Element.Feature == "" {
+			for range chestsInChunk(p, ox, oz) {
+				r.Uint32()
+			}
 			return true
 		}
-		f, ok := o.features.get(p.Element.Feature)
-		if !ok {
-			return true
+		if f, ok := o.features.get(p.Element.Feature); ok {
+			f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], r)
 		}
-		if r == nil {
-			r = rand.NewMT(pop)
-		}
-		f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], r)
 		return true
 	})
 }

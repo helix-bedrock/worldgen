@@ -1286,8 +1286,6 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 	w.shuffleOK = false
 	w.traceStep("lakes and dungeons")
 	o.lakesAndDungeons(w, ox, oz, popMT)
-	w.traceStep("ancient city features")
-	o.cityFeatures(w, ox, oz, pop)
 	w.traceStep("village features")
 	o.villageFeatures(w, ox, oz, pop)
 	w.traceStep("structure features")

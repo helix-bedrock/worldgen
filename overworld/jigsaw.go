@@ -455,6 +455,15 @@ func (o *Overworld) surfaceHeight(terrain func(cx, cz int32) *PackedChunk, x, z 
 // VERIFY: the order of the older structure types (walks the registry).
 func (o *Overworld) placeStructures(cx, cz int32, c *Chunk, height func(x, z int32) int32, raw func(cx, cz int32) *PackedChunk,
 	trace func(step string)) {
+	o.swapped(skAncientCity, c, trace, func() { o.placeCityOverhang(cx, cz, c, height, raw) })
+	o.placeStructurePieces(cx, cz, c, height, raw, trace)
+	o.swapped(skAncientCity, c, trace, func() { o.placeCityPatches(cx, cz, c, raw) })
+}
+
+// placeStructurePieces is placeStructures without the features cities bring
+// along.
+func (o *Overworld) placeStructurePieces(cx, cz int32, c *Chunk, height func(x, z int32) int32, raw func(cx, cz int32) *PackedChunk,
+	trace func(step string)) {
 	// Template pieces of every type draw their containers' loot seeds from
 	// one random per chunk.
 	loot := o.st.ChunkLootRandom(cx, cz)
