@@ -189,32 +189,32 @@ type Overworld struct {
 	// holds a block at its centre.
 	support []uint8
 	// ruins holds each ruin start's pieces by start chunk.
-	ruins sync.Map
+	ruins lru.Recent
 	// shipBiome and shipBeach are the shipwreck biome sets; ships holds
 	// each shipwreck start's layout by start chunk (shipwreck.go).
 	shipBiome, shipBeach []bool
-	ships                sync.Map
+	ships                lru.Recent
 	// treasureBiome is the buried treasure biome set.
 	treasureBiome []bool
 	// monuments holds each ocean monument start's layout by start chunk.
-	monuments sync.Map
+	monuments lru.Recent
 	// outpostBiome is the pillager outpost biome set; outposts holds each
 	// outpost start's pieces by start chunk.
 	outpostBiome []bool
-	outposts     sync.Map
+	outposts     lru.Recent
 	// outpostTowers holds each outpost's watchtower box (structure.Box, its
 	// ruinAreas holds the boxes StructuresIn gives the ocean ruins, by start chunk
 	// (map[[2]int32]structure.Box).
-	ruinAreas sync.Map
+	ruinAreas lru.Recent
 	// height set) by start chunk, for its spawn areas; an absent tower is
 	// stored as an empty box.
-	outpostTowers sync.Map
+	outpostTowers lru.Recent
 	// portals holds each built ruined portal by start chunk.
-	portals sync.Map
+	portals lru.Recent
 	// mansionBiome is the woodland mansion biome set; mansions holds each
 	// mansion start's layout by start chunk.
 	mansionBiome []bool
-	mansions     sync.Map
+	mansions     lru.Recent
 	// shFirst holds the first three strongholds' chunks, found once;
 	// strongholds holds each assembled stronghold by its start chunk.
 	// dataJigsaws are the data-driven jigsaw structures (trail ruins,
@@ -222,17 +222,17 @@ type Overworld struct {
 	dataJigsaws []*djDef
 	shFirstOnce sync.Once
 	shFirst     [][2]int32
-	strongholds sync.Map
+	strongholds lru.Recent
 	// jigsaw is the village pools and elements; templates caches prepared
 	// templates by path and villages assembled villages by start chunk.
 	jigsaw *structure.JigsawData
 	// st prepares the structure templates.
 	st       *structure.Lib
-	villages sync.Map
+	villages lru.Recent
 	// city is the ancient city pools and elements; cities holds assembled
 	// cities by start chunk.
 	city   *structure.JigsawData
-	cities sync.Map
+	cities lru.Recent
 	// plainHeights caches surfaceNoStructures height maps by chunk.
 	plainHeights lru.LRU[*[256]int16]
 	// kernel is the beard kernel of terrain adjustments.
@@ -241,7 +241,7 @@ type Overworld struct {
 	// (encapsulateTable).
 	encTable []float32
 	// mineshafts holds assembled mineshafts by start chunk.
-	mineshafts sync.Map
+	mineshafts lru.Recent
 	// deepDark is the deep dark's biome ID; no mineshaft piece is built
 	// there.
 	deepDark uint32

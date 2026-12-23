@@ -8,8 +8,8 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"sync"
 
+	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	worldgen "github.com/helix-bedrock/worldgen"
@@ -69,9 +69,9 @@ type djDef struct {
 	spacing, separation int32
 	salt                int32
 	aliases             []djAlias
-	starts              sync.Map // [2]int32 -> *djStructure
-	reach               int32    // chunks a structure can reach from its start chunk
-	kind                string   // the /tpstructure name
+	starts              lru.Recent // [2]int32 -> *djStructure
+	reach               int32      // chunks a structure can reach from its start chunk
+	kind                string     // the /tpstructure name
 	// variants are the structures of a structure set with more than one
 	// (abandoned camps): the set's placement picks one per start.
 	variants []djVariant

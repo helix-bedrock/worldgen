@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/helix-bedrock/worldgen/blocks"
+	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/noise"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -70,7 +71,7 @@ type End struct {
 	// st prepares the city templates; cities holds each laid-out city by
 	// start chunk (nil where none starts).
 	st     *structure.Lib
-	cities sync.Map
+	cities lru.Recent
 
 	// The Config's changes: steps skipped, the city gate, the placed city
 	// starts by placement region, and the loot swaps.

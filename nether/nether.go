@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/helix-bedrock/worldgen/blocks"
+	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/noise"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -80,11 +81,11 @@ type Nether struct {
 	fossil fossilIDs
 
 	nb         fortressIDs
-	fenceJoin  []uint8  // by state: what it is to a nether brick fence
-	fortresses sync.Map // [2]int32 start chunk -> *fortress
+	fenceJoin  []uint8    // by state: what it is to a nether brick fence
+	fortresses lru.Recent // [2]int32 start chunk -> *fortress
 
 	// portals caches the ruined portals by start chunk.
-	portals sync.Map // [2]int32 start chunk -> *structure.RuinedPortal
+	portals lru.Recent // [2]int32 start chunk -> *structure.RuinedPortal
 
 	// st prepares structure templates; bastionData holds the bastion
 	// pools, bastionBiomes the biomes a bastion may start in and bastions
@@ -92,7 +93,7 @@ type Nether struct {
 	st            *structure.Lib
 	bastionData   *structure.JigsawData
 	bastionBiomes map[uint32]bool
-	bastions      sync.Map // [2]int32 -> *bastion
+	bastions      lru.Recent // [2]int32 -> *bastion
 
 	// The Config's changes: steps skipped, the structure gate, the
 	// placed starts by grid and region, and the loot swaps.
