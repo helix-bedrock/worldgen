@@ -29,6 +29,10 @@ import (
 // regionSize is the width of the 3x3 chunks an origin decorates.
 const regionSize = 48
 
+// mushroomCoverReach is how far from a mushroom the columns lie that must be
+// covered.
+const mushroomCoverReach = 2
+
 // originPhases is how many phases origin chunks are decorated in.
 const originPhases = 4
 
@@ -68,6 +72,13 @@ func (r *region) index(x, y, z int32) (int, bool) {
 		return 0, false
 	}
 	return (int(y)*regionSize+int(lz))*regionSize + int(lx), true
+}
+
+// hasAround reports whether the region has every column up to reach blocks
+// from (x, z) along each axis.
+func (r *region) hasAround(x, z, reach int32) bool {
+	lx, lz := x-r.x0, z-r.z0
+	return min(lx, lz) >= reach && max(lx, lz) < regionSize-reach
 }
 
 // at returns the block at a world position. Outside the region and the
@@ -430,7 +441,7 @@ func (n *Nether) mushroomPatch(r *region, x, y, z int32, b uint32, mt *rand.MT) 
 	px, py, pz := x, y, z
 	for range 64 {
 		if r.at(px, py, pz) == n.ids.air {
-			if below := r.at(px, py-1, pz); below != n.ids.air && n.holdsMushroom(below) {
+			if below := r.at(px, py-1, pz); below != n.ids.air && n.holdsMushroom(below) && (n.mushroomSoil(below) || r.mushroomCovered(px, pz)) {
 				r.set(px, py, pz, b)
 			}
 		}
@@ -442,16 +453,23 @@ func (n *Nether) mushroomPatch(r *region, x, y, z int32, b uint32, mt *rand.MT) 
 }
 
 // holdsMushroom is the mushroom's rule for the block below, the overworld's:
-// podzol, mycelium and nylium always hold one; any other block must hold what
-// stands at the centre of its top, as a fence does. The cover test BDS makes
-// first always passes under the bedrock roof.
-func (n *Nether) holdsMushroom(b uint32) bool {
+// mushroom soil always holds one; any other block must hold what stands at the
+// centre of its top, as a fence does.
+func (n *Nether) holdsMushroom(b uint32) bool { return n.mushroomSoil(b) || n.holdsOnTop(b) }
+
+// mushroomSoil reports whether a mushroom grows on a block covered or not.
+func (n *Nether) mushroomSoil(b uint32) bool {
 	switch b {
 	case n.deco.podzol, n.deco.mycelium, n.fungi.crimsonNylium, n.fungi.warpedNylium:
 		return true
 	}
-	return n.holdsOnTop(b)
+	return false
 }
+
+// mushroomCovered reports whether the columns around a mushroom are covered.
+// The bedrock roof covers every column the region has; nothing covers one
+// outside it.
+func (r *region) mushroomCovered(x, z int32) bool { return r.hasAround(x, z, mushroomCoverReach) }
 
 // debris is BDS's NoSurfaceOreFeature with ancient debris:
 // min + nextInt(max-min) tries, try i a walk of 2i random steps from the
