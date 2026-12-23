@@ -2,7 +2,6 @@ package overworld
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -73,10 +72,25 @@ const (
 	woodDarkOak = 5
 )
 
-// woodNames are Bedrock's legacy wood types by index.
-func woodNames() [6]string {
-	return [...]string{woodOak: "oak", woodSpruce: "spruce", woodBirch: "birch", woodJungle: "jungle",
-		woodAcacia: "acacia", woodDarkOak: "dark_oak"}
+// shipWoodBlocks are the blocks of a ship's templates that change wood, one row
+// per shape, by wood index.
+var shipWoodBlocks = [...][woodDarkOak + 1]string{
+	{woodOak: blockname.OakStairs, woodSpruce: blockname.SpruceStairs, woodBirch: blockname.BirchStairs,
+		woodJungle: blockname.JungleStairs, woodAcacia: blockname.AcaciaStairs, woodDarkOak: blockname.DarkOakStairs},
+	{woodOak: blockname.WoodenDoor, woodSpruce: blockname.SpruceDoor, woodBirch: blockname.BirchDoor,
+		woodJungle: blockname.JungleDoor, woodAcacia: blockname.AcaciaDoor, woodDarkOak: blockname.DarkOakDoor},
+	{woodOak: blockname.Trapdoor, woodSpruce: blockname.SpruceTrapdoor, woodBirch: blockname.BirchTrapdoor,
+		woodJungle: blockname.JungleTrapdoor, woodAcacia: blockname.AcaciaTrapdoor, woodDarkOak: blockname.DarkOakTrapdoor},
+	{woodOak: blockname.StrippedOakLog, woodSpruce: blockname.StrippedSpruceLog, woodBirch: blockname.StrippedBirchLog,
+		woodJungle: blockname.StrippedJungleLog, woodAcacia: blockname.StrippedAcaciaLog, woodDarkOak: blockname.StrippedDarkOakLog},
+	{woodOak: blockname.OakPlanks, woodSpruce: blockname.SprucePlanks, woodBirch: blockname.BirchPlanks,
+		woodJungle: blockname.JunglePlanks, woodAcacia: blockname.AcaciaPlanks, woodDarkOak: blockname.DarkOakPlanks},
+	{woodOak: blockname.OakSlab, woodSpruce: blockname.SpruceSlab, woodBirch: blockname.BirchSlab,
+		woodJungle: blockname.JungleSlab, woodAcacia: blockname.AcaciaSlab, woodDarkOak: blockname.DarkOakSlab},
+	{woodOak: blockname.OakDoubleSlab, woodSpruce: blockname.SpruceDoubleSlab, woodBirch: blockname.BirchDoubleSlab,
+		woodJungle: blockname.JungleDoubleSlab, woodAcacia: blockname.AcaciaDoubleSlab, woodDarkOak: blockname.DarkOakDoubleSlab},
+	{woodOak: blockname.OakFence, woodSpruce: blockname.SpruceFence, woodBirch: blockname.BirchFence,
+		woodJungle: blockname.JungleFence, woodAcacia: blockname.AcaciaFence, woodDarkOak: blockname.DarkOakFence},
 }
 
 // shipWoods are the wood pairs a ship draws from: what its oak and its dark
@@ -416,56 +430,20 @@ func (b *scBuild) shipChest(pos [3]int32, name string, keep bool, seed int32) {
 	}
 }
 
-// shipWood turns an oak or dark oak stairs, door, trapdoor, stripped log,
-// planks, slab, double slab or fence into the ship's woods, keeping its
-// states.
+// shipWood turns an oak or dark oak block of shipWoodBlocks into the ship's
+// woods (what its oak and its dark oak become), keeping its states.
 func (o *Overworld) shipWood(id uint32, woods [2]uint8) uint32 {
-	name := strings.TrimPrefix(o.blockName(id), "minecraft:")
-	family := ""
-	switch name {
-	case "oak_stairs", "dark_oak_stairs":
-		family = "stairs"
-	case "wooden_door", "dark_oak_door":
-		family = "door"
-	case "trapdoor", "dark_oak_trapdoor":
-		family = "trapdoor"
-	case "stripped_oak_log", "stripped_dark_oak_log":
-		family = "stripped"
-	case "oak_planks", "dark_oak_planks":
-		family = "planks"
-	case "oak_slab", "dark_oak_slab":
-		family = "slab"
-	case "oak_double_slab", "dark_oak_double_slab":
-		family = "double_slab"
-	case "oak_fence", "dark_oak_fence":
-		family = "fence"
-	default:
+	name, to := o.blockName(id), ""
+	for i := range shipWoodBlocks {
+		switch row := &shipWoodBlocks[i]; name {
+		case row[woodOak]:
+			to = row[woods[0]]
+		case row[woodDarkOak]:
+			to = row[woods[1]]
+		}
+	}
+	if to == "" {
 		return id
-	}
-	wood := int(woods[0])
-	if strings.Contains(name, "dark_oak") {
-		wood = int(woods[1])
-	}
-	w := woodNames()[wood]
-	var to string
-	switch family {
-	case "stairs":
-		to = w + "_stairs"
-	case "door":
-		to = w + "_door"
-		if wood == woodOak {
-			to = "wooden_door"
-		}
-	case "trapdoor":
-		to = w + "_trapdoor"
-		if wood == woodOak {
-			to = "trapdoor"
-		}
-	case "stripped":
-		to = "stripped_" + w + "_log"
-	default:
-		// The blocks that were one block with a wood_type state.
-		to = w + "_" + family
 	}
 	st, ok := o.reg.State(id)
 	if !ok {
@@ -475,7 +453,7 @@ func (o *Overworld) shipWood(id uint32, woods [2]uint8) uint32 {
 	for k, v := range st.Props {
 		props[k] = v
 	}
-	if nid, ok := o.reg.Lookup("minecraft:"+to, props); ok {
+	if nid, ok := o.reg.Lookup(to, props); ok {
 		return nid
 	}
 	return id

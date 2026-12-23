@@ -108,21 +108,21 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	roots := &rootSystemFeature{tree: featureRef{"minecraft:azalea_tree_feature", set}, hanging: o.blockID(blockname.HangingRoots),
 		roots: o.blockID(blockname.DirtWithRoots), replace: map[string]bool{}}
 	// The root list.
-	for _, n := range []string{"clay", "moss_block", "sand", "gravel", "dirt", "podzol", "dirt_with_roots", "grass_block", "mycelium",
-		"stone", "deepslate", "tuff", "cave_vines", "cave_vines_head_with_berries", "moss_carpet", "short_grass", "fern"} {
-		roots.replace["minecraft:"+n] = true
+	for _, n := range []string{blockname.Clay, blockname.MossBlock, blockname.Sand, blockname.Gravel, blockname.Dirt, blockname.Podzol, blockname.DirtWithRoots, blockname.GrassBlock, blockname.Mycelium,
+		blockname.Stone, blockname.Deepslate, blockname.Tuff, blockname.CaveVines, blockname.CaveVinesHeadWithBerries, blockname.MossCarpet, blockname.ShortGrass, blockname.Fern} {
+		roots.replace[n] = true
 	}
 	set.addBuiltin("minecraft:azalea_root_system_feature", roots)
 	// The same class leads sulfur caves to a spring on the surface, the
 	// trail of sulfur in the column below.
 	sulfurTrail := &rootSystemFeature{tree: featureRef{"minecraft:random_sulfur_spring_with_tuff_feature", set},
 		hanging: o.blockID(blockname.Sulfur), roots: o.blockID(blockname.Sulfur), replace: map[string]bool{}, space: sulfurSpringSpace}
-	for _, n := range []string{"powder_snow", "snow", "sand", "gravel", "clay", "red_sand", "dirt", "mud", "moss_block",
-		"grass_block", "stone", "granite", "diorite", "andesite", "tuff", "deepslate", "white_terracotta",
-		"orange_terracotta", "magenta_terracotta", "light_blue_terracotta", "yellow_terracotta", "lime_terracotta",
-		"pink_terracotta", "gray_terracotta", "light_gray_terracotta", "cyan_terracotta", "purple_terracotta",
-		"blue_terracotta", "brown_terracotta", "green_terracotta", "red_terracotta", "black_terracotta"} {
-		sulfurTrail.replace["minecraft:"+n] = true
+	for _, n := range []string{blockname.PowderSnow, blockname.Snow, blockname.Sand, blockname.Gravel, blockname.Clay, blockname.RedSand, blockname.Dirt, blockname.Mud, blockname.MossBlock,
+		blockname.GrassBlock, blockname.Stone, blockname.Granite, blockname.Diorite, blockname.Andesite, blockname.Tuff, blockname.Deepslate, blockname.WhiteTerracotta,
+		blockname.OrangeTerracotta, blockname.MagentaTerracotta, blockname.LightBlueTerracotta, blockname.YellowTerracotta, blockname.LimeTerracotta,
+		blockname.PinkTerracotta, blockname.GrayTerracotta, blockname.LightGrayTerracotta, blockname.CyanTerracotta, blockname.PurpleTerracotta,
+		blockname.BlueTerracotta, blockname.BrownTerracotta, blockname.GreenTerracotta, blockname.RedTerracotta, blockname.BlackTerracotta} {
+		sulfurTrail.replace[n] = true
 	}
 	set.addBuiltin("minecraft:sulfur_spring_trail_to_surface_feature", sulfurTrail)
 	set.addBuiltin("minecraft:dead_bush_feature", &deadBushFeature{bush: o.blockID(blockname.Deadbush)})
@@ -176,8 +176,8 @@ func (o *Overworld) builtinFeatures(set *featureSet) {
 	}
 	set.addBuiltin("minecraft:sea_anemone_feature", sa)
 	rock := map[string]bool{}
-	for _, n := range []string{"stone", "deepslate", "tuff", "calcite", "snow", "powder_snow", "packed_ice", "dirt", "coarse_dirt"} {
-		rock["minecraft:"+n] = true
+	for _, n := range []string{blockname.Stone, blockname.Deepslate, blockname.Tuff, blockname.Calcite, blockname.Snow, blockname.PowderSnow, blockname.PackedIce, blockname.Dirt, blockname.CoarseDirt} {
+		rock[n] = true
 	}
 	waterSpring := &springFeature{liquid: o.ids.water, rock: rock}
 	lavaSpring := &springFeature{liquid: o.ids.lava, rock: rock}

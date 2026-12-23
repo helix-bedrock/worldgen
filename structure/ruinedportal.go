@@ -514,14 +514,14 @@ type portalIDs struct {
 
 func (l *Lib) portalIDs() portalIDs {
 	return portalIDs{
-		netherrack: l.vanillaDefault("netherrack"), magma: l.vanillaDefault("magma"), cracked: l.vanillaDefault("cracked_stone_bricks"),
-		mossyBricks: l.vanillaDefault("mossy_stone_bricks"), crying: l.vanillaDefault("crying_obsidian"), lava: l.vanillaDefault("lava"),
-		slabMossy: l.vanillaDefault("mossy_stone_brick_slab"), wallMossy: l.vanillaDefault("mossy_stone_brick_wall"),
-		stoneSlab: l.vanillaDefault("smooth_stone_slab"), brickSlab: l.vanillaDefault("stone_brick_slab"),
-		blackstone: l.vanillaDefault("polished_blackstone"), chiseledBlackstone: l.vanillaDefault("chiseled_polished_blackstone"),
-		blackBricks: l.vanillaDefault("polished_blackstone_bricks"), crackedBlackBricks: l.vanillaDefault("cracked_polished_blackstone_bricks"),
-		blackSlab: l.vanillaDefault("polished_blackstone_brick_slab"), blackWall: l.vanillaDefault("polished_blackstone_brick_wall"),
-		chain: l.vanillaDefault("iron_chain"),
+		netherrack: l.vanillaDefault(blockname.Netherrack), magma: l.vanillaDefault(blockname.Magma), cracked: l.vanillaDefault(blockname.CrackedStoneBricks),
+		mossyBricks: l.vanillaDefault(blockname.MossyStoneBricks), crying: l.vanillaDefault(blockname.CryingObsidian), lava: l.vanillaDefault(blockname.Lava),
+		slabMossy: l.vanillaDefault(blockname.MossyStoneBrickSlab), wallMossy: l.vanillaDefault(blockname.MossyStoneBrickWall),
+		stoneSlab: l.vanillaDefault(blockname.SmoothStoneSlab), brickSlab: l.vanillaDefault(blockname.StoneBrickSlab),
+		blackstone: l.vanillaDefault(blockname.PolishedBlackstone), chiseledBlackstone: l.vanillaDefault(blockname.ChiseledPolishedBlackstone),
+		blackBricks: l.vanillaDefault(blockname.PolishedBlackstoneBricks), crackedBlackBricks: l.vanillaDefault(blockname.CrackedPolishedBlackstoneBricks),
+		blackSlab: l.vanillaDefault(blockname.PolishedBlackstoneBrickSlab), blackWall: l.vanillaDefault(blockname.PolishedBlackstoneBrickWall),
+		chain: l.vanillaDefault(blockname.IronChain),
 	}
 }
 
@@ -656,9 +656,9 @@ func (s *portalSim) drip(r *rand.MT, ids portalIDs, x, y, z int32) {
 // place puts id at (x, y, z), dry and with no block entity.
 func (s *portalSim) place(x, y, z int32, id uint32) { s.put(x, y, z, id, false, nil) }
 
-// vanillaDefault is the default state of minecraft:name, 0 if unknown.
+// vanillaDefault is the default state of the block name, 0 if unknown.
 func (l *Lib) vanillaDefault(name string) uint32 {
-	s, _ := l.reg.Default("minecraft:" + name)
+	s, _ := l.reg.Default(name)
 	return s
 }
 

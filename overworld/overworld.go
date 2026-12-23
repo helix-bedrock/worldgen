@@ -323,9 +323,9 @@ func overworldCaveCarvers() [2]caveCarverParams {
 func resolveVein(reg *blocks.Registry, ore, raw, filler string, minY, maxY int32) (oreVein, error) {
 	v := oreVein{minY: minY, maxY: maxY}
 	err := reg.Resolve(
-		blocks.Want{Dst: &v.ore, Name: "minecraft:" + ore},
-		blocks.Want{Dst: &v.raw, Name: "minecraft:" + raw},
-		blocks.Want{Dst: &v.filler, Name: "minecraft:" + filler},
+		blocks.Want{Dst: &v.ore, Name: ore},
+		blocks.Want{Dst: &v.raw, Name: raw},
+		blocks.Want{Dst: &v.filler, Name: filler},
 	)
 	return v, err
 }
@@ -416,10 +416,10 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	}
 	o.ids.magma, _ = reg.Default(blockname.Magma)
 	o.ids.bubbleColumn, _ = reg.Lookup(blockname.BubbleColumn, map[string]any{statename.DragDown: true})
-	for _, n := range []string{"stone", "granite", "polished_granite", "diorite", "polished_diorite", "andesite", "polished_andesite"} {
-		id, ok := reg.Default("minecraft:" + n)
+	for _, n := range []string{blockname.Stone, blockname.Granite, blockname.PolishedGranite, blockname.Diorite, blockname.PolishedDiorite, blockname.Andesite, blockname.PolishedAndesite} {
+		id, ok := reg.Default(n)
 		if !ok {
-			return nil, fmt.Errorf("worldgen: block minecraft:%s missing from the block list", n)
+			return nil, fmt.Errorf("worldgen: block %s missing from the block list", n)
 		}
 		o.ids.replaceable = append(o.ids.replaceable, id)
 	}
@@ -436,24 +436,24 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	// BDS: the blocks cave carvers may cut.
 	o.ids.carvable = blockSet{}
 	for _, n := range carvableBlocks() {
-		id, ok := reg.Default("minecraft:" + n)
+		id, ok := reg.Default(n)
 		if !ok {
-			return nil, fmt.Errorf("worldgen: block minecraft:%s missing from the block list", n)
+			return nil, fmt.Errorf("worldgen: block %s missing from the block list", n)
 		}
 		o.ids.carvable[id] = setMember{}
 	}
 	o.ids.canyonCarvable = blockSet{}
 	for _, n := range canyonCarvableBlocks() {
-		id, ok := reg.Default("minecraft:" + n)
+		id, ok := reg.Default(n)
 		if !ok {
-			return nil, fmt.Errorf("worldgen: block minecraft:%s missing from the block list", n)
+			return nil, fmt.Errorf("worldgen: block %s missing from the block list", n)
 		}
 		o.ids.canyonCarvable[id] = setMember{}
 	}
-	if o.ids.veins[0], err = resolveVein(reg, "copper_ore", "raw_copper_block", "granite", 0, 50); err != nil {
+	if o.ids.veins[0], err = resolveVein(reg, blockname.CopperOre, blockname.RawCopperBlock, blockname.Granite, 0, 50); err != nil {
 		return nil, err
 	}
-	if o.ids.veins[1], err = resolveVein(reg, "deepslate_iron_ore", "raw_iron_block", "tuff", -60, -8); err != nil {
+	if o.ids.veins[1], err = resolveVein(reg, blockname.DeepslateIronOre, blockname.RawIronBlock, blockname.Tuff, -60, -8); err != nil {
 		return nil, err
 	}
 	terrainRand := world.FromHash("minecraft:terrain")
@@ -686,33 +686,33 @@ func (o *Overworld) bedrockFloor(mt *rand.MT, c *Chunk) {
 // carvableBlocks are the blocks BDS's cave carvers may cut.
 func carvableBlocks() []string {
 	return []string{
-		"stone", "dirt", "coarse_dirt", "podzol", "grass_block",
-		"white_glazed_terracotta", "orange_glazed_terracotta", "magenta_glazed_terracotta", "light_blue_glazed_terracotta",
-		"yellow_glazed_terracotta", "lime_glazed_terracotta", "pink_glazed_terracotta", "gray_glazed_terracotta",
-		"silver_glazed_terracotta", "cyan_glazed_terracotta", "purple_glazed_terracotta", "blue_glazed_terracotta",
-		"brown_glazed_terracotta", "green_glazed_terracotta", "red_glazed_terracotta", "black_glazed_terracotta",
-		"sandstone", "chiseled_sandstone", "cut_sandstone", "smooth_sandstone",
-		"red_sandstone", "chiseled_red_sandstone", "cut_red_sandstone", "smooth_red_sandstone",
-		"mycelium", "snow_layer", "packed_ice", "deepslate", "calcite",
-		"sand", "red_sand", "suspicious_sand",
-		"gravel", "dirt_with_roots", "tuff", "iron_ore", "deepslate_iron_ore", "raw_iron_block",
-		"copper_ore", "deepslate_copper_ore", "raw_copper_block",
+		blockname.Stone, blockname.Dirt, blockname.CoarseDirt, blockname.Podzol, blockname.GrassBlock,
+		blockname.WhiteGlazedTerracotta, blockname.OrangeGlazedTerracotta, blockname.MagentaGlazedTerracotta, blockname.LightBlueGlazedTerracotta,
+		blockname.YellowGlazedTerracotta, blockname.LimeGlazedTerracotta, blockname.PinkGlazedTerracotta, blockname.GrayGlazedTerracotta,
+		blockname.SilverGlazedTerracotta, blockname.CyanGlazedTerracotta, blockname.PurpleGlazedTerracotta, blockname.BlueGlazedTerracotta,
+		blockname.BrownGlazedTerracotta, blockname.GreenGlazedTerracotta, blockname.RedGlazedTerracotta, blockname.BlackGlazedTerracotta,
+		blockname.Sandstone, blockname.ChiseledSandstone, blockname.CutSandstone, blockname.SmoothSandstone,
+		blockname.RedSandstone, blockname.ChiseledRedSandstone, blockname.CutRedSandstone, blockname.SmoothRedSandstone,
+		blockname.Mycelium, blockname.SnowLayer, blockname.PackedIce, blockname.Deepslate, blockname.Calcite,
+		blockname.Sand, blockname.RedSand, blockname.SuspiciousSand,
+		blockname.Gravel, blockname.DirtWithRoots, blockname.Tuff, blockname.IronOre, blockname.DeepslateIronOre, blockname.RawIronBlock,
+		blockname.CopperOre, blockname.DeepslateCopperOre, blockname.RawCopperBlock,
 	}
 }
 
 // canyonCarvableBlocks are the blocks BDS's canyons may cut.
 func canyonCarvableBlocks() []string {
 	return []string{
-		"stone", "granite", "diorite", "andesite", "tuff", "deepslate", "calcite", "dirt", "coarse_dirt", "mud",
-		"podzol", "mycelium", "grass_block", "dirt_with_roots", "hardened_clay",
-		"white_terracotta", "orange_terracotta", "magenta_terracotta", "light_blue_terracotta", "yellow_terracotta",
-		"lime_terracotta", "pink_terracotta", "gray_terracotta", "light_gray_terracotta", "cyan_terracotta",
-		"purple_terracotta", "blue_terracotta", "brown_terracotta", "green_terracotta", "red_terracotta", "black_terracotta",
-		"sandstone", "chiseled_sandstone", "cut_sandstone", "smooth_sandstone",
-		"red_sandstone", "chiseled_red_sandstone", "cut_red_sandstone", "smooth_red_sandstone",
-		"sand", "red_sand", "suspicious_sand", "iron_ore", "deepslate_iron_ore", "raw_iron_block",
-		"copper_ore", "deepslate_copper_ore", "raw_copper_block", "snow", "snow_layer", "packed_ice", "gravel",
-		"sulfur", "cinnabar",
+		blockname.Stone, blockname.Granite, blockname.Diorite, blockname.Andesite, blockname.Tuff, blockname.Deepslate, blockname.Calcite, blockname.Dirt, blockname.CoarseDirt, blockname.Mud,
+		blockname.Podzol, blockname.Mycelium, blockname.GrassBlock, blockname.DirtWithRoots, blockname.HardenedClay,
+		blockname.WhiteTerracotta, blockname.OrangeTerracotta, blockname.MagentaTerracotta, blockname.LightBlueTerracotta, blockname.YellowTerracotta,
+		blockname.LimeTerracotta, blockname.PinkTerracotta, blockname.GrayTerracotta, blockname.LightGrayTerracotta, blockname.CyanTerracotta,
+		blockname.PurpleTerracotta, blockname.BlueTerracotta, blockname.BrownTerracotta, blockname.GreenTerracotta, blockname.RedTerracotta, blockname.BlackTerracotta,
+		blockname.Sandstone, blockname.ChiseledSandstone, blockname.CutSandstone, blockname.SmoothSandstone,
+		blockname.RedSandstone, blockname.ChiseledRedSandstone, blockname.CutRedSandstone, blockname.SmoothRedSandstone,
+		blockname.Sand, blockname.RedSand, blockname.SuspiciousSand, blockname.IronOre, blockname.DeepslateIronOre, blockname.RawIronBlock,
+		blockname.CopperOre, blockname.DeepslateCopperOre, blockname.RawCopperBlock, blockname.Snow, blockname.SnowLayer, blockname.PackedIce, blockname.Gravel,
+		blockname.Sulfur, blockname.Cinnabar,
 	}
 }
 

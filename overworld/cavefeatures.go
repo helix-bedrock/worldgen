@@ -58,7 +58,7 @@ func (o *Overworld) fullBlock(b uint32) bool {
 	if b == o.ids.air || !o.solidMaterial(b) || o.isWater(b) {
 		return false
 	}
-	name := strings.TrimPrefix(o.blockName(b), "minecraft:")
+	name := o.blockName(b)
 	if isThinBlock(name) {
 		return false
 	}
@@ -76,57 +76,54 @@ func thinSuffixes() [27]string {
 		"_torch", "_lantern", "lantern", "_coral", "_coral_fan", "_wall_fan", "_head", "_skull", "_bars"}
 }
 
-// isThinBlock reports whether a block, named without its namespace, is
-// thin or partial and so gives no sturdy face.
+// isThinBlock reports whether the block of a name is thin or partial and so gives no sturdy face.
 func isThinBlock(name string) bool {
 	switch name {
-	case "glow_lichen",
-		"sculk_vein",
-		"shelf_mushroom",
-		"vine",
-		"pointed_dripstone",
-		"cave_vines",
-		"cave_vines_body_with_berries",
-		"cave_vines_head_with_berries",
-		"spore_blossom",
-		"azalea",
-		"flowering_azalea",
-		"big_dripleaf",
-		"small_dripleaf_block",
-		"hanging_roots",
-		"moss_carpet",
-		"pale_moss_carpet",
-		"pale_hanging_moss",
-		"amethyst_cluster",
-		"chain",
-		"iron_chain",
-		"web",
-		"ladder",
-		"lever",
-		"snow_layer",
-		"bed",
-		"cake",
-		"flower_pot",
-		"end_rod",
-		"lightning_rod",
-		"scaffolding",
-		"bamboo",
-		"cactus",
-		"chest",
-		"trapped_chest",
-		"ender_chest",
-		"enchanting_table",
-		"daylight_detector",
-		"daylight_detector_inverted",
-		"sculk_sensor",
-		"calibrated_sculk_sensor",
-		"sculk_shrieker",
-		"farmland",
-		"grass_path",
-		"dirt_path",
-		"mud",
-		"soul_sand",
-		"honey_block":
+	case blockname.GlowLichen,
+		blockname.SculkVein,
+		blockname.ShelfMushroom,
+		blockname.Vine,
+		blockname.PointedDripstone,
+		blockname.CaveVines,
+		blockname.CaveVinesBodyWithBerries,
+		blockname.CaveVinesHeadWithBerries,
+		blockname.SporeBlossom,
+		blockname.Azalea,
+		blockname.FloweringAzalea,
+		blockname.BigDripleaf,
+		blockname.SmallDripleafBlock,
+		blockname.HangingRoots,
+		blockname.MossCarpet,
+		blockname.PaleMossCarpet,
+		blockname.PaleHangingMoss,
+		blockname.AmethystCluster,
+		blockname.IronChain,
+		blockname.Web,
+		blockname.Ladder,
+		blockname.Lever,
+		blockname.SnowLayer,
+		blockname.Bed,
+		blockname.Cake,
+		blockname.FlowerPot,
+		blockname.EndRod,
+		blockname.LightningRod,
+		blockname.Scaffolding,
+		blockname.Bamboo,
+		blockname.Cactus,
+		blockname.Chest,
+		blockname.TrappedChest,
+		blockname.EnderChest,
+		blockname.EnchantingTable,
+		blockname.DaylightDetector,
+		blockname.DaylightDetectorInverted,
+		blockname.SculkSensor,
+		blockname.CalibratedSculkSensor,
+		blockname.SculkShrieker,
+		blockname.Farmland,
+		blockname.GrassPath,
+		blockname.Mud,
+		blockname.SoulSand,
+		blockname.HoneyBlock:
 		return true
 	}
 	return false

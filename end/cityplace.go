@@ -218,8 +218,8 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 }
 
 // skullTypes are the heads of the 1.12 templates' SkullType values.
-var skullTypes = [7]string{"skeleton_skull", "wither_skeleton_skull", "zombie_head", "player_head", "creeper_head",
-	"dragon_head", "piglin_head"}
+var skullTypes = [7]string{blockname.SkeletonSkull, blockname.WitherSkeletonSkull, blockname.ZombieHead, blockname.PlayerHead, blockname.CreeperHead,
+	blockname.DragonHead, blockname.PiglinHead}
 
 // placeSkull places a 1.12 template skull: the head its SkullType names,
 // on the wall its facing names, turned with the piece.
@@ -228,7 +228,7 @@ func (e *End) placeSkull(c *Chunk, pos [3]int32, st structure.TemplateState, nbt
 	if int(t) >= len(skullTypes) {
 		return
 	}
-	name := "minecraft:" + skullTypes[t]
+	name := skullTypes[t]
 	f := structure.RotateFacing(st.Props["facing"], rot)
 	dir := map[string]int32{"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}[f]
 	id, ok := e.reg.Lookup(name, map[string]any{statename.FacingDirection: dir})

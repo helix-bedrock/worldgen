@@ -487,7 +487,7 @@ func (b *scBuild) stairs(name string, d int32) uint32 {
 	case 3:
 		d = 2
 	}
-	return b.o.state("minecraft:"+name, map[string]any{statename.WeirdoDirection: d})
+	return b.o.state(name, map[string]any{statename.WeirdoDirection: d})
 }
 
 // desertPyramid builds a desert pyramid, Java 1.20's layout
@@ -507,8 +507,8 @@ func (b *scBuild) desertPyramid() {
 			b.fillDown(sandstone, x, -5, z)
 		}
 	}
-	s3, s2, s0, s1 := b.stairs("sandstone_stairs", 3), b.stairs("sandstone_stairs", 2),
-		b.stairs("sandstone_stairs", 0), b.stairs("sandstone_stairs", 1)
+	s3, s2, s0, s1 := b.stairs(blockname.SandstoneStairs, 3), b.stairs(blockname.SandstoneStairs, 2),
+		b.stairs(blockname.SandstoneStairs, 0), b.stairs(blockname.SandstoneStairs, 1)
 	b.fill(0, 0, 0, 4, 9, 4, sandstone, air, false)
 	b.fill(1, 10, 1, 3, 10, 3, sandstone, sandstone, false)
 	b.put(s3, 2, 10, 0)
@@ -641,7 +641,7 @@ func (b *scBuild) desertCellar() {
 	sand, sandstone, cut, chis, orange, blue := b.sand, b.sandstone, b.cut, b.chiseled, b.orange, b.blue
 	// nextBoolean is bit 27 of the output.
 	flip := b.r.Uint32()&0x8000000 != 0
-	s1 := b.stairs("sandstone_stairs", 1)
+	s1 := b.stairs(blockname.SandstoneStairs, 1)
 	b.put(s1, 13, -1, 17)
 	b.put(s1, 14, -2, 17)
 	b.put(s1, 15, -3, 17)
@@ -762,8 +762,8 @@ func (b *scBuild) jungleTemple() {
 	} {
 		b.fillMoss(p[0], p[1], p[2], p[3], p[4], p[5])
 	}
-	s3, s2, s0, s1 := b.stairs("stone_stairs", 3), b.stairs("stone_stairs", 2),
-		b.stairs("stone_stairs", 0), b.stairs("stone_stairs", 1)
+	s3, s2, s0, s1 := b.stairs(blockname.StoneStairs, 3), b.stairs(blockname.StoneStairs, 2),
+		b.stairs(blockname.StoneStairs, 0), b.stairs(blockname.StoneStairs, 1)
 	b.put(s3, 5, 9, 6)
 	b.put(s3, 6, 9, 6)
 	b.put(s2, 5, 9, 8)
@@ -915,10 +915,10 @@ func (b *scBuild) swampHut() {
 	}
 	b.put(fence, 1, 2, 1)
 	b.put(fence, 5, 2, 1)
-	b.fill(0, 5, 1, 6, 5, 1, b.stairs("spruce_stairs", 3), b.stairs("spruce_stairs", 3), false)
-	b.fill(0, 5, 2, 0, 5, 7, b.stairs("spruce_stairs", 0), b.stairs("spruce_stairs", 0), false)
-	b.fill(6, 5, 2, 6, 5, 7, b.stairs("spruce_stairs", 1), b.stairs("spruce_stairs", 1), false)
-	b.fill(0, 5, 8, 6, 5, 8, b.stairs("spruce_stairs", 2), b.stairs("spruce_stairs", 2), false)
+	b.fill(0, 5, 1, 6, 5, 1, b.stairs(blockname.SpruceStairs, 3), b.stairs(blockname.SpruceStairs, 3), false)
+	b.fill(0, 5, 2, 0, 5, 7, b.stairs(blockname.SpruceStairs, 0), b.stairs(blockname.SpruceStairs, 0), false)
+	b.fill(6, 5, 2, 6, 5, 7, b.stairs(blockname.SpruceStairs, 1), b.stairs(blockname.SpruceStairs, 1), false)
+	b.fill(0, 5, 8, 6, 5, 8, b.stairs(blockname.SpruceStairs, 2), b.stairs(blockname.SpruceStairs, 2), false)
 	for _, p := range [][2]int32{{1, 2}, {5, 2}, {1, 7}, {5, 7}} {
 		b.fillDown(log, p[0], -1, p[1])
 	}

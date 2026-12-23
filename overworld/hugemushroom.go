@@ -64,8 +64,8 @@ func (o *Overworld) newHugeMushroom() *hugeMushroomFeature {
 	f.plants[1], _ = o.reg.Default(blockname.RedMushroom)
 	// VERIFY: tests a block tag list plus two blocks; taken as the
 	// dirt-like blocks.
-	for _, n := range []string{"dirt", "coarse_dirt", "grass_block", "podzol", "mycelium", "dirt_with_roots", "moss_block", "mud", "muddy_mangrove_roots"} {
-		if b, ok := o.reg.Default("minecraft:" + n); ok {
+	for _, n := range []string{blockname.Dirt, blockname.CoarseDirt, blockname.GrassBlock, blockname.Podzol, blockname.Mycelium, blockname.DirtWithRoots, blockname.MossBlock, blockname.Mud, blockname.MuddyMangroveRoots} {
+		if b, ok := o.reg.Default(n); ok {
 			f.soil = append(f.soil, b)
 		}
 	}

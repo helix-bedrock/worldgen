@@ -105,15 +105,15 @@ type sculkBlocks struct {
 // sculkReplaceableWorldGen is's list, in order.
 func sculkReplaceableWorldGen() []string {
 	return []string{
-		"stone", "granite", "diorite", "andesite", "tuff", "deepslate", "grass_block", "podzol", "dirt", "coarse_dirt",
-		"mycelium", "dirt_with_roots", "moss_block", "pale_moss_block", "hardened_clay", "white_terracotta",
-		"orange_terracotta", "magenta_terracotta", "light_blue_terracotta", "yellow_terracotta", "lime_terracotta",
-		"pink_terracotta", "gray_terracotta", "light_gray_terracotta", "cyan_terracotta", "purple_terracotta",
-		"blue_terracotta", "brown_terracotta", "green_terracotta", "red_terracotta", "black_terracotta",
-		"crimson_nylium", "warped_nylium", "netherrack", "basalt", "blackstone", "sand", "red_sand", "gravel",
-		"soul_sand", "soul_soil", "calcite", "smooth_basalt", "clay", "dripstone_block", "end_stone", "sandstone",
-		"red_sandstone", "mud", "muddy_mangrove_roots", "deepslate_bricks", "deepslate_tiles", "cobbled_deepslate",
-		"cracked_deepslate_bricks", "cracked_deepslate_tiles", "polished_deepslate", "sulfur", "cinnabar",
+		blockname.Stone, blockname.Granite, blockname.Diorite, blockname.Andesite, blockname.Tuff, blockname.Deepslate, blockname.GrassBlock, blockname.Podzol, blockname.Dirt, blockname.CoarseDirt,
+		blockname.Mycelium, blockname.DirtWithRoots, blockname.MossBlock, blockname.PaleMossBlock, blockname.HardenedClay, blockname.WhiteTerracotta,
+		blockname.OrangeTerracotta, blockname.MagentaTerracotta, blockname.LightBlueTerracotta, blockname.YellowTerracotta, blockname.LimeTerracotta,
+		blockname.PinkTerracotta, blockname.GrayTerracotta, blockname.LightGrayTerracotta, blockname.CyanTerracotta, blockname.PurpleTerracotta,
+		blockname.BlueTerracotta, blockname.BrownTerracotta, blockname.GreenTerracotta, blockname.RedTerracotta, blockname.BlackTerracotta,
+		blockname.CrimsonNylium, blockname.WarpedNylium, blockname.Netherrack, blockname.Basalt, blockname.Blackstone, blockname.Sand, blockname.RedSand, blockname.Gravel,
+		blockname.SoulSand, blockname.SoulSoil, blockname.Calcite, blockname.SmoothBasalt, blockname.Clay, blockname.DripstoneBlock, blockname.EndStone, blockname.Sandstone,
+		blockname.RedSandstone, blockname.Mud, blockname.MuddyMangroveRoots, blockname.DeepslateBricks, blockname.DeepslateTiles, blockname.CobbledDeepslate,
+		blockname.CrackedDeepslateBricks, blockname.CrackedDeepslateTiles, blockname.PolishedDeepslate, blockname.Sulfur, blockname.Cinnabar,
 	}
 }
 
@@ -123,7 +123,7 @@ func (o *Overworld) newSculkBlocks() *sculkBlocks {
 		replace: map[uint32]bool{}}
 	s.shriekerSummon = o.withProp(s.shrieker, statename.CanSummon, true)
 	for _, n := range sculkReplaceableWorldGen() {
-		if b, ok := o.reg.Default("minecraft:" + n); ok {
+		if b, ok := o.reg.Default(n); ok {
 			s.replace[b] = true
 		}
 	}

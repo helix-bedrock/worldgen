@@ -1136,11 +1136,16 @@ var soilPlants = soilPlantSet()
 // soilPlantSet builds soilPlants.
 func soilPlantSet() map[string]bool {
 	set := map[string]bool{}
-	for _, n := range strings.Fields(`large_fern tall_grass short_grass fern sunflower lilac rose_bush peony poppy dandelion
-blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley
-torchflower sweet_berry_bush bush firefly_bush wildflowers pink_petals leaf_litter open_eyeblossom closed_eyeblossom
-cactus_flower short_dry_grass tall_dry_grass red_shrub`) {
-		set["minecraft:"+n] = true
+	for _, n := range []string{
+		blockname.LargeFern, blockname.TallGrass, blockname.ShortGrass, blockname.Fern, blockname.Sunflower,
+		blockname.Lilac, blockname.RoseBush, blockname.Peony, blockname.Poppy, blockname.Dandelion,
+		blockname.BlueOrchid, blockname.Allium, blockname.AzureBluet, blockname.RedTulip, blockname.OrangeTulip,
+		blockname.WhiteTulip, blockname.PinkTulip, blockname.OxeyeDaisy, blockname.Cornflower, blockname.LilyOfTheValley,
+		blockname.Torchflower, blockname.SweetBerryBush, blockname.Bush, blockname.FireflyBush, blockname.Wildflowers,
+		blockname.PinkPetals, blockname.LeafLitter, blockname.OpenEyeblossom, blockname.ClosedEyeblossom, blockname.CactusFlower,
+		blockname.ShortDryGrass, blockname.TallDryGrass, blockname.RedShrub,
+	} {
+		set[n] = true
 	}
 	return set
 }

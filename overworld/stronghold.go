@@ -714,18 +714,18 @@ type shBuild struct {
 }
 
 func (b *shBuild) id(name string) uint32 {
-	s, _ := b.o.reg.Default("minecraft:" + name)
+	s, _ := b.o.reg.Default(name)
 	return s
 }
 
 func (b *shBuild) ids() {
 	b.scBuild.ids()
-	b.stoneBricks, b.infested = b.id("stone_bricks"), b.id("infested_stone_bricks")
-	b.cracked, b.mossyBricks = b.id("cracked_stone_bricks"), b.id("mossy_stone_bricks")
-	b.slab, b.smoothSlab, b.smoothDouble = b.id("stone_brick_slab"), b.id("smooth_stone_slab"), b.id("smooth_stone_double_slab")
-	b.bars, b.planks, b.fence = b.id("iron_bars"), b.id("oak_planks"), b.id("oak_fence")
-	b.shelf, b.web = b.id("bookshelf"), b.id("web")
-	b.water, b.lava, b.portal = b.id("water"), b.id("lava"), b.id("end_portal")
+	b.stoneBricks, b.infested = b.id(blockname.StoneBricks), b.id(blockname.InfestedStoneBricks)
+	b.cracked, b.mossyBricks = b.id(blockname.CrackedStoneBricks), b.id(blockname.MossyStoneBricks)
+	b.slab, b.smoothSlab, b.smoothDouble = b.id(blockname.StoneBrickSlab), b.id(blockname.SmoothStoneSlab), b.id(blockname.SmoothStoneDoubleSlab)
+	b.bars, b.planks, b.fence = b.id(blockname.IronBars), b.id(blockname.OakPlanks), b.id(blockname.OakFence)
+	b.shelf, b.web = b.id(blockname.Bookshelf), b.id(blockname.Web)
+	b.water, b.lava, b.portal = b.id(blockname.Water), b.id(blockname.Lava), b.id(blockname.EndPortal)
 }
 
 // put is placeBlock: a piece position, inside the chunk only.
@@ -1256,7 +1256,7 @@ func (b *shBuild) buildPortalRoom() {
 	}
 	wx, wy, wz := p.worldPos(5, 3, 6)
 	if b.cbox.Contains([3]int32{wx, wy, wz}) {
-		sp := b.id("mob_spawner")
+		sp := b.id(blockname.MobSpawner)
 		if b.setWorld(wx, wy, wz, sp) {
 			b.dropEntity([3]int32{wx, wy, wz})
 			if d := b.o.st.BlockEntityFor(sp, "", wx, wy, wz); d != nil {

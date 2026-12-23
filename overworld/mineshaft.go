@@ -1100,10 +1100,10 @@ func (b *msBuild) pillar(x, y, z int32) {
 // VERIFY: BDS asks each block for center support on its bottom face; told
 // apart by name here (see sturdyFace).
 func (b *msBuild) holdsChain(s uint32) bool {
-	name := strings.TrimPrefix(b.o.blockName(s), "minecraft:")
+	name := b.o.blockName(s)
 	switch name {
-	case "sand", "red_sand", "gravel", "suspicious_sand", "suspicious_gravel", "anvil", "chipped_anvil",
-		"damaged_anvil", "dragon_egg", "scaffolding":
+	case blockname.Sand, blockname.RedSand, blockname.Gravel, blockname.SuspiciousSand, blockname.SuspiciousGravel, blockname.Anvil, blockname.ChippedAnvil,
+		blockname.DamagedAnvil, blockname.DragonEgg, blockname.Scaffolding:
 		return false
 	}
 	switch {
