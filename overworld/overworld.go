@@ -177,6 +177,8 @@ type Overworld struct {
 	// monumentWater the monument biome sets; holdsLiquid the blocks that
 	// can be waterlogged (oceanruin.go).
 	ruinBiome []ruinBiome
+	// outsideBiome is the biome BDS finds above and below the world: ocean.
+	outsideBiome uint32
 	// ruinOcean is a plain ocean's ruin settings, for ruins the Config
 	// places outside the ruin biomes.
 	ruinOcean                   ruinBiome

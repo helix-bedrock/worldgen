@@ -228,6 +228,10 @@ type ruinPiece struct {
 func (o *Overworld) initOceanStructures(biomeIDs map[string]uint32, n uint32) error {
 	o.ruinBiome = make([]ruinBiome, n)
 	o.ruinOcean = ruinBiomes()["ocean"]
+	o.outsideBiome = ^uint32(0)
+	if id, ok := biomeIDs["ocean"]; ok {
+		o.outsideBiome = id
+	}
 	for name, rb := range ruinBiomes() {
 		if id, ok := biomeIDs[name]; ok {
 			o.ruinBiome[id] = rb

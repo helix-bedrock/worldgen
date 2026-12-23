@@ -1328,8 +1328,13 @@ func (o *Overworld) runRule(w *featureWorld, r *featureRule, rule, feat *rand.MT
 		}
 		if !anyBiome {
 			// A try can lie outside the chunk (eyeblossoms); as in BDS the biome there
-			// counts, not the chunk's own.
-			if pos[1] < MinY || pos[1] >= MaxY || w.biome(pos[0], pos[1], pos[2]) != b {
+			// counts, not the chunk's own. Above and below the world it is the plain
+			// ocean, so there an ocean chunk's tries run and draw.
+			at := o.outsideBiome
+			if pos[1] >= MinY && pos[1] < MaxY {
+				at = w.biome(pos[0], pos[1], pos[2])
+			}
+			if at != b {
 				continue
 			}
 		}
