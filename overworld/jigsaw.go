@@ -622,7 +622,10 @@ func (o *Overworld) villageFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 					}
 					continue
 				}
-				if p.Pos[0]>>4 != ox || p.Pos[2]>>4 != oz {
+				if !p.BB.Intersects(chunkBox) {
+					// A feature piece has no blocks, so its box ends one block before it
+					// starts. On the chunk border that way it meets no chunk's box, and BDS
+					// never places it.
 					continue
 				}
 				f, ok := o.features.get(p.Element.Feature)
