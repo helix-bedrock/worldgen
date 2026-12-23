@@ -45,3 +45,48 @@ func TestEncapsulationWithin(t *testing.T) {
 		t.Errorf("%d cells with nothing near and %d with less, want some of both", none, fewer)
 	}
 }
+
+// TestAdjustmentsWithin checks that the pieces of cities, villages and strongholds left for a
+// cell give every block of it exactly the density all of them do.
+func TestAdjustmentsWithin(t *testing.T) {
+	o := &Overworld{encTable: encapsulateTable(), kernel: beardKernel()}
+	r := rand.New(rand.NewPCG(3, 4))
+	at := func() int32 { return r.Int32N(64) }
+	box := func() structure.Box {
+		x, y, z := at(), at(), at()
+		return structure.NewBox(x, y, z, x+at()/4, y+at()/4, z+at()/4)
+	}
+	none, fewer := 0, 0
+	for range 40 {
+		var all, buf adjustments
+		for range 1 + r.IntN(3) {
+			// A ground level below, in and above its piece.
+			all.shavers = append(all.shavers, newBeardShaver(box(), at()/2-8))
+			all.beards = append(all.beards, newBeardBox(box(), at()/8))
+			all.bury = append(all.bury, box())
+		}
+		for range 100 {
+			x0, y0, z0 := at()*2-32, at()*2-32, at()*2-32
+			cell := all.within(structure.NewBox(x0, y0, z0, x0+cellXZ-1, y0+cellY-1, z0+cellXZ-1), &buf)
+			if cell == nil {
+				none++
+				cell = &adjustments{}
+			} else if len(cell.shavers) < len(all.shavers) {
+				fewer++
+			}
+			for x := x0; x < x0+cellXZ; x++ {
+				for y := y0; y < y0+cellY; y++ {
+					for z := z0; z < z0+cellXZ; z++ {
+						d := r.Float32() - 0.5
+						if got, want := o.adjustedDensity(cell, d, x, y, z), o.adjustedDensity(&all, d, x, y, z); got != want {
+							t.Fatalf("at %d %d %d: %v, want %v", x, y, z, got, want)
+						}
+					}
+				}
+			}
+		}
+	}
+	if none == 0 || fewer == 0 {
+		t.Errorf("%d cells with nothing near and %d with less, want some of both", none, fewer)
+	}
+}

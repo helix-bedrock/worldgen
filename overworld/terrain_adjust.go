@@ -145,6 +145,76 @@ func (o *Overworld) villageBeards(chunkX, chunkZ int32) []beardBox {
 	return out
 }
 
+// adjustments is what the structures near a chunk, or near a cell of it, add to the density of
+// the terrain. Each list is in the order BDS registers its pieces in.
+type adjustments struct {
+	// shavers are the pieces of ancient cities.
+	shavers []beardShaver
+	// beards are the rigid pieces of villages.
+	beards []beardBox
+	// bury are the pieces of strongholds, covered in ground.
+	bury []structure.Box
+	// enc is what data-driven structures add, nil for nothing.
+	enc *encapsulation
+	// encBuf is the memory of enc in an adjustments made by within.
+	encBuf encapsulation
+}
+
+// any reports whether a structure is registered in the chunk, even where it adds nothing.
+func (a *adjustments) any() bool {
+	return a.shavers != nil || a.beards != nil || a.bury != nil || a.enc != nil
+}
+
+// within narrows a to what adds to the density of a block in area, in the same order, using
+// buf's memory; nil when that is nothing. The sums over what is left are the same: all that is
+// left out adds 0 there.
+func (a *adjustments) within(area structure.Box, buf *adjustments) *adjustments {
+	if !a.any() {
+		return nil
+	}
+	near := reaching(area)
+	buf.shavers, buf.beards, buf.bury = buf.shavers[:0], buf.beards[:0], buf.bury[:0]
+	for i := range a.shavers {
+		if a.shavers[i].shaped().Intersects(near) {
+			buf.shavers = append(buf.shavers, a.shavers[i])
+		}
+	}
+	for _, b := range a.beards {
+		if b.onGround().Intersects(near) {
+			buf.beards = append(buf.beards, b)
+		}
+	}
+	for _, b := range a.bury {
+		if b.Intersects(near) {
+			buf.bury = append(buf.bury, b)
+		}
+	}
+	buf.enc = a.enc.within(area, &buf.encBuf)
+	if len(buf.shavers)+len(buf.beards)+len(buf.bury) == 0 && buf.enc == nil {
+		return nil
+	}
+	return buf
+}
+
+// shaped is the box b fills and carves around: its piece from the ground level up.
+func (b *beardShaver) shaped() structure.Box {
+	return structure.NewBox(b.x0, min(b.ground, b.y1), b.z0, b.x1, max(b.ground, b.y1), b.z1)
+}
+
+// adjustedDensity is density d at block (x, y, z) with what a adds to it.
+func (o *Overworld) adjustedDensity(a *adjustments, d float32, x, y, z int32) float32 {
+	if a.enc != nil {
+		// Encapsulation is summed in float64 and added first, as BDS does.
+		d = float32(float64(d) + o.encapsulationAt(a.enc, x, y, z))
+	}
+	s := o.adjust(a.shavers, a.beards, x, y, z)
+	// Bury fills only where the terrain is not solid so far.
+	if len(a.bury) != 0 && !(float32(d+s) > 0) {
+		s = float32(s + buryAt(a.bury, x, y, z))
+	}
+	return float32(s + d)
+}
+
 // adjust is the density added at block (x, y, z) by the beard and shavers,
 // then the beards (the first two loops of).
 func (o *Overworld) adjust(bs []beardShaver, beards []beardBox, x, y, z int32) float32 {

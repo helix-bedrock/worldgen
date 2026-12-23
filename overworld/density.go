@@ -190,19 +190,17 @@ type oreVein struct {
 // fillBlocks interpolates the grids and places stone, deepslate, ore veins,
 // aquifer fluids and air.
 func (o *Overworld) fillBlocks(chunkX, chunkZ int32, g *grids, aq *aquifer, c *Chunk) {
-	o.fillBlocksAdj(chunkX, chunkZ, g, aq, c, o.buryBoxes(chunkX, chunkZ), o.villageBeards(chunkX, chunkZ), o.encapsulations(chunkX, chunkZ))
+	o.fillBlocksAdj(chunkX, chunkZ, g, aq, c, &adjustments{shavers: o.cityAdjustments(chunkX, chunkZ), beards: o.villageBeards(chunkX, chunkZ),
+		bury: o.buryBoxes(chunkX, chunkZ), enc: o.encapsulations(chunkX, chunkZ)})
 }
 
-// fillBlocksAdj is fillBlocks with the given buried structure boxes, village
-// beards and encapsulation (each nil for none).
-func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c *Chunk, bury []structure.Box, beards []beardBox, enc *encapsulation) {
-	adj := o.cityAdjustments(chunkX, chunkZ)
+// fillBlocksAdj is fillBlocks with the given adjustments of the structures that reach the chunk.
+func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c *Chunk, all *adjustments) {
 	for i := fillHeight << 8; i < len(c.Blocks); i++ {
 		c.Blocks[i] = uint16(o.ids.air)
 	}
-	shaped := adj != nil || beards != nil || bury != nil
-	adjusted := shaped || enc != nil
-	var buf encapsulation
+	adjusted := all.any()
+	var buf adjustments
 	for i := range gridXZ - 1 {
 		for k := range gridXZ - 1 {
 			cells := gridY - 1
@@ -212,25 +210,30 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 			}
 			for j := range cells {
 				x0, y0, z0 := chunkX*16+int32(i*cellXZ), int32(MinY+j*cellY), chunkZ*16+int32(k*cellXZ)
-				enc := enc.within(structure.NewBox(x0, y0, z0, x0+cellXZ-1, y0+cellY-1, z0+cellXZ-1), &buf)
-				if !shaped && enc == nil && o.solidCell(g, i, j, k) {
+				adj := all.within(structure.NewBox(x0, y0, z0, x0+cellXZ-1, y0+cellY-1, z0+cellXZ-1), &buf)
+				if adj == nil && o.solidCell(g, i, j, k) {
 					o.fillSolidCell(c, chunkX, chunkZ, i, j, k)
 					continue
 				}
-				for dz := range cellXZ {
-					for dx := range cellXZ {
-						row := cellRow{g: g, i: i, j: j, k: k, dx: dx, dz: dz}
-						for dy := range cellY {
-							x, z := i*cellXZ+dx, k*cellXZ+dz
-							y := MinY + j*cellY + dy
-							wx, wy, wz := chunkX*16+int32(x), int32(y), chunkZ*16+int32(z)
-							b, fluid := o.fillBlock(&row, dy, aq, adj, beards, bury, enc, wx, wy, wz)
-							c.set(x, y, z, b)
-							if fluid && aq.needsTick() {
-								c.Ticks = append(c.Ticks, Tick{X: wx, Y: wy, Z: wz, Block: b, Delay: fluidTickDelay})
-							}
-						}
-					}
+				o.fillCell(c, chunkX, chunkZ, g, aq, adj, i, j, k)
+			}
+		}
+	}
+}
+
+// fillCell works out every block of cell (i, j, k) by itself. adj is what structures add to the
+// cell, nil for nothing.
+func (o *Overworld) fillCell(c *Chunk, chunkX, chunkZ int32, g *grids, aq *aquifer, adj *adjustments, i, j, k int) {
+	for dz := range cellXZ {
+		for dx := range cellXZ {
+			row := cellRow{g: g, i: i, j: j, k: k, dx: dx, dz: dz}
+			for dy := range cellY {
+				x, y, z := i*cellXZ+dx, MinY+j*cellY+dy, k*cellXZ+dz
+				wx, wy, wz := chunkX*16+int32(x), int32(y), chunkZ*16+int32(z)
+				b, fluid := o.fillBlock(&row, dy, aq, adj, wx, wy, wz)
+				c.set(x, y, z, b)
+				if fluid && aq.needsTick() {
+					c.Ticks = append(c.Ticks, Tick{X: wx, Y: wy, Z: wz, Block: b, Delay: fluidTickDelay})
 				}
 			}
 		}
@@ -323,8 +326,9 @@ func (o *Overworld) clearCells(c *Chunk, i, k, first int) {
 	}
 }
 
-// fillBlock returns the block at (x, y, z), dy blocks up in row's cell, and whether it is aquifer fluid.
-func (o *Overworld) fillBlock(row *cellRow, dy int, aq *aquifer, adj []beardShaver, beards []beardBox, bury []structure.Box, enc *encapsulation, x, y, z int32) (uint32, bool) {
+// fillBlock returns the block at (x, y, z), dy blocks up in row's cell, and whether it is aquifer fluid. adj is
+// what structures add there, nil for nothing.
+func (o *Overworld) fillBlock(row *cellRow, dy int, aq *aquifer, adj *adjustments, x, y, z int32) (uint32, bool) {
 	d := squeeze(row.at(densityRow, dy))
 	if y >= MinY+4 && d > 0 && row.at(auxNoodle, dy) >= 0 {
 		t := (row.at(auxNoodleThickness, dy) + 1) * 0.5
@@ -339,20 +343,8 @@ func (o *Overworld) fillBlock(row *cellRow, dy int, aq *aquifer, adj []beardShav
 		b := mathx.AbsFloat(row.at(auxRidgeB, dy)*noodleRidge) - th
 		d = min(max(b, a), d)
 	}
-	if enc != nil {
-		// Encapsulation is summed in float64 and added first, as BDS does.
-		d = float32(float64(d) + o.encapsulationAt(enc, x, y, z))
-	}
-	if adj != nil || beards != nil || bury != nil {
-		var s float32
-		if adj != nil || beards != nil {
-			s = o.adjust(adj, beards, x, y, z)
-		}
-		// Bury fills only where the terrain is not solid so far.
-		if bury != nil && !(float32(d+s) > 0) {
-			s = float32(s + buryAt(bury, x, y, z))
-		}
-		d = float32(s + d)
+	if adj != nil {
+		d = o.adjustedDensity(adj, d, x, y, z)
 	}
 	if !(d > 0) {
 		aq.sample(x, y, z)

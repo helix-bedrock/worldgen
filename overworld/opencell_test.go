@@ -2,8 +2,6 @@ package overworld
 
 import (
 	"testing"
-
-	"github.com/helix-bedrock/worldgen/structure"
 )
 
 // TestNoWallAboveSurfaceCells checks a spot where the aquifer noise alone
@@ -44,8 +42,7 @@ func TestSolidCells(t *testing.T) {
 		}
 		g, each := new(grids), new(Chunk)
 		o.fillDensity(chunkX, chunkZ, &cols, g)
-		// With a list of buried boxes, although an empty one, no cell is filled whole.
-		o.fillBlocksAdj(chunkX, chunkZ, g, newAquifer(o, chunkX, chunkZ), each, []structure.Box{}, nil, nil)
+		aq := newAquifer(o, chunkX, chunkZ)
 		for i := range gridXZ - 1 {
 			for k := range gridXZ - 1 {
 				for j := range gridY - 1 {
@@ -56,6 +53,7 @@ func TestSolidCells(t *testing.T) {
 					solid++
 					whole := new(Chunk)
 					o.fillSolidCell(whole, chunkX, chunkZ, i, j, k)
+					o.fillCell(each, chunkX, chunkZ, g, aq, nil, i, j, k)
 					for b := range cellXZ * cellXZ * cellY {
 						x, y, z := i*cellXZ+b%cellXZ, MinY+j*cellY+b/(cellXZ*cellXZ), k*cellXZ+b/cellXZ%cellXZ
 						if got, want := whole.Block(x, y, z), each.Block(x, y, z); got != want {

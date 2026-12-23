@@ -91,6 +91,12 @@ func (o *Overworld) encapsulations(cx, cz int32) *encapsulation {
 // the width of the falloff table and of the beard kernel.
 const encapsulationReach = 12
 
+// reaching is area with every block around it from which a piece can add to a density in it.
+func reaching(area structure.Box) structure.Box {
+	const r = encapsulationReach
+	return structure.NewBox(area.X0-r, area.Y0-r, area.Z0-r, area.X1+r, area.Y1+r, area.Z1+r)
+}
+
 // within narrows e to what adds to the density of a block in area, in the same order, using
 // buf's memory; nil when that is nothing. The sum over what is left is the same: all that is
 // left out adds 0 there.
@@ -98,8 +104,7 @@ func (e *encapsulation) within(area structure.Box, buf *encapsulation) *encapsul
 	if e == nil {
 		return nil
 	}
-	const r = encapsulationReach
-	near := structure.NewBox(area.X0-r, area.Y0-r, area.Z0-r, area.X1+r, area.Y1+r, area.Z1+r)
+	near := reaching(area)
 	*buf = encapsulation{boxes: buf.boxes[:0], beards: buf.beards[:0], buried: buf.buried[:0], junctions: buf.junctions[:0]}
 	for _, b := range e.boxes {
 		if b.Intersects(near) {

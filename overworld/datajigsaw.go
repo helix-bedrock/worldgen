@@ -878,7 +878,7 @@ func (o *Overworld) plainHeightMap(cx, cz int32) *[256]int16 {
 	c := new(Chunk)
 	g := new(grids)
 	o.fillDensity(cx, cz, &cols, g)
-	o.fillBlocksAdj(cx, cz, g, newAquifer(o, cx, cz), c, nil, nil, nil)
+	o.fillBlocksAdj(cx, cz, g, newAquifer(o, cx, cz), c, &adjustments{shavers: o.cityAdjustments(cx, cz)})
 	h := new([256]int16)
 	for i := range h {
 		h[i] = MinY
@@ -913,8 +913,11 @@ func (o *Overworld) buryBoxes(cx, cz int32) []structure.Box {
 	return out
 }
 
-// buryAt is the bury density at (x, y, z): 1 - d/6 for each box within 6
-// blocks, d the whole distance to the box with y halved.
+// buryReach is how many blocks off a buried box still adds to the density; twice as many up and down.
+const buryReach = 6
+
+// buryAt is the bury density at (x, y, z): 1 - d/buryReach for each box within
+// buryReach blocks, d the whole distance to the box with y halved.
 func buryAt(bs []structure.Box, x, y, z int32) float32 {
 	var sum float32
 	for _, b := range bs {
@@ -922,11 +925,11 @@ func buryAt(bs []structure.Box, x, y, z int32) float32 {
 		dx := max(b.X0-x, x-b.X1, 0)
 		dz := max(b.Z0-z, z-b.Z1, 0)
 		dy := int32(float32(y-cy) * 0.5)
-		if dx > 6 || dz > 6 || dy > 6 || dy < -6 {
+		if dx > buryReach || dz > buryReach || dy > buryReach || dy < -buryReach {
 			continue
 		}
 		dist := float32(int32(math.Sqrt(float64(dy*dy + dx*dx + dz*dz))))
-		f := dist / 6
+		f := dist / buryReach
 		if f <= 1 {
 			sum = float32(sum + (1 - max(f, 0)))
 		}
