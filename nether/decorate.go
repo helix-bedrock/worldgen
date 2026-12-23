@@ -441,17 +441,16 @@ func (n *Nether) mushroomPatch(r *region, x, y, z int32, b uint32, mt *rand.MT) 
 	}
 }
 
-// holdsMushroom is the mushroom's rule for the block below: podzol,
-// mycelium and nylium always hold one; any other block must be solid (the
-// block's own solid flag, block_solid.json). In the Nether the cover test
-// BDS makes first always passes under the bedrock roof.
-// VERIFY: read from an older BDS (1.21.3); the 1.26.70 code was not found.
+// holdsMushroom is the mushroom's rule for the block below, the overworld's:
+// podzol, mycelium and nylium always hold one; any other block must hold what
+// stands at the centre of its top, as a fence does. The cover test BDS makes
+// first always passes under the bedrock roof.
 func (n *Nether) holdsMushroom(b uint32) bool {
 	switch b {
 	case n.deco.podzol, n.deco.mycelium, n.fungi.crimsonNylium, n.fungi.warpedNylium:
 		return true
 	}
-	return int(b) < len(n.blockSolid) && n.blockSolid[b]
+	return n.holdsOnTop(b)
 }
 
 // debris is BDS's NoSurfaceOreFeature with ancient debris:

@@ -22,7 +22,7 @@ func TestSupportRules(t *testing.T) {
 	for name, want := range map[string]bool{
 		"minecraft:netherrack": true, "minecraft:soul_sand": true, "minecraft:crimson_nylium": true,
 		"minecraft:mycelium": true, "minecraft:glowstone": true, "minecraft:lava": false,
-		"minecraft:nether_brick_fence": false, "minecraft:air": false,
+		"minecraft:nether_brick_fence": true, "minecraft:air": false,
 	} {
 		if g := n.holdsMushroom(def(name)); g != want {
 			t.Errorf("%s holds a mushroom: %v, want %v", name, g, want)
