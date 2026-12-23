@@ -151,7 +151,7 @@ func (o *Overworld) scatteredAt(cx, cz int32) uint8 {
 	}
 	// The test reads the biome at the preliminary surface (0 if there is
 	// none), the start at the same level (1 if there is none).
-	y := prelimSurface(o.column(cx*4, cz*4))
+	y := o.column(cx*4, cz*4).surface
 	test, start := y, y
 	if y == noSurface {
 		test, start = 0, 1
@@ -184,7 +184,9 @@ func (o *Overworld) filledMinHeight(cx, cz int32) int32 {
 	c := new(Chunk)
 	g := new(grids)
 	o.fillDensity(cx, cz, &cols, g)
-	o.fillBlocks(cx, cz, g, newAquifer(o, cx, cz), c)
+	aq := newAquifer(o, cx, cz)
+	defer aq.release()
+	o.fillBlocks(cx, cz, g, aq, c)
 	lowest := int32(MaxY)
 	for x := range 16 {
 		for z := range 16 {

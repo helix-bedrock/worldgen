@@ -878,7 +878,9 @@ func (o *Overworld) plainHeightMap(cx, cz int32) *[256]int16 {
 	c := new(Chunk)
 	g := new(grids)
 	o.fillDensity(cx, cz, &cols, g)
-	o.fillBlocksAdj(cx, cz, g, newAquifer(o, cx, cz), c, &adjustments{shavers: o.cityAdjustments(cx, cz)})
+	aq := newAquifer(o, cx, cz)
+	defer aq.release()
+	o.fillBlocksAdj(cx, cz, g, aq, c, &adjustments{shavers: o.cityAdjustments(cx, cz)})
 	h := new([256]int16)
 	for i := range h {
 		h[i] = MinY

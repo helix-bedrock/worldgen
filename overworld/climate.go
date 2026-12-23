@@ -42,6 +42,8 @@ type column struct {
 	erosion             float32
 	// Quantized temperature, humidity, continentalness, erosion, weirdness.
 	climate [5]int64
+	// surface is the preliminary surface level; see prelimSurface.
+	surface int32
 }
 
 // factorScale: BDS keeps density at 128x the vanilla Java scale (its final
@@ -49,9 +51,9 @@ type column struct {
 // the factor carries the 128.
 const factorScale = 128
 
-// column samples the climate at quarter coordinates (qx, qz), one per 4
-// blocks.
-func (o *Overworld) column(qx, qz int32) column {
+// sampleColumn works out the climate at quarter coordinates (qx, qz), one per 4
+// blocks. column keeps it.
+func (o *Overworld) sampleColumn(qx, qz int32) column {
 	c := &o.climate
 	x, z := float32(qx), float32(qz)
 	dx := c.shift.Sample(x, 0, z)
@@ -85,6 +87,7 @@ func (o *Overworld) column(qx, qz int32) column {
 			col.jag = n * j
 		}
 	}
+	col.surface = prelimSurface(col)
 	return col
 }
 

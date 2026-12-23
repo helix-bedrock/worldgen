@@ -369,7 +369,7 @@ func (o *Overworld) surface(chunkX, chunkZ int32, c *Chunk, mt *rand.MT) {
 	var floors [16]int32
 	for qx := range 4 {
 		for qz := range 4 {
-			y := prelimSurface(o.column(chunkX*4+int32(qx), chunkZ*4+int32(qz)))
+			y := o.column(chunkX*4+int32(qx), chunkZ*4+int32(qz)).surface
 			floors[qx*4+qz] = min(max(y-8, MinY), MaxY-1) - MinY
 		}
 	}

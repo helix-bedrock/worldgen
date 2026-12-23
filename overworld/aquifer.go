@@ -52,8 +52,7 @@ type aquiferCenter struct {
 	lava  bool
 }
 
-// aquifer is the per-chunk aquifer state: cached cell centres, cell fluids
-// and preliminary surface levels. It is not safe for concurrent use.
+// aquifer is the per-chunk aquifer state: cached cell centres and cell fluids. It is not safe for concurrent use.
 type aquifer struct {
 	o *Overworld
 	// grid holds the cells a chunk's own blocks sample, x and z from
@@ -64,7 +63,6 @@ type aquifer struct {
 	// groups caches, per 2x3x2 block of cells a sample searches, the cells
 	// and whether they all hold the same fluid.
 	groups [2 * aquiferCellsY * 2]aquiferGroup
-	prelim map[[2]int32]int32
 	// Results of the last sample.
 	level   int32
 	isLava  bool
@@ -141,20 +139,23 @@ const (
 )
 
 // newAquifer returns the aquifer state for chunk (chunkX, chunkZ).
+// Its release gives the memory back for the next one.
 func newAquifer(o *Overworld, chunkX, chunkZ int32) *aquifer {
-	return &aquifer{o: o, gridX: chunkX - 1, gridZ: chunkZ - 1,
-		cells: map[[3]int32]*aquiferCenter{}, prelim: map[[2]int32]int32{}}
+	a, _ := o.aquifers.Get().(*aquifer)
+	if a == nil {
+		a = &aquifer{cells: map[[3]int32]*aquiferCenter{}}
+	}
+	clear(a.cells)
+	*a = aquifer{o: o, gridX: chunkX - 1, gridZ: chunkZ - 1, cells: a.cells}
+	return a
 }
+
+// release lets the next newAquifer use a's memory: a must not be used after it.
+func (a *aquifer) release() { a.o.aquifers.Put(a) }
 
 // prelimAt is the preliminary surface level of quarter column (qx, qz).
 func (a *aquifer) prelimAt(qx, qz int32) int32 {
-	k := [2]int32{qx, qz}
-	if v, ok := a.prelim[k]; ok {
-		return v
-	}
-	v := prelimSurface(a.o.column(qx, qz))
-	a.prelim[k] = v
-	return v
+	return a.o.column(qx, qz).surface
 }
 
 func (a *aquifer) center(cx, cy, cz int32) *aquiferCenter {

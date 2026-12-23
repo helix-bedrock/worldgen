@@ -143,11 +143,15 @@ type Overworld struct {
 	// overlays pools featureWorld overlay arrays (about 500 KB each).
 	overlays sync.Pool
 
-	seed         int64
-	reg          *blocks.Registry
-	ids          blockIDs
-	shape        *terrain.Shape
-	climate      climate
+	seed    int64
+	reg     *blocks.Registry
+	ids     blockIDs
+	shape   *terrain.Shape
+	climate climate
+	// columns keeps what climate gives near the chunks at work.
+	columns *columnCache
+	// aquifers holds released *aquifer, for newAquifer.
+	aquifers     sync.Pool
 	blended      *noise.Blended
 	deepRand     rand.Positional
 	biomes       *biome.Tree
@@ -431,7 +435,7 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	lo, hi := rand.Seed128(seed)
 	seeded := rand.NewXoroshiro(lo, hi)
 	world := seeded.Fork()
-	o.climate = newClimate(world)
+	o.climate, o.columns = newClimate(world), new(columnCache)
 	o.caves = newCaveNoises(world)
 	o.ores = newOreNoises(world)
 	o.aquiferNoise = newAquiferNoises(world)
@@ -606,6 +610,7 @@ func (o *Overworld) GenerateChunk(chunkX, chunkZ int32, c *Chunk) {
 // each step with its name (Explain).
 func (o *Overworld) generateChunk(chunkX, chunkZ int32, c *Chunk, trace func(step string)) {
 	aq := o.bareTerrain(chunkX, chunkZ, c)
+	defer aq.release()
 	traceStep(trace, "terrain (noise, aquifers, ore veins)")
 	mt := rand.NewMT(rand.ChunkSeed(chunkX, chunkZ))
 	if !o.skip.BedrockFloor {
@@ -635,7 +640,7 @@ func (o *Overworld) generateChunk(chunkX, chunkZ int32, c *Chunk, trace func(ste
 }
 
 // bareTerrain fills c with the noise terrain of the chunk at (chunkX, chunkZ), before the bedrock
-// floor, the biome surface and the carvers, and returns the chunk's aquifers for those.
+// floor, the biome surface and the carvers, and returns the chunk's aquifers for those, to be released.
 func (o *Overworld) bareTerrain(chunkX, chunkZ int32, c *Chunk) *aquifer {
 	var cols [gridXZ * gridXZ]column
 	for i := range gridXZ {

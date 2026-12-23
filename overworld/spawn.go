@@ -94,7 +94,7 @@ func (o *Overworld) spawnScore(x, z int32) int64 {
 // spawnClimateMiss is how far the climate at block (x, z) is from the
 // nearest spawn target: the sum of squared distances outside each range.
 func (o *Overworld) spawnClimateMiss(x, z int32) int64 {
-	col := o.column(x>>2, z>>2)
+	col := o.sampleColumn(x>>2, z>>2)
 	// BDS passes the climate through float32 on the way to the search.
 	var p [6]int64
 	for i, q := range [...]int64{col.climate[0], col.climate[1], col.climate[2], col.climate[3], 0, col.climate[4]} {

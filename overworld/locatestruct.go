@@ -83,7 +83,7 @@ func (o *Overworld) LocateTagged(name, tag string, radius, x, z int32, skip func
 // startHasTag reports whether the biome in the middle of chunk (cx, cz) has the tag, at
 // the preliminary surface (y 1 where there is none).
 func (o *Overworld) startHasTag(cx, cz int32, tag string) bool {
-	y := prelimSurface(o.column(cx*4, cz*4))
+	y := o.sampleColumn(cx*4, cz*4).surface
 	if y == noSurface {
 		y = 1
 	}
@@ -103,7 +103,7 @@ func (o *Overworld) locateKind(name string) (locateKind, bool) {
 	case "minecraft:village":
 		return locateKind{o.place[skVillage].spacing, o.villagePick, func(cx, cz int32) (structure.Located, bool) {
 			l := centre(cx, cz)
-			l.Y = prelimSurface(o.column(cx*4, cz*4))
+			l.Y = o.sampleColumn(cx*4, cz*4).surface
 			return l, o.IsVillageChunk(cx, cz)
 		}, false}, true
 	case "minecraft:mansion":
