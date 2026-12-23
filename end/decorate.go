@@ -81,16 +81,48 @@ const (
 // gateway before it first ticks.
 var gatewayExit = [3]int32{100, 50, 0}
 
+// groundMap is one above the highest terrain block of each column of a
+// chunk, 0 for none, index z<<4 | x.
+type groundMap [16 * 16]int16
+
+// builtChunk is a chunk's terrain with its End city pieces, before the
+// decoration.
+type builtChunk struct {
+	Chunk
+	// ground is the terrain under the cities, nil in a chunk without one:
+	// there the blocks tell.
+	ground *groundMap
+}
+
+// build makes the built chunk (cx, cz) of its terrain t.
+func (e *End) build(cx, cz int32, t *builtChunk) {
+	if !e.cityReaches(cx, cz) {
+		return
+	}
+	t.ground = new(groundMap)
+	for i := range t.ground {
+		for y := Height - 1; y >= 0; y-- {
+			if uint32(t.Blocks[y<<8|i]) != e.ids.air {
+				t.ground[i] = int16(y + 1)
+				break
+			}
+		}
+	}
+	e.placeCities(cx, cz, &t.Chunk)
+}
+
 // region is the block view one origin's features read and write: the
-// undecorated terrain of the 3x3 chunks around it, plus its placements.
+// built chunks (terrain and End cities) of the 3x3 around it, plus its placements.
 // It loads the terrain the first time a feature reads or writes it.
 type region struct {
 	e         *End
 	ox, oz    int32
 	x0, z0    int32 // world coordinates of the north-west corner
 	loaded    bool
-	neighbour func(cx, cz int32) *Chunk
+	neighbour func(cx, cz int32) *builtChunk
 	blocks    [regionSize * regionSize * Height]uint16
+	// ground is the ground of each of the 3x3 chunks, as in builtChunk.
+	ground [9]*groundMap
 	// slots holds the placements in each of the 3x3 chunks, in order.
 	slots [9]writeList
 	be    []structure.BlockEntity
@@ -145,10 +177,18 @@ func (r *region) set(x, y, z int32, b uint32) {
 }
 
 // height is the column's height map: one above its highest block that
-// stops light, 0 for none. Chorus lets light through.
+// stops light, 0 for none. Chorus lets light through, and cities do not
+// count: BDS fixes the height map before it builds the structures.
 // VERIFY: BDS keeps the height map per chunk as blocks are set; only the
 // blocks the End places are sorted here.
 func (r *region) height(x, z int32) int32 {
+	if _, ok := r.index(x, 0, z); !ok {
+		return 0
+	}
+	r.load()
+	if h := r.ground[(x-r.x0)>>4*3+(z-r.z0)>>4]; h != nil {
+		return int32(h[z&15<<4|x&15])
+	}
 	for y := int32(Height - 1); y >= 0; y-- {
 		switch r.at(x, y, z) {
 		case r.e.ids.air, r.e.deco.chorusPlant, r.e.deco.chorusFlower:
@@ -160,7 +200,7 @@ func (r *region) height(x, z int32) int32 {
 }
 
 // reset prepares the region for origin (ox, oz) without loading it.
-func (r *region) reset(ox, oz int32, neighbour func(cx, cz int32) *Chunk) {
+func (r *region) reset(ox, oz int32, neighbour func(cx, cz int32) *builtChunk) {
 	r.ox, r.oz = ox, oz
 	r.x0, r.z0 = (ox-1)*16, (oz-1)*16
 	r.loaded = false
@@ -172,7 +212,7 @@ func (r *region) reset(ox, oz int32, neighbour func(cx, cz int32) *Chunk) {
 	}
 }
 
-// load fills the region from the undecorated terrain once. A chunk
+// load fills the region from the built chunks once. A chunk
 // neighbour cannot provide reads as air.
 func (r *region) load() {
 	if r.loaded {
@@ -183,6 +223,10 @@ func (r *region) load() {
 	for cx := range int32(3) {
 		for cz := range int32(3) {
 			c := r.neighbour(r.ox-1+cx, r.oz-1+cz)
+			r.ground[cx*3+cz] = nil
+			if c != nil {
+				r.ground[cx*3+cz] = c.ground
+			}
 			for y := range Height {
 				for z := range 16 {
 					row := (y*regionSize+int(cz)*16+z)*regionSize + int(cx)*16
@@ -705,9 +749,9 @@ func (e *End) gateway(r *region, x, y, z int32) {
 	}
 }
 
-// originWrites runs origin (ox, oz)'s decoration on the undecorated terrain
+// originWrites runs origin (ox, oz)'s decoration on the built chunks
 // neighbour provides.
-func (e *End) originWrites(ox, oz int32, neighbour func(cx, cz int32) *Chunk) *originWrites {
+func (e *End) originWrites(ox, oz int32, neighbour func(cx, cz int32) *builtChunk) *originWrites {
 	r, _ := e.regions.Get().(*region)
 	if r == nil {
 		r = &region{e: e}
@@ -719,16 +763,31 @@ func (e *End) originWrites(ox, oz int32, neighbour func(cx, cz int32) *Chunk) *o
 	return r.result()
 }
 
-// Decorate adds the decoration to c, the GenerateChunk output for chunk
-// (chunkX, chunkZ), then the End city pieces in it (BDS builds them after
-// the chorus), then the pillars' crystals. neighbour must return the
-// unchanged GenerateChunk output of any chunk within 2 chunks, the target's
-// own included (nil for one it cannot provide: it reads as air). Cache does the same with the
-// neighbours kept. It is safe to call from many goroutines if neighbour is.
+// Decorate finishes c, the GenerateChunk output for chunk (chunkX, chunkZ):
+// the End city pieces in it, then the decoration, which grows around the
+// cities of the neighbours too (BDS builds every structure of the 3x3 chunks
+// first), then the pillars' crystals. neighbour must return the unchanged
+// GenerateChunk output of any chunk within 2 chunks, the target's own
+// included (nil for one it cannot provide: it reads as air). Cache does the
+// same with the neighbours kept. It is safe to call from many goroutines if
+// neighbour is.
 func (e *End) Decorate(chunkX, chunkZ int32, c *Chunk, neighbour func(cx, cz int32) *Chunk) {
-	e.decorateWith(chunkX, chunkZ, c, func(ox, oz int32) *originWrites { return e.originWrites(ox, oz, neighbour) })
-	e.joinChorusChunk(c)
+	built := map[[2]int32]*builtChunk{}
+	around := func(cx, cz int32) *builtChunk {
+		pos := [2]int32{cx, cz}
+		b, ok := built[pos]
+		if !ok {
+			if n := neighbour(cx, cz); n != nil {
+				b = &builtChunk{Chunk: Chunk{Blocks: n.Blocks}}
+				e.build(cx, cz, b)
+			}
+			built[pos] = b
+		}
+		return b
+	}
 	e.placeCities(chunkX, chunkZ, c)
+	e.decorateWith(chunkX, chunkZ, c, func(ox, oz int32) *originWrites { return e.originWrites(ox, oz, around) })
+	e.joinChorusChunk(c)
 	e.placeCrystals(chunkX, chunkZ, c)
 	e.finishChunk(c)
 }
@@ -743,48 +802,49 @@ func (e *End) decorateWith(chunkX, chunkZ int32, c *Chunk, writes func(ox, oz in
 	}
 }
 
-// Cache keeps recently generated undecorated chunks and the placements of
+// Cache keeps recently built chunks (terrain and cities) and the placements of
 // recent origins, so each is made once instead of once per chunk that reads
 // it. It is safe for concurrent use.
 type Cache struct {
-	e       *End
-	terrain lru.LRU[*Chunk]
-	writes  lru.LRU[*originWrites]
+	e      *End
+	built  lru.LRU[*builtChunk]
+	writes lru.LRU[*originWrites]
 }
 
-// NewCache returns a cache holding at most size undecorated chunks and the
-// placements of at most size origins. Decorating a chunk reads the terrain
-// of the 5x5 chunks around it.
+// NewCache returns a cache holding at most size built chunks and the
+// placements of at most size origins. Decorating a chunk reads the 5x5 built
+// chunks around it.
 func NewCache(e *End, size int) *Cache {
 	size = max(size, 64)
-	return &Cache{e: e, terrain: lru.New[*Chunk](size), writes: lru.New[*originWrites](size)}
+	return &Cache{e: e, built: lru.New[*builtChunk](size), writes: lru.New[*originWrites](size)}
 }
 
-// Terrain returns the undecorated chunk at (chunkX, chunkZ). It is shared:
-// callers must not modify it.
-func (c *Cache) Terrain(chunkX, chunkZ int32) *Chunk {
-	return c.terrain.Get([2]int32{chunkX, chunkZ}, func() *Chunk {
-		ch := new(Chunk)
-		c.e.GenerateChunk(chunkX, chunkZ, ch)
-		return ch
+// at returns the built chunk (cx, cz). It is shared: callers must not modify
+// it.
+func (c *Cache) at(cx, cz int32) *builtChunk {
+	return c.built.Get([2]int32{cx, cz}, func() *builtChunk {
+		b := new(builtChunk)
+		c.e.GenerateChunk(cx, cz, &b.Chunk)
+		c.e.build(cx, cz, b)
+		return b
 	})
 }
 
-// Generate writes the finished chunk at (chunkX, chunkZ), terrain and
-// decoration, into out.
+// Generate writes the finished chunk at (chunkX, chunkZ), terrain, cities
+// and decoration, into out.
 func (c *Cache) Generate(chunkX, chunkZ int32, out *Chunk) {
-	t := c.Terrain(chunkX, chunkZ)
+	t := c.at(chunkX, chunkZ)
 	out.Blocks = t.Blocks
 	out.Biomes = t.Biomes
 	out.BlockEntities = out.BlockEntities[:0]
-	out.Entities = out.Entities[:0]
+	out.Entities = append(out.Entities[:0], t.Entities...)
 	for _, be := range t.BlockEntities {
 		be.Data = maps.Clone(be.Data)
 		out.BlockEntities = append(out.BlockEntities, be)
 	}
 	c.e.decorateWith(chunkX, chunkZ, out, func(ox, oz int32) *originWrites {
 		pos := [2]int32{ox, oz}
-		ow := c.writes.Get(pos, func() *originWrites { return c.e.originWrites(ox, oz, c.Terrain) })
+		ow := c.writes.Get(pos, func() *originWrites { return c.e.originWrites(ox, oz, c.at) })
 		// After the nine chunks they reach have taken them, they are
 		// dropped: a chunk made again later recomputes them.
 		if ow.uses.Add(1) == 9 {
@@ -793,7 +853,6 @@ func (c *Cache) Generate(chunkX, chunkZ int32, out *Chunk) {
 		return ow
 	})
 	c.e.joinChorusChunk(out)
-	c.e.placeCities(chunkX, chunkZ, out)
 	c.e.placeCrystals(chunkX, chunkZ, out)
 	c.e.finishChunk(out)
 }

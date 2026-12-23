@@ -136,7 +136,7 @@ func (e *End) Seed() int64 { return e.seed }
 // GenerateChunk fills c with the terrain of the chunk at (chunkX, chunkZ),
 // in BDS's order (TheEndGenerator loadChunk). The End's
 // surface builder only turns stone into end stone, and the terrain has no
-// stone, so it is left out. Decorate adds the rest, End cities included.
+// stone, so it is left out. Decorate adds the End cities and the rest.
 func (e *End) GenerateChunk(chunkX, chunkZ int32, c *Chunk) {
 	e.baseChunk(chunkX, chunkZ, c)
 }

@@ -1,6 +1,7 @@
 package end
 
 import (
+	"iter"
 	"slices"
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
@@ -56,24 +57,47 @@ func (e *End) placeCities(cx, cz int32, c *Chunk) {
 
 // placeCityPieces is placeCities without the block swaps.
 func (e *End) placeCityPieces(cx, cz int32, c *Chunk) {
-	box := structure.NewBox(cx*16, 0, cz*16, cx*16+15, Height-1, cz*16+15)
-	var r *rand.MT
-	for rx := structure.Region(cx-cityReach, citySpacing); rx <= structure.Region(cx+cityReach, citySpacing); rx++ {
-		for rz := structure.Region(cz-cityReach, citySpacing); rz <= structure.Region(cz+cityReach, citySpacing); rz++ {
-			sx, sz := e.cityPick(rx, rz)
-			if mathx.Abs(sx-cx) > cityReach || mathx.Abs(sz-cz) > cityReach {
-				continue
+	box := chunkBox(cx, cz)
+	r := rand.NewMT(populationSeed(e.seed, cx, cz))
+	for ct := range e.citiesNear(cx, cz) {
+		for _, p := range ct.pieces {
+			if p.box.Intersects(box) {
+				e.placeCityPiece(c, box, p, r)
 			}
-			ct := e.cityAt(sx, sz)
-			if ct == nil || !ct.box.Intersects(box) {
-				continue
+		}
+	}
+}
+
+// chunkBox is every block of chunk (cx, cz).
+func chunkBox(cx, cz int32) structure.Box {
+	return structure.NewBox(cx*16, 0, cz*16, cx*16+15, Height-1, cz*16+15)
+}
+
+// cityReaches reports whether a city piece lies in chunk (cx, cz).
+func (e *End) cityReaches(cx, cz int32) bool {
+	box := chunkBox(cx, cz)
+	for ct := range e.citiesNear(cx, cz) {
+		for i := range ct.pieces {
+			if ct.pieces[i].box.Intersects(box) {
+				return true
 			}
-			if r == nil {
-				r = rand.NewMT(populationSeed(e.seed, cx, cz))
-			}
-			for _, p := range ct.pieces {
-				if p.box.Intersects(box) {
-					e.placeCityPiece(c, box, p, r)
+		}
+	}
+	return false
+}
+
+// citiesNear yields the cities whose box meets chunk (cx, cz).
+func (e *End) citiesNear(cx, cz int32) iter.Seq[*city] {
+	return func(yield func(*city) bool) {
+		box := chunkBox(cx, cz)
+		for rx := structure.Region(cx-cityReach, citySpacing); rx <= structure.Region(cx+cityReach, citySpacing); rx++ {
+			for rz := structure.Region(cz-cityReach, citySpacing); rz <= structure.Region(cz+cityReach, citySpacing); rz++ {
+				sx, sz := e.cityPick(rx, rz)
+				if mathx.Abs(sx-cx) > cityReach || mathx.Abs(sz-cz) > cityReach {
+					continue
+				}
+				if ct := e.cityAt(sx, sz); ct != nil && ct.box.Intersects(box) && !yield(ct) {
+					return
 				}
 			}
 		}
