@@ -8,8 +8,9 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
-// TestTemplateFacing checks facing_direction of template blocks: a head
-// on the floor faces up, as in the ancient cities of BDS worlds.
+// TestTemplateFacing checks facing_direction of template blocks: a sideways
+// piston names its back and a head on the floor faces up, both as in the ancient
+// cities of BDS worlds. A piston that points up keeps its front (no BDS sample).
 func TestTemplateFacing(t *testing.T) {
 	reg, ids := testRegistry(t)
 	o, err := NewOverworld(1, reg, ids)
@@ -21,6 +22,9 @@ func TestTemplateFacing(t *testing.T) {
 		props map[string]string
 		want  int32
 	}{
+		{blockname.StickyPiston, map[string]string{"facing": "north"}, 3},
+		{blockname.StickyPiston, map[string]string{"facing": "south"}, 2},
+		{blockname.StickyPiston, map[string]string{"facing": "up"}, 1},
 		{blockname.SkeletonSkull, map[string]string{"rotation": "4"}, 1},
 	} {
 		cs, _, ok := o.st.ConvertJavaState(structure.TemplateState{Name: c.name, Props: c.props})

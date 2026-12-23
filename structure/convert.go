@@ -258,6 +258,16 @@ func isHead(name string) bool {
 	return strings.HasSuffix(name, "_skull") || strings.HasSuffix(name, "_head")
 }
 
+// namesBack reports whether the facing_direction of block name names the side it points
+// away from when it lies sideways.
+func namesBack(name string) bool {
+	switch name {
+	case blockname.EndRod, blockname.Piston, blockname.StickyPiston:
+		return true
+	}
+	return false
+}
+
 // facingUp is facing_direction for a block that stands on the floor.
 const facingUp int32 = 1
 
@@ -470,8 +480,8 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			}
 			setProp(props, statename.MinecraftFacingDirection, v)
 			if f, ok := javaFacing(v); ok {
-				// A sideways end rod names the side it points away from.
-				if target == "end_rod" && f >= 2 {
+				// A sideways end rod or piston names the side it points away from.
+				if namesBack(full) && f > facingUp {
 					f, _ = javaFacing(Opposite(v))
 				}
 				setProp(props, statename.FacingDirection, f)
