@@ -6,11 +6,10 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
-// msolid is the solid flag of a block's material (Material+5), which the
-// basalt features use to decide which way to search; solid is the block's
-// own flag (Block).
-// VERIFY: both come from the same name list (see loadFungi).
-func (n *Nether) msolid(b uint32) bool { return n.fungi.solid[b] }
+// msolid reports whether the material of b is solid, which the basalt features
+// use to decide which way to search; the ground they look for is a solid block
+// (blockSolid), which a fence is not.
+func (n *Nether) msolid(b uint32) bool { return n.materialSolid[b] }
 
 // deltaFeature is BDS's DeltaFeature. From the position it searches up (inside solid
 // blocks) or down (anywhere else) for an air block over ground that is not bedrock or
@@ -90,7 +89,7 @@ func (n *Nether) basaltColumns(r *region, x, y, z int32, mt *rand.MT) {
 		if y <= 0 || y >= Height {
 			return
 		}
-		if !n.msolid(r.at(x, y, z)) && n.fungi.solid[r.at(x, y-1, z)] {
+		if !n.msolid(r.at(x, y, z)) && n.blockSolid[r.at(x, y-1, z)] {
 			break
 		}
 		y--
@@ -136,7 +135,7 @@ func (n *Nether) columnCluster(r *region, cx, y0, cz, rad, left int32) {
 				continue
 			}
 			for y, budget := y0, k; y < Height && budget > 0; y, budget = y+step, budget-1 {
-				if !n.msolid(r.at(px, y, pz)) && n.fungi.solid[r.at(px, y-1, pz)] {
+				if !n.msolid(r.at(px, y, pz)) && n.blockSolid[r.at(px, y-1, pz)] {
 					if b := r.at(px, y-1, pz); b != n.deco.blackstone && !n.basaltStates[b] {
 						break
 					}

@@ -26,9 +26,8 @@ type fungusIDs struct {
 	netherWart, warpedWart      uint32
 	// dirt are the other blocks a fungus may grow on (BDS's list).
 	dirt []uint32
-	// solid is BDS's Block flag, replaceable its can-be-replaced
-	// test, by state.
-	solid, replaceable []bool
+	// replaceable is BDS's can-be-replaced test, by state.
+	replaceable []bool
 }
 
 // look is the state of block name with props.
@@ -101,27 +100,18 @@ func (n *Nether) loadFungi() error {
 			f.dirt = append(f.dirt, id)
 		}
 	}
-	// VERIFY: both flags are read from BDS per block; these name lists
-	// cover the blocks the Nether generates.
+	// VERIFY: the flag is read from BDS per block; this name list covers
+	// the blocks the Nether generates.
 	replaceable := map[string]bool{}
 	for _, name := range replaceableBlocks() {
 		replaceable[name] = true
 	}
-	nonSolid := map[string]bool{
-		blockname.CrimsonFungus: true, blockname.WarpedFungus: true, blockname.WeepingVines: true,
-		blockname.TwistingVines: true, blockname.BrownMushroom: true, blockname.RedMushroom: true,
-	}
-	for name := range replaceable {
-		nonSolid[name] = true
-	}
-	f.solid = make([]bool, n.reg.Len())
 	f.replaceable = make([]bool, n.reg.Len())
-	for i := range f.solid {
+	for i := range f.replaceable {
 		s, ok := n.reg.State(uint32(i))
 		if !ok {
 			continue
 		}
-		f.solid[i] = !nonSolid[s.Name]
 		f.replaceable[i] = replaceable[s.Name]
 	}
 	return nil
@@ -207,7 +197,7 @@ func (n *Nether) hugeFungus(r *region, x, y, z int32, mt *rand.MT, k *fungusKind
 			for dz := -R; dz <= R; dz++ {
 				px, py, pz := x+dx, y+yy, z+dz
 				b := r.at(px, py, pz)
-				if f.solid[b] || !f.replaceable[b] {
+				if n.blockSolid[b] || !f.replaceable[b] {
 					continue
 				}
 				edgeX, edgeZ, top := mathx.Abs(dx) == R, mathx.Abs(dz) == R, yy == height

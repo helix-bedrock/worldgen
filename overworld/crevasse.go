@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -90,9 +91,9 @@ func (o *Overworld) parseCrevasse(raw json.RawMessage) (placer, error) {
 	for i := range n {
 		s, _ := o.reg.State(uint32(i))
 		fl := flags[s.Name]
-		f.liquid[i] = fl.MaterialFlags&materialLiquid != 0
-		f.groundLike[i] = fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
-			fl.Properties&propertyCubeShaped != 0
+		f.liquid[i] = fl.MaterialFlags&blocks.MaterialLiquid != 0
+		f.groundLike[i] = fl.MaterialFlags&(blocks.MaterialNeverBuildable|blocks.MaterialBlocksMotion) == blocks.MaterialBlocksMotion &&
+			fl.Properties&blocks.PropertyCubeShaped != 0
 		f.ground[i] = f.groundLike[i] && crevasseGround[s.Name]
 		for _, tag := range o.reg.Tags(s.Name) {
 			// BDS's own tag has no namespace; some block lists add one.
@@ -426,12 +427,3 @@ func blockTypeFlags() (map[string]blocktable.TypeFlags, error) {
 	}
 	return flags, nil
 }
-
-// Bits of blocktable.TypeFlags, BDS's numbering.
-const (
-	propertyCubeShaped     = 1 << 18
-	materialNeverBuildable = 1 << 0
-	materialLiquid         = 1 << 1
-	materialBlocksMotion   = 1 << 2
-	materialSolid          = 1 << 4
-)

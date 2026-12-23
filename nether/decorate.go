@@ -631,8 +631,9 @@ func (c *Cache) origin(ox, oz int32) *originWrites {
 }
 
 // loadSupport reads, for every state, the faces that hold a block attached
-// at their centre (helix-data's support table) and the block's own solid
-// flag (helix-data's block_solid table), both from BDS.
+// at their centre (helix-data's support table), the block's own solid flag
+// (helix-data's block_solid table) and its material's (the block type flags), all
+// from BDS.
 func (n *Nether) loadSupport() error {
 	rules, err := blocktable.SupportRules()
 	if err != nil {
@@ -647,10 +648,16 @@ func (n *Nether) loadSupport() error {
 	for _, name := range names {
 		solid[name] = true
 	}
+	flags, err := blocktable.AllTypeFlags()
+	if err != nil {
+		return fmt.Errorf("worldgen: read block type flags: %w", err)
+	}
 	n.blockSolid = make([]bool, n.reg.Len())
+	n.materialSolid = make([]bool, n.reg.Len())
 	for i := range n.blockSolid {
 		s, _ := n.reg.State(uint32(i))
 		n.blockSolid[i] = solid[s.Name]
+		n.materialSolid[i] = flags[s.Name].MaterialFlags&blocks.MaterialSolid != 0
 	}
 	return nil
 }

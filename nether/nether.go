@@ -71,7 +71,9 @@ type Nether struct {
 	basaltStates []bool  // by state: any basalt
 	support      []uint8 // by state: the faces that hold a block (blocks.Support)
 	blockSolid   []bool  // by state: the block's own solid flag
-	regions      sync.Pool
+	// materialSolid is by state: the solid flag of the material.
+	materialSolid []bool
+	regions       sync.Pool
 
 	crimson, warped fungusKind
 	fungi           fungusIDs

@@ -278,17 +278,17 @@ func (o *Overworld) loadWaterPlantRules() error {
 			o.waterPlant[i] |= holdsPickle
 		}
 		fl := flags[s.Name]
-		if fl.MaterialFlags&materialSolid != 0 {
+		if fl.MaterialFlags&blocks.MaterialSolid != 0 {
 			o.waterPlant[i] |= solidFlag
 		}
-		if fl.MaterialFlags&(materialBlocksMotion|materialLiquid) == materialBlocksMotion && !o.hasBlockTag(uint32(i), "leaves") {
+		if fl.MaterialFlags&(blocks.MaterialBlocksMotion|blocks.MaterialLiquid) == blocks.MaterialBlocksMotion && !o.hasBlockTag(uint32(i), "leaves") {
 			o.waterPlant[i] |= motionFlag
 		}
-		if fl.MaterialFlags&materialBlocksMotion != 0 && fl.Properties&propertyCubeShaped != 0 {
+		if fl.MaterialFlags&blocks.MaterialBlocksMotion != 0 && fl.Properties&blocks.PropertyCubeShaped != 0 {
 			o.waterPlant[i] |= holdsVine
 		}
-		cube := fl.MaterialFlags&(materialNeverBuildable|materialBlocksMotion) == materialBlocksMotion &&
-			fl.Properties&propertyCubeShaped != 0
+		cube := fl.MaterialFlags&(blocks.MaterialNeverBuildable|blocks.MaterialBlocksMotion) == blocks.MaterialBlocksMotion &&
+			fl.Properties&blocks.PropertyCubeShaped != 0
 		if cube {
 			o.waterPlant[i] |= solidBlocking
 		}
