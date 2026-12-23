@@ -261,8 +261,6 @@ func (s *portalSim) put(x, y, z int32, id uint32, water bool, be map[string]any)
 	s.set[[3]int32{x, y, z}] = PortalBlock{x, y, z, id, water, be}
 }
 
-func (s *portalSim) isLava(b uint32) bool { return b == s.l.lava || b == s.l.flowingLava }
-
 func (s *portalSim) leaves(b uint32) bool { return s.w.Leaves != nil && s.w.Leaves(b) }
 
 // height is one above the top solid block of a column, or of water when
@@ -574,7 +572,7 @@ func (l *Lib) agePortal(s *portalSim, r *rand.MT, bb Box, ids portalIDs, moss fl
 					if r.Float() < cryingChance {
 						s.place(x, y, z, ids.crying)
 					}
-				case s.isLava(b):
+				case s.l.IsLava(b):
 					switch {
 					case ocean:
 						s.place(x, y, z, ids.magma)
@@ -587,7 +585,7 @@ func (l *Lib) agePortal(s *portalSim, r *rand.MT, bb Box, ids portalIDs, moss fl
 					if r.Float() < goldVanish {
 						id := l.air
 						for _, n := range [5][3]int32{{x - 1, y, z}, {x + 1, y, z}, {x, y, z - 1}, {x, y, z + 1}, {x, y + 1, z}} {
-							if s.isLava(s.get(n[0], n[1], n[2])) {
+							if s.l.IsLava(s.get(n[0], n[1], n[2])) {
 								id = ids.lava
 								break
 							}

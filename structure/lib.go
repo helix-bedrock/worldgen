@@ -29,13 +29,13 @@ type BlockEntity struct {
 // Lib holds what structure templates need for one world: the block list
 // and seed, and the templates prepared so far.
 type Lib struct {
-	reg                        *blocks.Registry
-	seed                       int64
-	names                      []string
-	air, water, flowingWater   uint32
-	bedrock, lava, flowingLava uint32
-	holdsLiquid                map[string]bool
-	templates                  sync.Map
+	reg           *blocks.Registry
+	seed          int64
+	names         []string
+	air, water    uint32
+	bedrock, lava uint32
+	holdsLiquid   map[string]bool
+	templates     sync.Map
 	// popA and popB are the population seed's chunk multipliers.
 	popA, popB uint32
 	// packs are behaviour packs whose structures folder replaces vanilla
@@ -85,10 +85,8 @@ func NewLib(seed int64, reg *blocks.Registry) (*Lib, error) {
 	}
 	l.air, _ = reg.Default(blockname.Air)
 	l.water, _ = reg.Default(blockname.Water)
-	l.flowingWater, _ = reg.Default(blockname.FlowingWater)
 	l.bedrock, _ = reg.Default(blockname.Bedrock)
 	l.lava, _ = reg.Default(blockname.Lava)
-	l.flowingLava, _ = reg.Default(blockname.FlowingLava)
 	m := rand.NewMT(uint32(seed))
 	l.popA = m.Uint32()>>1 | 1
 	l.popB = m.Uint32()>>1 | 1
@@ -113,8 +111,24 @@ func (l *Lib) BlockName(id uint32) string {
 	return ""
 }
 
-// IsWater reports whether a block is water, still or flowing.
-func (l *Lib) IsWater(b uint32) bool { return b == l.water || b == l.flowingWater }
+// IsWater reports whether a block is water, still or flowing, of any depth.
+func (l *Lib) IsWater(b uint32) bool {
+	return b == l.water || l.isLiquid(b, blockname.Water, blockname.FlowingWater)
+}
+
+// IsLava reports whether a block is lava, still or flowing, of any depth.
+func (l *Lib) IsLava(b uint32) bool {
+	return b == l.lava || l.isLiquid(b, blockname.Lava, blockname.FlowingLava)
+}
+
+// isLiquid reports whether a block is a liquid's still or flowing block.
+func (l *Lib) isLiquid(b uint32, still, flowing string) bool {
+	if b == l.air {
+		return false
+	}
+	name := l.BlockName(b)
+	return name == still || name == flowing
+}
 
 // HoldsWater reports whether a block keeps the water it is placed in: BDS's
 // can-contain-liquid flag (Block bit 0), from blocks.json (liquid_holders).
