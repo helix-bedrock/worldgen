@@ -322,11 +322,12 @@ func (n *Nether) decorate(r *region, ox, oz int32) {
 	// The random starts over for the biomes' feature rules and the
 	// ancient debris.
 	mt.Seed(populationSeed(n.seed, ox, oz))
-	// One draw happens between the reseed and the debris: matching BDS's
-	// debris positions needs exactly one (113 of 120 hit with it, 3 without).
-	// VERIFY: which call in the rule passes makes it.
-	mt.Uint32()
 	n.runRules(r, ox, oz, r.biome, mt)
+	// One draw happens between the rules, whose math.random iterations read
+	// this random from its start, and the debris: matching BDS's debris
+	// positions needs exactly one (113 of 120 hit with it, 3 without).
+	// VERIFY: which call makes it.
+	mt.Uint32()
 	for range 2 {
 		x, y, z := d.pos(0, 16, 8)
 		n.debris(r, x, y, z, 0, 4, mt)
