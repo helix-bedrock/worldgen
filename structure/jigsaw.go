@@ -886,6 +886,14 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 // PositionSeed gives.
 func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z int32) int32, lootRand *rand.Xoroshiro) {
 	t := p.Template.Template
+	// top is the highest template layer placed. A built-in element leaves out the
+	// last layer of a Bedrock template: the block at the height of a bastion mob's
+	// third air block stays.
+	// VERIFY: measured on the bastions' mob pieces only, the one use of it.
+	top := t.Size[1] - 1
+	if t.Bedrock && p.Element.Legacy {
+		top--
+	}
 	rot := p.Rotation
 	conv := l.TemplateStates(p.Template, rot)
 	corners := l.StairCorners(p.Template, rot)
@@ -903,6 +911,9 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 	}
 	minY, maxY := w.Bounds()
 	for bi, b := range t.Blocks {
+		if b.Pos[1] > top {
+			continue
+		}
 		rp := RotatePos(b.Pos, rot)
 		x, z := rp[0]+p.Pos[0], rp[2]+p.Pos[2]
 		y := rp[1] + p.Pos[1]
