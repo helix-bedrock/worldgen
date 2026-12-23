@@ -60,6 +60,8 @@ type Chunk struct {
 	// (near a cell edge, and the top layer of the lava sea), so they flow
 	// once the world runs. A server runs them in its own block ticks.
 	Ticks []Tick
+	// raised holds the ground under what the surface builders heaped up.
+	raised *raisedGround
 }
 
 // Tick is a block tick generation left pending: the block at X, Y, Z, as
@@ -643,6 +645,7 @@ func (o *Overworld) bareTerrain(chunkX, chunkZ int32, c *Chunk) *aquifer {
 	c.BlockEntities = c.BlockEntities[:0]
 	c.Entities = c.Entities[:0]
 	c.Ticks = c.Ticks[:0]
+	c.raised = nil
 	g := new(grids)
 	o.fillDensity(chunkX, chunkZ, &cols, g)
 	aq := newAquifer(o, chunkX, chunkZ)

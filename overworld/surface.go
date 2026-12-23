@@ -386,10 +386,28 @@ func (o *Overworld) surface(chunkX, chunkZ int32, c *Chunk, mt *rand.MT) {
 			b := uint32(c.Biomes[int(min(hm, Height-1))<<8|z<<4|x])
 			if int(b) < len(o.surfaces) && o.surfaces[b] != nil {
 				o.buildSurface(c, mt, &col, o.surfaces[b])
+				if o.surfaces[b].raises() && c.columnTop(x, z, o.ids.air) > top {
+					if c.raised == nil {
+						c.raised = new(raisedGround)
+					}
+					c.raised[z<<4|x] = int16(hm)
+				}
 			}
 		}
 	}
 	o.subsurface(c, x0, z0, &floors)
+}
+
+// raisedGround is, by column (z<<4 | x), the height as a local index the
+// ground had before a surface builder raised it (badlands spikes, icebergs),
+// or 0 where none did. BDS lays a village's streets at that height, inside the
+// spike.
+type raisedGround [16 * 16]int16
+
+// raises reports whether the biome's surface builder may build above the
+// ground.
+func (b *biomeSurface) raises() bool {
+	return b.kind == builderFrozenOcean || b.kind == builderMesa && b.pillars
 }
 
 // surfaceNoiseY is the y BDS passes for a column's adjustment noise and
