@@ -200,7 +200,9 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 	for i := fillHeight << 8; i < len(c.Blocks); i++ {
 		c.Blocks[i] = uint16(o.ids.air)
 	}
-	adjusted := adj != nil || beards != nil || bury != nil || enc != nil
+	shaped := adj != nil || beards != nil || bury != nil
+	adjusted := shaped || enc != nil
+	var buf encapsulation
 	for i := range gridXZ - 1 {
 		for k := range gridXZ - 1 {
 			cells := gridY - 1
@@ -209,7 +211,9 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 				o.clearCells(c, i, k, cells)
 			}
 			for j := range cells {
-				if !adjusted && o.solidCell(g, i, j, k) {
+				x0, y0, z0 := chunkX*16+int32(i*cellXZ), int32(MinY+j*cellY), chunkZ*16+int32(k*cellXZ)
+				enc := enc.within(structure.NewBox(x0, y0, z0, x0+cellXZ-1, y0+cellY-1, z0+cellXZ-1), &buf)
+				if !shaped && enc == nil && o.solidCell(g, i, j, k) {
 					o.fillSolidCell(c, chunkX, chunkZ, i, j, k)
 					continue
 				}
@@ -248,7 +252,7 @@ const (
 // solidCell reports whether every block of cell (i, j, k) is known from its corners to be plain
 // stone or deepslate: the density is above 0 at all of them, no noodle cave reaches in, and the
 // veininess is too low for a vein. The values of its blocks lie between those of the corners.
-// Only for chunks no structure adjusts.
+// Only for cells no structure adjusts.
 func (o *Overworld) solidCell(g *grids, i, j, k int) bool {
 	lo, _ := g.density.bounds(i, j, k)
 	if !(lo > cornerSlack) {

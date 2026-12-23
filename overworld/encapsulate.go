@@ -87,6 +87,51 @@ func (o *Overworld) encapsulations(cx, cz int32) *encapsulation {
 	return &e
 }
 
+// encapsulationReach is how many blocks off a piece or junction still adds to the density: half
+// the width of the falloff table and of the beard kernel.
+const encapsulationReach = 12
+
+// within narrows e to what adds to the density of a block in area, in the same order, using
+// buf's memory; nil when that is nothing. The sum over what is left is the same: all that is
+// left out adds 0 there.
+func (e *encapsulation) within(area structure.Box, buf *encapsulation) *encapsulation {
+	if e == nil {
+		return nil
+	}
+	const r = encapsulationReach
+	near := structure.NewBox(area.X0-r, area.Y0-r, area.Z0-r, area.X1+r, area.Y1+r, area.Z1+r)
+	*buf = encapsulation{boxes: buf.boxes[:0], beards: buf.beards[:0], buried: buf.buried[:0], junctions: buf.junctions[:0]}
+	for _, b := range e.boxes {
+		if b.Intersects(near) {
+			buf.boxes = append(buf.boxes, b)
+		}
+	}
+	for _, b := range e.beards {
+		if b.onGround().Intersects(near) {
+			buf.beards = append(buf.beards, b)
+		}
+	}
+	for _, b := range e.buried {
+		if b.onGround().Intersects(near) {
+			buf.buried = append(buf.buried, b)
+		}
+	}
+	for _, j := range e.junctions {
+		if near.Contains(j) {
+			buf.junctions = append(buf.junctions, j)
+		}
+	}
+	if len(buf.boxes)+len(buf.beards)+len(buf.buried)+len(buf.junctions) == 0 {
+		return nil
+	}
+	return buf
+}
+
+// onGround is the footprint of b at its ground height.
+func (b beardBox) onGround() structure.Box {
+	return structure.NewBox(b.x0, b.ground, b.z0, b.x1, b.ground, b.z1)
+}
+
 // groundBox is the footprint of p with its ground height.
 func groundBox(p *structure.Piece) beardBox {
 	return beardBox{x0: p.BB.X0, z0: p.BB.Z0, x1: p.BB.X1, z1: p.BB.Z1, ground: p.BB.Y0 + p.Ground}
