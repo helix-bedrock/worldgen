@@ -271,6 +271,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 		return err
 	}
 	o.waterPlant = make([]uint8, o.reg.Len())
+	o.typeProperties = make([]uint32, o.reg.Len())
 	for i := range o.waterPlant {
 		s, _ := o.reg.State(uint32(i))
 		top := faces[i]&(1<<blocks.FaceUp) != 0
@@ -278,6 +279,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 			o.waterPlant[i] |= holdsPickle
 		}
 		fl := flags[s.Name]
+		o.typeProperties[i] = uint32(fl.Properties) //nolint:gosec // the bits read here are all low ones
 		if fl.MaterialFlags&blocks.MaterialSolid != 0 {
 			o.waterPlant[i] |= solidFlag
 		}
@@ -300,7 +302,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 		if top {
 			o.waterPlant[i] |= holdsSeagrass
 		}
-		slab := strings.HasSuffix(s.Name, "_slab") && !strings.Contains(s.Name, "double_") && s.Props[statename.VerticalHalf] == statename.ValueTop
+		slab := fl.Properties&blocks.PropertyHalfSlab != 0 && s.Props[statename.VerticalHalf] == statename.ValueTop
 		if cube || slab {
 			o.waterPlant[i] |= holdsKelp
 		}

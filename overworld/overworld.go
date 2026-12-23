@@ -187,6 +187,9 @@ type Overworld struct {
 	// waterPlant holds, by state, the holds* bits: which water plants may
 	// stand on it.
 	waterPlant []uint8
+	// typeProperties holds, by state, the property bits of its block type
+	// (blocks.Property...).
+	typeProperties []uint32
 	// support holds, by state, a bit per face (1<<face, faceDown first) that
 	// holds a block at its centre.
 	support []uint8

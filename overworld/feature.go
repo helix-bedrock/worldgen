@@ -12,6 +12,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -986,16 +987,17 @@ func (w *featureWorld) sunlitHeight(x, z int32) int32 {
 			// the same pass laid, not on top of it).
 			b = c.at(int(y-MinY)<<8 | int(z&15)<<4 | int(x&15))
 		}
-		if n := w.o.blockName(b); (w.o.reg.LightDampening(b) != 0 && !strings.HasSuffix(n, "leaves")) || isHalfSlab(n) {
+		if (w.o.reg.LightDampening(b) != 0 && !w.o.hasProperty(b, blocks.PropertyLeaves)) || w.o.hasProperty(b, blocks.PropertyHalfSlab) {
 			return y + 1
 		}
 	}
 	return MinY
 }
 
-// isHalfSlab reports whether name is a single slab block.
-func isHalfSlab(name string) bool {
-	return strings.HasSuffix(name, "_slab") && !strings.Contains(name, "double_")
+// hasProperty reports whether a state's block type has one of the property bits
+// (blocks.Property...).
+func (o *Overworld) hasProperty(b uint32, bits uint32) bool {
+	return int(b) < len(o.typeProperties) && o.typeProperties[b]&bits != 0
 }
 
 // aboveTopSolid is query.above_top_solid: the y above the highest block of

@@ -1,7 +1,7 @@
 package overworld
 
 import (
-	"strings"
+	"github.com/helix-bedrock/worldgen/blocks"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -129,11 +129,11 @@ func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 		return false
 	}
 	switch {
-	case strings.HasSuffix(name, "_fence"), strings.HasSuffix(name, "fence_gate"), strings.HasSuffix(name, "_wall"):
+	case o.hasProperty(b, blocks.PropertyFence|blocks.PropertyFenceGate):
 		return false
-	case strings.HasSuffix(name, "_stairs"):
+	case o.hasProperty(b, blocks.PropertyStairs):
 		return o.stateTrue(b, statename.UpsideDownBit)
-	case strings.HasSuffix(name, "_slab") && !strings.Contains(name, "double_"):
+	case o.hasProperty(b, blocks.PropertyHalfSlab):
 		st, ok := o.reg.State(b)
 		return ok && st.Props[statename.VerticalHalf] == statename.ValueTop
 	}

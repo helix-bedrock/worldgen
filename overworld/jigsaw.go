@@ -3,6 +3,7 @@ package overworld
 import (
 	"strings"
 
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -694,7 +695,7 @@ func (o *Overworld) foundationFill(w *featureWorld, p *structure.Piece, cx, cz i
 	for x := x0; x <= x1; x++ {
 		for z := z0; z <= z1; z++ {
 			b, ok := w.block(x, y, z)
-			if !ok || b == o.ids.air || strings.Contains(o.blockName(b), "leaves") {
+			if !ok || b == o.ids.air || o.hasProperty(b, blocks.PropertyLeaves) {
 				continue
 			}
 			sup := o.supportBlock(w.biome(x, y, z))

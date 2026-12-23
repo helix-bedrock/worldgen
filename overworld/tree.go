@@ -3,8 +3,8 @@ package overworld
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	"github.com/helix-bedrock/worldgen/biome"
@@ -904,7 +904,7 @@ func (t *treeFeature) leafSpot(w *featureWorld, b uint32) bool {
 	}
 	// Leaves (material 7) too: where two canopies overlap, the later tree's
 	// leaves replace the earlier one's, as in BDS worlds.
-	return strings.HasSuffix(n, "_leaves") || n == blockname.AzaleaLeavesFlowered
+	return w.o.hasProperty(b, blocks.PropertyLeaves)
 }
 
 func (t *treeFeature) leaves(w *featureWorld, x, y, z int32, r *rand.MT) bool {
