@@ -214,6 +214,17 @@ type RuinedPortal struct {
 	Blocks map[[2]int32][]PortalBlock
 }
 
+// BlockAt is the block the portal leaves at (x, y, z), or other where it leaves none.
+func (p *RuinedPortal) BlockAt(x, y, z int32, other uint32) uint32 {
+	bs := p.Blocks[[2]int32{x >> 4, z >> 4}]
+	for i := len(bs) - 1; i >= 0; i-- {
+		if b := &bs[i]; b.X == x && b.Y == y && b.Z == z {
+			return b.ID
+		}
+	}
+	return other
+}
+
 // PortalBlock is one block a ruined portal leaves in the world.
 type PortalBlock struct {
 	X, Y, Z int32

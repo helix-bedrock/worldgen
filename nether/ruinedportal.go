@@ -41,7 +41,14 @@ func (n *Nether) placePortals(cx, cz int32, c *Chunk) {
 				c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: b.X, Y: b.Y, Z: b.Z, Data: b.Data, LootTable: structure.LootTableOf(b.Data)})
 			}
 		}
-		n.stairs.Join(p.Box.Intersection(box), at, set)
+		// A portal is built whole from its start chunk, so a stair on the border of
+		// this one sees the portal's blocks past it.
+		n.stairs.Join(p.Box.Intersection(box), func(x, y, z int32) uint32 {
+			if b := at(x, y, z); b != structure.NoBlock {
+				return b
+			}
+			return p.BlockAt(x, y, z, n.ids.air)
+		}, set)
 	})
 }
 
