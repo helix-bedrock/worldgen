@@ -142,3 +142,19 @@ func BenchmarkDecorate(b *testing.B) {
 		o.Decorate(0, 0, &c, cache.Get)
 	}
 }
+
+// BenchmarkFillBiomes gives the blocks of chunks far apart their biomes.
+func BenchmarkFillBiomes(b *testing.B) {
+	reg, ids := testRegistry(b)
+	o, err := NewOverworld(1234, reg, ids)
+	if err != nil {
+		b.Fatal(err)
+	}
+	c := new(Chunk)
+	b.ReportAllocs()
+	i := int32(0)
+	for b.Loop() {
+		i++
+		o.fillBiomes(i%512*7, i/512*7, c)
+	}
+}

@@ -128,26 +128,63 @@ func (o *Overworld) fillBiomes(chunkX, chunkZ int32, c *Chunk) {
 			}
 		}
 	}
-	for y := range int32(Height) {
-		wy := MinY + y
-		ky := (wy >> 3) - (y0 >> 3)
-		fy := float32(wy&7) * 0.125
-		for z := range int32(16) {
-			wz := chunkZ*16 + z
-			kz := (wz >> 3) - (z0 >> 3)
-			fz := float32(wz&7) * 0.125
-			for x := range int32(16) {
-				wx := chunkX*16 + x
-				kx := (wx >> 3) - (x0 >> 3)
-				fx := float32(wx&7) * 0.125
-				base := (kx*zoomXZ+kz)*zoomY + ky
-				if uniform(&grid, base) {
-					// All 8 corners agree, so the nearest one does too (BDS
-					// skips these cells the same way).
-					c.Biomes[y<<8|z<<4|x] = grid[base]
-					continue
+	// The chunk is 2 cells of 8 blocks wide each way, one grid point in from the grid's edge.
+	for i := range int32(2) {
+		for j := range int32(2) {
+			for k := range int32(Height / 8) {
+				base := ((i+1)*zoomXZ+j+1)*zoomY + k + 1
+				fillZoomCell(&grid, &offs, base, c.Biomes[k<<11|j<<7|i<<3:])
+			}
+		}
+	}
+}
+
+// fillZoomCell writes the biomes of the 8x8x8 blocks of the cell at base to dst, a chunk's
+// biomes from the cell's first block on.
+func fillZoomCell(grid *[zoomXZ * zoomXZ * zoomY]uint16, offs *[zoomXZ * zoomXZ * zoomY][3]float32, base int32, dst []uint16) {
+	if uniform(grid, base) {
+		// All 8 corners agree, so the nearest one does too (BDS
+		// skips these cells the same way).
+		b := grid[base]
+		for y := range 8 {
+			for z := range 8 {
+				row := dst[y<<8|z<<4:][:8]
+				for x := range row {
+					row[x] = b
 				}
-				c.Biomes[y<<8|z<<4|x] = grid[zoomNearest(&offs, base, fx, fy, fz)]
+			}
+		}
+		return
+	}
+	// sq is the squared distance to each moved corner along x, y and z, for the 8 places of a
+	// block in the cell.
+	var (
+		biomes [8]uint16
+		sq     [8][3][8]float32
+	)
+	for n, cr := range zoomCorners() {
+		biomes[n] = grid[base+cr.step]
+		o := &offs[base+cr.step]
+		for axis, d := range [3]float32{cr.dx, cr.dy, cr.dz} {
+			for at := range 8 {
+				v := float32(o[axis] + float32(float32(at)*0.125+d))
+				sq[n][axis][at] = float32(v * v)
+			}
+		}
+	}
+	for y := range 8 {
+		for z := range 8 {
+			row := dst[y<<8|z<<4:][:8]
+			for x := range row {
+				// The nearest corner; a tie keeps the one tried first.
+				best, bestD := 0, float32(math.MaxFloat32)
+				for n := range sq {
+					s := &sq[n]
+					if d := float32(s[2][z] + float32(s[0][x]+s[1][y])); bestD > d {
+						best, bestD = n, d
+					}
+				}
+				row[x] = biomes[best]
 			}
 		}
 	}
@@ -179,28 +216,4 @@ func uniform(grid *[zoomXZ * zoomXZ * zoomY]uint16, base int32) bool {
 		}
 	}
 	return true
-}
-
-// zoomNearest returns the grid index of the moved corner nearest to the
-// block; a tie keeps the corner tried first.
-func zoomNearest(offs *[zoomXZ * zoomXZ * zoomY][3]float32, base int32, fx, fy, fz float32) int32 {
-	best, bestD := base, float32(math.MaxFloat32)
-	for i, cr := range zoomCorners() {
-		n := base + cr.step
-		o := &offs[n]
-		x := float32(o[0] + float32(fx+cr.dx))
-		y := float32(o[1] + float32(fy+cr.dy))
-		z := float32(o[2] + float32(fz+cr.dz))
-		d := float32(float32(z*z) + float32(float32(x*x)+float32(y*y)))
-		if i == 0 {
-			if d < bestD {
-				bestD = d
-			}
-			continue
-		}
-		if bestD > d {
-			best, bestD = n, d
-		}
-	}
-	return best
 }
