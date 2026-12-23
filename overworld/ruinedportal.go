@@ -26,13 +26,14 @@ func (o *Overworld) isPortalChunk(cx, cz int32) bool {
 }
 
 // portalsReach calls f for each portal start whose blocks may reach chunk
-// (cx, cz): the box is within 16 blocks of the start chunk's corner and
-// the netherrack spreads 14 past its middle.
+// (cx, cz).
 func (o *Overworld) portalsReach(cx, cz int32, f func(sx, sz int32)) {
-	for rx := structure.Region(cx-2, o.place[skRuinedPortal].spacing); rx <= structure.Region(cx+2, o.place[skRuinedPortal].spacing); rx++ {
-		for rz := structure.Region(cz-2, o.place[skRuinedPortal].spacing); rz <= structure.Region(cz+2, o.place[skRuinedPortal].spacing); rz++ {
+	const reach = structure.PortalReach
+	spacing := o.place[skRuinedPortal].spacing
+	for rx := structure.Region(cx-reach, spacing); rx <= structure.Region(cx+reach, spacing); rx++ {
+		for rz := structure.Region(cz-reach, spacing); rz <= structure.Region(cz+reach, spacing); rz++ {
 			sx, sz := o.portalPick(rx, rz)
-			if sx >= cx-2 && sx <= cx+2 && sz >= cz-2 && sz <= cz+2 {
+			if sx >= cx-reach && sx <= cx+reach && sz >= cz-reach && sz <= cz+reach {
 				f(sx, sz)
 			}
 		}

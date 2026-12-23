@@ -47,6 +47,12 @@ import (
 // version; it is assumed to run. A final pass that refreshes
 // blocks with the minecraft:corner state is not done.
 
+// PortalReach is how many chunks around its start chunk a ruined portal can
+// read and write: BDS decorates a chunk with only its direct neighbours at
+// hand. The netherrack spread of a large portal goes further, and what lies
+// there is lost.
+const PortalReach = 1
+
 // Ruined portal placement: linear spread. The Nether uses
 // the same salt on a smaller grid.
 const (
@@ -241,10 +247,18 @@ type portalSim struct {
 	l   *Lib
 	w   *PortalWorld
 	set map[[3]int32]PortalBlock
+	// cx, cz is the start chunk.
+	cx, cz int32
+}
+
+// inReach reports whether the chunk of column (x, z) is one the portal can
+// read and write.
+func (s *portalSim) inReach(x, z int32) bool {
+	return mathx.Abs(x>>4-s.cx) <= PortalReach && mathx.Abs(z>>4-s.cz) <= PortalReach
 }
 
 func (s *portalSim) get(x, y, z int32) uint32 {
-	if y < s.w.MinY || y >= s.w.MaxY {
+	if y < s.w.MinY || y >= s.w.MaxY || !s.inReach(x, z) {
 		return s.l.air
 	}
 	if b, ok := s.set[[3]int32{x, y, z}]; ok {
@@ -255,7 +269,7 @@ func (s *portalSim) get(x, y, z int32) uint32 {
 
 // put is setBlock; the bottom bedrock is never replaced.
 func (s *portalSim) put(x, y, z int32, id uint32, water bool, be map[string]any) {
-	if y < s.w.MinY || y >= s.w.MaxY || (y < s.w.MinY+bedrockLayers && s.get(x, y, z) == s.l.bedrock) {
+	if y < s.w.MinY || y >= s.w.MaxY || !s.inReach(x, z) || (y < s.w.MinY+bedrockLayers && s.get(x, y, z) == s.l.bedrock) {
 		return
 	}
 	s.set[[3]int32{x, y, z}] = PortalBlock{x, y, z, id, water, be}
@@ -264,8 +278,13 @@ func (s *portalSim) put(x, y, z int32, id uint32, water bool, be map[string]any)
 func (s *portalSim) leaves(b uint32) bool { return s.w.Leaves != nil && s.w.Leaves(b) }
 
 // height is one above the top solid block of a column, or of water when
-// water is set, looking through leaves.
+// water is set, looking through leaves. A column out of reach counts
+// as full to the top: a buried portal still spreads there, one on the ground
+// does not.
 func (s *portalSim) height(x, z int32, water bool) int32 {
+	if !s.inReach(x, z) {
+		return s.w.MaxY
+	}
 	y := s.w.MaxY - 1
 	if s.w.Nether {
 		// Under a roof (the Nether's dimension flag) BDS first
@@ -298,7 +317,7 @@ func (s *portalSim) biomeHas(x, y, z int32, tag string) bool {
 // RuinedPortalPiece's postProcess in the start chunk. It returns nil if the
 // template is missing. It is safe for concurrent use.
 func (l *Lib) RuinedPortal(cx, cz int32, w PortalWorld) *RuinedPortal {
-	s := &portalSim{l: l, w: &w, set: map[[3]int32]PortalBlock{}}
+	s := &portalSim{l: l, w: &w, set: map[[3]int32]PortalBlock{}, cx: cx, cz: cz}
 	// No Nether biome has the tags the portal looks for.
 	ocean := s.startHas(cx, cz, "ocean") || s.startHas(cx, cz, "swamp")
 	desert := s.startHas(cx, cz, "desert")

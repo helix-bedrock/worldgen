@@ -20,11 +20,6 @@ import (
 // the portal's start chunk was processed has the portal over the fortress
 // instead; here the fortress always wins.
 
-// portalReach is how many chunks from its start chunk a portal's blocks
-// can reach: its box spans at most a chunk from the start chunk's corner
-// and the netherrack spreads 14 past the box's middle.
-const portalReach = 2
-
 // placePortals writes the ruined portals that reach chunk (cx, cz) into c.
 func (n *Nether) placePortals(cx, cz int32, c *Chunk) {
 	box := boxOf(cx, cz)
@@ -64,10 +59,10 @@ func (n *Nether) portalPick(rx, rz int32) (int32, int32) {
 // blocks in chunk (cx, cz).
 func (n *Nether) portalsReach(cx, cz int32, f func(sx, sz int32)) {
 	sp := int32(structure.NetherPortalSpacing)
-	for rx := mathx.FloorDiv(cx-portalReach, sp); rx <= mathx.FloorDiv(cx+portalReach, sp); rx++ {
-		for rz := mathx.FloorDiv(cz-portalReach, sp); rz <= mathx.FloorDiv(cz+portalReach, sp); rz++ {
+	for rx := mathx.FloorDiv(cx-structure.PortalReach, sp); rx <= mathx.FloorDiv(cx+structure.PortalReach, sp); rx++ {
+		for rz := mathx.FloorDiv(cz-structure.PortalReach, sp); rz <= mathx.FloorDiv(cz+structure.PortalReach, sp); rz++ {
 			sx, sz := n.portalPick(rx, rz)
-			if mathx.Abs(sx-cx) <= portalReach && mathx.Abs(sz-cz) <= portalReach {
+			if mathx.Abs(sx-cx) <= structure.PortalReach && mathx.Abs(sz-cz) <= structure.PortalReach {
 				f(sx, sz)
 			}
 		}
