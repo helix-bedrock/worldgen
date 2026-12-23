@@ -209,6 +209,10 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 				o.clearCells(c, i, k, cells)
 			}
 			for j := range cells {
+				if !adjusted && o.solidCell(g, i, j, k) {
+					o.fillSolidCell(c, chunkX, chunkZ, i, j, k)
+					continue
+				}
 				for dz := range cellXZ {
 					for dx := range cellXZ {
 						row := cellRow{g: g, i: i, j: j, k: k, dx: dx, dz: dz}
@@ -224,6 +228,65 @@ func (o *Overworld) fillBlocksAdj(chunkX, chunkZ int32, g *grids, aq *aquifer, c
 						}
 					}
 				}
+			}
+		}
+	}
+}
+
+const (
+	// noodleRidge is what a noodle cave's two ridges are scaled by.
+	noodleRidge = 1.5
+	// noodleMaxWidth is half the width of the widest noodle cave.
+	noodleMaxWidth = 0.1
+	// veinMinVeininess is the size of the veininess from which there can be ore veins.
+	veinMinVeininess = 0.4
+	// cornerSlack is how far a cell's corners must be on one side of a limit for all of its
+	// blocks to be: far more than interpolating between them rounds.
+	cornerSlack = 1e-3
+)
+
+// solidCell reports whether every block of cell (i, j, k) is known from its corners to be plain
+// stone or deepslate: the density is above 0 at all of them, no noodle cave reaches in, and the
+// veininess is too low for a vein. The values of its blocks lie between those of the corners.
+// Only for chunks no structure adjusts.
+func (o *Overworld) solidCell(g *grids, i, j, k int) bool {
+	lo, _ := g.density.bounds(i, j, k)
+	if !(lo > cornerSlack) {
+		return false
+	}
+	if _, hi := g.aux[auxNoodle].bounds(i, j, k); !(hi < -cornerSlack) &&
+		!g.aux[auxRidgeA].beyond(i, j, k, noodleMaxWidth/noodleRidge) && !g.aux[auxRidgeB].beyond(i, j, k, noodleMaxWidth/noodleRidge) {
+		return false
+	}
+	if o.terrain.NoOreVeins {
+		return true
+	}
+	lo, hi := g.aux[auxVeininess].bounds(i, j, k)
+	return lo > cornerSlack-veinMinVeininess && hi < veinMinVeininess-cornerSlack
+}
+
+// bounds returns the least and the greatest value at the corners of cell (i, j, k).
+func (g *densityGrid) bounds(i, j, k int) (lo, hi float32) {
+	a, b, c, d := g.at(i, j, k), g.at(i, j, k+1), g.at(i+1, j, k), g.at(i+1, j, k+1)
+	e, f, m, n := g.at(i, j+1, k), g.at(i, j+1, k+1), g.at(i+1, j+1, k), g.at(i+1, j+1, k+1)
+	return min(a, b, c, d, e, f, m, n), max(a, b, c, d, e, f, m, n)
+}
+
+// beyond reports whether the values in cell (i, j, k) are all above limit or all below -limit.
+func (g *densityGrid) beyond(i, j, k int, limit float32) bool {
+	lo, hi := g.bounds(i, j, k)
+	return lo > limit+cornerSlack || hi < -limit-cornerSlack
+}
+
+// fillSolidCell fills cell (i, j, k) with stone and deepslate.
+func (o *Overworld) fillSolidCell(c *Chunk, chunkX, chunkZ int32, i, j, k int) {
+	for dy := range cellY {
+		y := MinY + j*cellY + dy
+		for dz := range cellXZ {
+			z := k*cellXZ + dz
+			for dx := range cellXZ {
+				x := i*cellXZ + dx
+				c.set(x, y, z, o.stoneAt(chunkX*16+int32(x), int32(y), chunkZ*16+int32(z)))
 			}
 		}
 	}
@@ -263,13 +326,13 @@ func (o *Overworld) fillBlock(row *cellRow, dy int, aq *aquifer, adj []beardShav
 		t := (row.at(auxNoodleThickness, dy) + 1) * 0.5
 		th := float32(0.05)
 		if t >= 0 {
-			th = 0.1
+			th = noodleMaxWidth
 			if t <= 1 {
 				th = t*0.05 + 0.05
 			}
 		}
-		a := mathx.AbsFloat(row.at(auxRidgeA, dy)*1.5) - th
-		b := mathx.AbsFloat(row.at(auxRidgeB, dy)*1.5) - th
+		a := mathx.AbsFloat(row.at(auxRidgeA, dy)*noodleRidge) - th
+		b := mathx.AbsFloat(row.at(auxRidgeB, dy)*noodleRidge) - th
 		d = min(max(b, a), d)
 	}
 	if enc != nil {
@@ -328,7 +391,7 @@ func (o *Overworld) oreVein(row *cellRow, dy int, x, y, z int32, block uint32) u
 		edge = e*0.2 + -0.2
 	}
 	av := mathx.AbsFloat(v)
-	if !(edge+av >= 0.4) {
+	if !(edge+av >= veinMinVeininess) {
 		return block
 	}
 	r := o.ores.pos.At(x, y, z)
