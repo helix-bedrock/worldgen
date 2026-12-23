@@ -36,15 +36,6 @@ const cacheScale = 2
 // 2048 and take 306 MB in place of 492; 512 were 10% slower.
 func stageCount(size int) int { return size * 3 / 4 }
 
-// leastShare is the part of its size a TerrainCache begins with and goes back to: one player
-// walking into new land reads the terrain of some 300 chunks by turns, and one who joins or is
-// teleported a whole view's at once. A cache that begins with a sixteenth makes many of those
-// again before it has grown.
-const leastShare = 6
-
-// leastSize is the smallest size of a TerrainCache, enough to make a few chunks side by side.
-const leastSize = 64
-
 // NewTerrainCache returns a cache holding at most size chunks of terrain,
 // packed (see PackedChunk), and the placements of at most size origins.
 // Decorating a chunk reads the placements of the 16 origins around it, and
@@ -52,16 +43,14 @@ const leastSize = 64
 // hold the ring of chunks being loaded around every player, or they are made again
 // and again. Each part keeps cacheScale times size entries at most for that wider ring, but for
 // the decoration phases, which keep stageCount. How many of them it keeps
-// follows what is asked for (lru.NewRange), from one in leastShare up.
+// follows what is asked for (lru.NewForPlayers).
 func NewTerrainCache(gen *Overworld, size int) *TerrainCache {
-	size = max(size, leastSize)
-	least := max(size/leastShare, leastSize)
 	t := &TerrainCache{gen: gen,
-		terrain:    lru.NewRange[*PackedChunk](least*cacheScale, size*cacheScale),
-		structured: lru.NewRange[*PackedChunk](least*cacheScale, size*cacheScale),
-		features:   lru.NewRange[*featureWrites](least*cacheScale, size*cacheScale)}
+		terrain:    lru.NewForPlayers[*PackedChunk](size * cacheScale),
+		structured: lru.NewForPlayers[*PackedChunk](size * cacheScale),
+		features:   lru.NewForPlayers[*featureWrites](size * cacheScale)}
 	for i := range t.stages {
-		t.stages[i] = lru.NewRange[*PackedChunk](stageCount(least), stageCount(size))
+		t.stages[i] = lru.NewForPlayers[*PackedChunk](stageCount(size))
 	}
 	return t
 }

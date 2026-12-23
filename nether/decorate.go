@@ -587,10 +587,10 @@ const writesScale = 4
 // NewCache returns a cache holding at most 1.5 times size undecorated chunks and the
 // placements of at most writesScale times size origins. Decorating a chunk reads the terrain
 // around it and the origins of earlier phases up to 7 chunks away, so the
-// cache should hold the ring of chunks being loaded around a player.
+// cache should hold the ring of chunks being loaded around every player. How many of them it
+// keeps follows what is asked for (lru.NewForPlayers).
 func NewCache(n *Nether, size int) *Cache {
-	size = max(size, 64)
-	return &Cache{n: n, terrain: lru.New[*Chunk](size + size/2), writes: lru.New[*originWrites](size * writesScale)}
+	return &Cache{n: n, terrain: lru.NewForPlayers[*Chunk](size + size/2), writes: lru.NewForPlayers[*originWrites](size * writesScale)}
 }
 
 // Terrain returns the undecorated chunk at (chunkX, chunkZ). It is shared:

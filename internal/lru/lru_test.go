@@ -62,6 +62,25 @@ func TestRangeBounded(t *testing.T) {
 	}
 }
 
+// TestForPlayers checks that a cache for players starts small, never below leastSize, and holds
+// what many of them read by turns once they do.
+func TestForPlayers(t *testing.T) {
+	if small := NewForPlayers[int32](1); small.size != leastSize || small.most != leastSize {
+		t.Errorf("holds %d to %d values, want %d", small.size, small.most, leastSize)
+	}
+	const most = 100 * leastSize
+	l := NewForPlayers[int32](most)
+	if l.size != most/leastShare {
+		t.Errorf("begins with %d values, want %d", l.size, most/leastShare)
+	}
+	for range 10 {
+		builds(&l, 0, most/2)
+	}
+	if n := builds(&l, 0, most/2); n != 0 {
+		t.Errorf("made %d of %d values read again and again", n, most/2)
+	}
+}
+
 // TestRemove checks that a value taken out is made again, whether it was held or dropped before.
 func TestRemove(t *testing.T) {
 	l := NewRange[int32](4, 8)

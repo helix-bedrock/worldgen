@@ -874,10 +874,10 @@ type Cache struct {
 const writesScale = 4
 
 // NewCache returns a cache holding at most size built chunks and the
-// placements of at most writesScale times as many origins.
+// placements of at most writesScale times as many origins. How many of them it keeps follows
+// what is asked for (lru.NewForPlayers).
 func NewCache(e *End, size int) *Cache {
-	size = max(size, 64)
-	return &Cache{e: e, built: lru.New[*builtChunk](size), writes: lru.New[*originWrites](size * writesScale)}
+	return &Cache{e: e, built: lru.NewForPlayers[*builtChunk](size), writes: lru.NewForPlayers[*originWrites](size * writesScale)}
 }
 
 // at returns the built chunk (cx, cz). It is shared: callers must not modify

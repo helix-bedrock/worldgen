@@ -15,6 +15,13 @@ const (
 	// in ten places, growing by 4 and shrinking every 16 took half as much memory again for 4%
 	// fewer chunks made; growing by 1 made 10% more.
 	shrinkEvery = 4
+	// leastShare is the part of its most values a cache made with NewForPlayers begins with and
+	// goes back to: one player walking into new land reads the terrain of some 300 chunks by
+	// turns, and one who joins or is teleported a whole view's at once. A cache that begins with
+	// a sixteenth makes many of those again before it has grown.
+	leastShare = 6
+	// leastSize is the least such a cache keeps, enough to make a few chunks side by side.
+	leastSize = 64
 )
 
 // LRU is a least-recently-used cache of values made on first request. It
@@ -42,6 +49,14 @@ type entry[V any] struct {
 
 // New returns a cache holding at most size values.
 func New[V any](size int) LRU[V] { return NewRange[V](size, size) }
+
+// NewForPlayers returns a cache of what the chunks around players are made of, holding at most
+// most values and at least leastSize. How many it keeps between a leastShare of that and all of
+// it follows the players: ten who load new land in ten places read by turns what one never does.
+func NewForPlayers[V any](most int) LRU[V] {
+	most = max(most, leastSize)
+	return NewRange[V](max(most/leastShare, leastSize), most)
+}
 
 // NewRange returns a cache holding at most least values to begin with, and up
 // to most when those asking read more places than that by turns.
