@@ -403,7 +403,9 @@ func (f *meadowFlowerFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) 
 		k = noiseIndex(w.o.flowerNoise(fx*0.1, fz*0.1), math.Float32frombits(0x3F7FFFFE), n)
 	}
 	if w.o.onSoil(w, x, y, z) {
-		if b, ok := w.block(x, y, z); ok && b == w.o.ids.air {
+		// Only the lower half of tall grass is picked here, and it does not stay
+		// without the upper one: BDS leaves the spot empty.
+		if b, ok := w.block(x, y, z); ok && b == w.o.ids.air && w.o.blockName(picks[k]) != blockname.TallGrass {
 			w.set(x, y, z, picks[k])
 		}
 	}
