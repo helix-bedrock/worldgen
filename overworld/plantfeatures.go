@@ -151,7 +151,7 @@ func (f *mushroomFeature) try(w *featureWorld, x, y, z int32) {
 // a position; reading the spot's own column matches 12 of 14 mushrooms in
 // the dappled forest test area, the decorated chunk's column fewer.
 func covered(w *featureWorld, x, y, z int32) bool {
-	if w.inView(x, z) && y < w.heightmap(x, z) {
+	if y < w.heightmap(x, z) {
 		return true
 	}
 	for k := int32(1); k <= 10; k++ {

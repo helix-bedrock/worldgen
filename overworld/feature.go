@@ -592,13 +592,14 @@ func (w *featureWorld) release() {
 	w.lastOv, w.lastOvOK = nil, false
 }
 
-// chunk returns the undecorated chunk holding a column.
+// chunk returns the undecorated chunk holding a column, nil outside the view
+// (see inView): height maps, biomes and light end there just as blocks do.
 func (w *featureWorld) chunk(x, z int32) *PackedChunk {
 	cx, cz := x>>4, z>>4
 	if w.lastChunk != nil && cx == w.lastX && cz == w.lastZ {
 		return w.lastChunk
 	}
-	if w.neighbour == nil {
+	if w.neighbour == nil || !w.inView(x, z) {
 		return nil
 	}
 	c := w.neighbour(cx, cz)
