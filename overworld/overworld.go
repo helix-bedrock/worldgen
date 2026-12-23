@@ -195,6 +195,8 @@ type Overworld struct {
 	// support holds, by state, a bit per face (1<<face, faceDown first) that
 	// holds a block at its centre.
 	support []uint8
+	// fullSupport is support for the blocks that need a whole face.
+	fullSupport []uint8
 	// ruins holds each ruin start's pieces by start chunk.
 	ruins lru.Recent
 	// shipBiome and shipBeach are the shipwreck biome sets; ships holds

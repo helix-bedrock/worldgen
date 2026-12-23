@@ -267,6 +267,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 	}
 	faces := o.reg.Support(rules)
 	o.support = faces
+	o.fullSupport = o.reg.FullSupport(rules)
 	flags, err := blockTypeFlags()
 	if err != nil {
 		return err

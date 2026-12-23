@@ -184,7 +184,7 @@ func (o *Overworld) placementState(w *featureWorld, m *multifaceBlock, cur uint3
 	}
 	st := faceStep()[face]
 	nb, _ := w.block(x+st[0], y+st[1], z+st[2])
-	if !o.sturdyFace(nb, oppositeFace()[face]) {
+	if !o.fullFace(nb, oppositeFace()[face]) {
 		return cur
 	}
 	return m.states[bits|faceBits()[face]]
@@ -450,7 +450,7 @@ func (o *Overworld) sculkUnobstructed(w *featureWorld, x, y, z int32, d [3]int32
 	for _, f := range [2]int{a, b} {
 		st := faceStep()[f]
 		nb, _ := w.block(x+st[0], y+st[1], z+st[2])
-		if !o.sturdyFace(nb, oppositeFace()[f]) {
+		if !o.fullFace(nb, oppositeFace()[f]) {
 			return true
 		}
 	}
@@ -718,7 +718,7 @@ func (f *sculkPatchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 		if g, _ := w.block(gx, y, gz); g != o.ids.air {
 			continue
 		}
-		if below, _ := w.block(gx, y-1, gz); o.sturdyFace(below, 1) {
+		if below, _ := w.block(gx, y-1, gz); o.fullFace(below, 1) {
 			w.set(gx, y, gz, sb.shriekerSummon)
 		}
 	}

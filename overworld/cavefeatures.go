@@ -52,6 +52,12 @@ func (o *Overworld) sturdyFace(b uint32, face int) bool {
 	return int(b) < len(o.support) && o.support[b]&(1<<face) != 0
 }
 
+// fullFace reports whether block b's whole face holds something, what veins
+// and lichen need; the top of a wall or a fence does not.
+func (o *Overworld) fullFace(b uint32, face int) bool {
+	return int(b) < len(o.fullSupport) && o.fullSupport[b]&(1<<face) != 0
+}
+
 // fullBlock reports whether b is a full block.
 // VERIFY: full cubes are told apart from thin and partial blocks by name.
 func (o *Overworld) fullBlock(b uint32) bool {

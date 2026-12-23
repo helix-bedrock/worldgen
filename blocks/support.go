@@ -1,6 +1,9 @@
 package blocks
 
 import (
+	"strings"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -22,11 +25,45 @@ const (
 // and fences make of the block beside them. A block the table does not list
 // holds nothing.
 func (r *Registry) Support(rules map[string]string) []uint8 {
+	return r.support(rules, func(_, _ string) bool { return true })
+}
+
+// FullSupport is Support for blocks that need a whole face to hold on to:
+// lichen, sculk veins, a shrieker. Fences, walls, panes, chains, rods, heads
+// and grindstones hold only what sits at the centre of a face, and so does
+// the bottom of the blocks of centreBottoms.
+func (r *Registry) FullSupport(rules map[string]string) []uint8 {
+	return r.support(rules, func(name, rule string) bool {
+		switch rule {
+		case "ends", "chain", "rod", "skull", "grindstone":
+			return false
+		case "bottom":
+			for _, kind := range centreBottoms() {
+				if strings.HasSuffix(name, kind) {
+					return false
+				}
+			}
+		}
+		return true
+	})
+}
+
+// centreBottoms are the kinds of blocks, by the end of their name, whose
+// bottom face holds only what sits at its centre. The other blocks that hold
+// something below them (farmland, a sculk sensor, a lectern) hold anything.
+func centreBottoms() [8]string {
+	return [8]string{"candle", "hanging_sign", "chest", "anvil", blockname.ChorusFlower, blockname.HeavyCore,
+		blockname.BrewingStand, blockname.TurtleEgg}
+}
+
+// support is, for every state, the bit set of the faces that hold something,
+// for the blocks whose name and rule pass use.
+func (r *Registry) support(rules map[string]string, use func(name, rule string) bool) []uint8 {
 	out := make([]uint8, len(r.states))
 	for i, s := range r.states {
 		var m uint8
 		for f := range 6 {
-			if supports(rules[s.Name], s.Props, f) {
+			if rule := rules[s.Name]; use(s.Name, rule) && supports(rule, s.Props, f) {
 				m |= 1 << f
 			}
 		}
