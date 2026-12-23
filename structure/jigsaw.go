@@ -34,7 +34,7 @@ func (l *Lib) ApplyRules(rules []BlockRule, cs ConvertedState, x, y, z int32, wo
 	var r rand.Java
 	seeded := false
 	for _, ru := range rules {
-		if ru.Set == nil && ru.Block != st.Name || ru.Set != nil && !ru.Set[st.Name] {
+		if ru.Set == nil && ru.Block != st.Name || ru.Set != nil && !ru.Set[cs.ID] {
 			continue
 		}
 		pass := ru.Chance >= 1
@@ -82,7 +82,7 @@ func (l *Lib) applyLegacyRules(rules []BlockRule, cs ConvertedState, x, y, z int
 	name := st.Name
 	ws, wok := l.reg.State(world)
 	for _, ru := range rules {
-		if ru.Set == nil && ru.Block != name || ru.Set != nil && !ru.Set[name] {
+		if ru.Set == nil && ru.Block != name || ru.Set != nil && !ru.Set[cs.ID] {
 			continue
 		}
 		pass := ru.Chance >= 1
@@ -194,8 +194,11 @@ type JigsawData struct {
 // set) turns into output with a chance, unless the world already holds a
 // block of notIn there, or, with at set, only where the world holds at.
 type BlockRule struct {
-	Block  string
-	Set    map[string]bool
+	Block string
+	// Set, if not nil, is what the rule matches instead of Block: the default
+	// state of every block of a set. A stair turned another way or a top slab
+	// is no match and takes no draw.
+	Set    map[uint32]bool
 	Chance float32
 	NotIn  map[string]bool
 	At     string
@@ -631,7 +634,12 @@ func LoadJigsawData(file string, reg BlockLookup) (*JigsawData, error) {
 			case "random_block_match":
 				br.Block = r.Input.Block
 			case "random_blockset_match":
-				br.Set = sets[r.Input.Blocks]
+				br.Set = map[uint32]bool{}
+				for b := range sets[r.Input.Blocks] {
+					if id, ok := reg.Default(b); ok {
+						br.Set[id] = true
+					}
+				}
 			case "block_match":
 				br.Block, br.Chance = r.Input.Block, 1
 			default:
