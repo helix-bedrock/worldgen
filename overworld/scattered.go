@@ -1010,7 +1010,7 @@ func (b *scBuild) mob(pos [3]int32, m structureMob) {
 	if !b.cbox.Contains(pos) {
 		return
 	}
-	b.c.Entities = append(b.c.Entities, structure.MobAt(pos[0], pos[1], pos[2], m.identifier, m.event, "structure"))
+	b.c.Entities = append(b.c.Entities, structure.MobAt(pos[0], pos[1], pos[2], m.identifier, m.event, structure.SourceStructure))
 }
 
 // mobMid is mob with the mob in the middle of the block rather than at its corner.
@@ -1018,7 +1018,7 @@ func (b *scBuild) mobMid(pos [3]int32, m structureMob) {
 	if !b.cbox.Contains(pos) {
 		return
 	}
-	e := structure.MobAt(pos[0], pos[1], pos[2], m.identifier, m.event, "structure")
+	e := structure.MobAt(pos[0], pos[1], pos[2], m.identifier, m.event, structure.SourceStructure)
 	e.X, e.Z = e.X+0.5, e.Z+0.5
 	b.c.Entities = append(b.c.Entities, e)
 }

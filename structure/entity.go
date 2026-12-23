@@ -2,6 +2,20 @@ package structure
 
 import "strings"
 
+// What placed an entity (EntitySpawn.Source).
+const (
+	// SourceStructure is a code-built structure's own mob, such as a monument's
+	// guardians, a swamp hut's witch or an End city's shulkers.
+	SourceStructure = "structure"
+	// SourceJigsaw is a jigsaw structure's mob or cushion, placed by a marker or
+	// a template of one of its pieces.
+	SourceJigsaw = "jigsaw"
+	// SourceMineshaft is a mineshaft's chest cart.
+	SourceMineshaft = "mineshaft"
+	// SourceEndPillar is the End crystal on top of an obsidian pillar.
+	SourceEndPillar = "end_spike"
+)
+
 // EntitySpawn is an entity generation places, for the engine to spawn when
 // the chunk is first loaded: worldgen itself never makes entities.
 type EntitySpawn struct {
@@ -15,12 +29,12 @@ type EntitySpawn struct {
 	// ("minecraft:spawn_from_village"); empty for the definition's default.
 	Event string
 	// Persistent marks a mob that never despawns, as BDS sets on every mob a
-	// structure places (the Persistent flag, type hash 0xFAD8D24F).
+	// structure places.
 	Persistent bool
 	// NBT holds the saved fields BDS gives the entity beyond the type and
 	// position ("ShowBottom" for an End crystal); nil for none.
 	NBT map[string]any
-	// Source names what placed it ("end_spike", "village").
+	// Source names what placed it: one of the Source constants.
 	Source string
 	// OneIn, when above 0, makes this only a possible spot: the engine rolls a
 	// 1 in OneIn chance and checks the finished blocks there when the chunk is
@@ -34,8 +48,8 @@ type EntitySpawn struct {
 }
 
 // MobAt is the mob a structure places at block (x, y, z): BDS spawns it at
-// the block's corner, unturned, and marks it persistent (the structure
-// pieces' postProcessMobsAt, 1.26.60).
+// the block's corner, unturned, and marks it persistent. source is one of the
+// Source constants.
 func MobAt(x, y, z int32, identifier, event, source string) EntitySpawn {
 	return EntitySpawn{
 		X: float64(x), Y: float64(y), Z: float64(z),

@@ -201,7 +201,7 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 			}
 		case "Sentry":
 			if box.Contains(m.pos) {
-				c.Entities = append(c.Entities, structure.MobAt(m.pos[0], m.pos[1], m.pos[2], entityname.Shulker, "", "structure"))
+				c.Entities = append(c.Entities, structure.MobAt(m.pos[0], m.pos[1], m.pos[2], entityname.Shulker, "", structure.SourceStructure))
 			}
 		case "Elytra":
 			if !box.Contains(m.pos) {

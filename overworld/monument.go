@@ -428,7 +428,7 @@ func (b *monBuild) elder(kind int, right bool) {
 	if !b.cbox.Contains(mid) {
 		return
 	}
-	e := structure.MobAt(b.wx(x, z), b.wy(1), b.wz(x, z), entityname.ElderGuardian, "", "structure")
+	e := structure.MobAt(b.wx(x, z), b.wy(1), b.wz(x, z), entityname.ElderGuardian, "", structure.SourceStructure)
 	e.X, e.Z = e.X+0.5, e.Z+0.5
 	b.c.Entities = append(b.c.Entities, e)
 }
@@ -454,7 +454,7 @@ func (b *monBuild) guardians(m *monument) {
 			if !b.cbox.Contains([3]int32{int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))}) {
 				continue
 			}
-			b.c.Entities = append(b.c.Entities, structure.EntitySpawn{X: x, Y: y, Z: z, Identifier: entityname.Guardian, Source: "structure"})
+			b.c.Entities = append(b.c.Entities, structure.EntitySpawn{X: x, Y: y, Z: z, Identifier: entityname.Guardian, Source: structure.SourceStructure})
 		}
 	}
 }

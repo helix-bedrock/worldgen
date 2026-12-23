@@ -44,7 +44,7 @@ func (e *End) placeCrystals(cx, cz int32, c *Chunk) {
 			X: float64(s.x) + 0.5, Y: float64(s.height + 1), Z: float64(s.z) + 0.5,
 			Identifier: crystalIdentifier,
 			NBT:        map[string]any{"ShowBottom": uint8(1)},
-			Source:     "end_spike",
+			Source:     structure.SourceEndPillar,
 		})
 	}
 }

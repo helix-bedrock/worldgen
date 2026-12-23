@@ -945,7 +945,7 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 			// pieces' "minecraft:villager_v2:minecraft:spawn_from_village").
 			if md, _ := b.NBT["metadata"].(string); md != "" {
 				if id, ev, ok := MarkerMob(md); ok {
-					w.Mob(MobAt(x, y, z, id, ev, "jigsaw"))
+					w.Mob(MobAt(x, y, z, id, ev, SourceJigsaw))
 				}
 			}
 			cs = ConvertedState{l.air, false, true}
@@ -1032,7 +1032,7 @@ func templateCushion(e TemplateEntity, p *Piece, rot int) (EntitySpawn, bool) {
 	color, _ := e.NBT["color"].(string)
 	return EntitySpawn{
 		X: float64(bp[0]+p.Pos[0]) + fx, Y: float64(bp[1]+p.Pos[1]) + fy, Z: float64(bp[2]+p.Pos[2]) + fz,
-		Yaw: yaw, Identifier: entityname.Cushion, Persistent: true, Source: "jigsaw",
+		Yaw: yaw, Identifier: entityname.Cushion, Persistent: true, Source: SourceJigsaw,
 		Variant: lastColor - int32(bedColor(color)),
 	}, true
 }

@@ -797,7 +797,7 @@ func (b *msBuild) cartSpot(p *msPiece, x, z int32) {
 	}
 	b.c.Entities = append(b.c.Entities, structure.EntitySpawn{
 		X: float64(wx), Y: float64(wy), Z: float64(wz),
-		Identifier: msCartEntity, Source: "mineshaft",
+		Identifier: msCartEntity, Source: structure.SourceMineshaft,
 		OneIn: msCartOneIn, LootTable: msCartLootTable,
 	})
 }
