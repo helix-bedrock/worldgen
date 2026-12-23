@@ -14,8 +14,8 @@ import (
 // (recursion, the tower, fat tower, bridge and house tower
 // generators, the
 // piece with its markers). The layout is Java's
-// EndCityPieces with Bedrock's template names; Bedrock never refuses a
-// generator's pieces for overlapping older ones.
+// EndCityPieces with Bedrock's template names; a branch that runs into an
+// earlier one is refused.
 
 // End city placement (with these values): a triangular spread.
 const (

@@ -13,6 +13,9 @@ type cityPiece struct {
 	// overwrite places the template's air too; otherwise it is skipped.
 	overwrite bool
 	box       structure.Box
+	// branch is the draw that joined the piece's branch to the list it is
+	// in, 0 for a piece of the running generator itself.
+	branch uint32
 }
 
 // city is a laid-out End city: its pieces in placement order.
@@ -37,6 +40,8 @@ type cityLayout struct {
 	e      *End
 	r      *rand.MT
 	pieces []cityPiece
+	// first is the index in pieces of the running generator's first piece.
+	first int
 	// shipBuilt is the bridge generator's flag: one ship per city.
 	shipBuilt bool
 }
@@ -64,14 +69,15 @@ func (l *cityLayout) add(parent cityPiece, offset [3]int32, name string, rot int
 	return l.piece(name, [3]int32{parent.pos[0] + o[0], parent.pos[1] + o[1], parent.pos[2] + o[2]}, rot, overwrite)
 }
 
-// children runs a generator below the depth limit: when it
-// fails, the pieces it added are dropped; when it succeeds, one more draw
-// follows (Java's depth tag).
+// children runs a generator below the depth limit. When it fails, the pieces
+// it added are dropped. When it succeeds, one more draw names the branch, and
+// the branch is dropped too if one of its pieces runs into an earlier branch.
 func (l *cityLayout) children(g cityGen, depth int32, parent cityPiece, offset [3]int32) bool {
 	if depth >= cityMaxDepth {
 		return false
 	}
-	n := len(l.pieces)
+	n, first := len(l.pieces), l.first
+	l.first = n
 	var ok bool
 	switch g {
 	case genTower:
@@ -83,12 +89,31 @@ func (l *cityLayout) children(g cityGen, depth int32, parent cityPiece, offset [
 	default:
 		ok = l.houseTower(depth, parent, offset)
 	}
+	l.first = first
 	if !ok {
 		l.pieces = l.pieces[:n]
 		return false
 	}
-	l.r.Uint32()
+	branch := l.r.Uint32()
+	for i := n; i < len(l.pieces); i++ {
+		l.pieces[i].branch = branch
+		if l.blocked(l.pieces[first:n], l.pieces[i].box) {
+			l.pieces = l.pieces[:n]
+			return false
+		}
+	}
 	return true
+}
+
+// blocked reports whether the first of the generator's earlier pieces that
+// box meets belongs to another branch.
+func (l *cityLayout) blocked(earlier []cityPiece, box structure.Box) bool {
+	for i := range earlier {
+		if earlier[i].box.Intersects(box) {
+			return earlier[i].branch != 0
+		}
+	}
+	return false
 }
 
 // cityBridge is where a bridge leaves a tower, and its turn.
