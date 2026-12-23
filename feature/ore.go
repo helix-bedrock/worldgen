@@ -12,6 +12,32 @@ import (
 
 type oreSphere struct{ x, y, z, r2, r float32 }
 
+// oreDisc is a sphere of a vein as one column of blocks meets it.
+type oreDisc struct {
+	y, r2  float32 // its middle's height and its squared radius
+	xx, zz float32 // the squared distances of the column from its middle
+}
+
+// holds reports whether the sphere holds the block with its middle at height fy.
+func (d *oreDisc) holds(fy float32) bool {
+	ddy := fy - d.y
+	return d.r2 > d.zz+(d.xx+ddy*ddy)
+}
+
+// anyHolds reports whether one of discs does, and which. It looks at the one at last first: a
+// block's neighbour is mostly in the same sphere.
+func anyHolds(discs []oreDisc, last int, fy float32) (int, bool) {
+	if discs[last].holds(fy) {
+		return last, true
+	}
+	for i := range discs {
+		if discs[i].holds(fy) {
+			return i, true
+		}
+	}
+	return last, false
+}
+
 // oreLine is the line a vein's spheres lie on. BDS skips a block farther from
 // the line than the largest sphere's radius before it looks at the spheres.
 // No sphere holds such a block, but the distance is taken in world
@@ -137,7 +163,8 @@ func OreVein(count int32, x, y, z int32, r *rand.MT, visit func(bx, by, bz int32
 	// A sphere can hold a block only if the block's x (then z) distance
 	// alone is inside it: float sums of squares never shrink, so this
 	// prefilter is exact and the blocks are visited in the same order.
-	var slabBuf, colBuf [64]oreSphere
+	var slabBuf [64]oreSphere
+	var colBuf [64]oreDisc
 	fx := float32(minX) + 0.5
 	for bx := minX; bx <= maxX; bx, fx = bx+1, fx+1 {
 		slab := slabBuf[:0]
@@ -154,22 +181,17 @@ func OreVein(count int32, x, y, z int32, r *rand.MT, visit func(bx, by, bz int32
 			col := colBuf[:0]
 			for _, sp := range slab {
 				if ddz := fz - sp.z; sp.r2 > ddz*ddz {
-					col = append(col, sp)
+					ddx := fx - sp.x
+					col = append(col, oreDisc{y: sp.y, r2: sp.r2, xx: ddx * ddx, zz: ddz * ddz})
 				}
 			}
 			if len(col) == 0 || !line.nearColumn(fx, fz) {
 				continue
 			}
-			fy := float32(minY) + 0.5
+			fy, last, in := float32(minY)+0.5, 0, false
 			for by := minY; by <= maxY; by, fy = by+1, fy+1 {
-				for _, sp := range col {
-					ddz, ddx, ddy := fz-sp.z, fx-sp.x, fy-sp.y
-					if sp.r2 > ddz*ddz+(ddx*ddx+ddy*ddy) {
-						if line.near(fx, fy, fz) {
-							visit(bx, by, bz)
-						}
-						break
-					}
+				if last, in = anyHolds(col, last, fy); in && line.near(fx, fy, fz) {
+					visit(bx, by, bz)
 				}
 			}
 		}
