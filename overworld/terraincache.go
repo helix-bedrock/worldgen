@@ -36,21 +36,30 @@ const cacheScale = 2
 // 2048 and take 306 MB in place of 492; 512 were 10% slower.
 func stageCount(size int) int { return size * 3 / 4 }
 
+// leastShare is the part of its size a TerrainCache begins with and goes back to: one player
+// walking into new land reads the terrain of some 300 chunks by turns.
+const leastShare = 16
+
+// leastSize is the smallest size of a TerrainCache, enough to make a few chunks side by side.
+const leastSize = 64
+
 // NewTerrainCache returns a cache holding at most size chunks of terrain,
 // packed (see PackedChunk), and the placements of at most size origins.
 // Decorating a chunk reads the placements of the 16 origins around it, and
 // those depend on the origins of earlier phases around them, so the cache must
-// hold the ring of chunks being loaded around a player, or they are made again
-// and again. Each part keeps cacheScale times size entries for that wider ring, but for
-// the decoration phases, which keep stageCount.
+// hold the ring of chunks being loaded around every player, or they are made again
+// and again. Each part keeps cacheScale times size entries at most for that wider ring, but for
+// the decoration phases, which keep stageCount. How many of them it keeps
+// follows what is asked for (lru.NewRange), from one in leastShare up.
 func NewTerrainCache(gen *Overworld, size int) *TerrainCache {
-	size = max(size, 64)
-	stage := stageCount(size)
-	size *= cacheScale
-	t := &TerrainCache{gen: gen, terrain: lru.New[*PackedChunk](size), structured: lru.New[*PackedChunk](size),
-		features: lru.New[*featureWrites](size)}
+	size = max(size, leastSize)
+	least := max(size/leastShare, leastSize)
+	t := &TerrainCache{gen: gen,
+		terrain:    lru.NewRange[*PackedChunk](least*cacheScale, size*cacheScale),
+		structured: lru.NewRange[*PackedChunk](least*cacheScale, size*cacheScale),
+		features:   lru.NewRange[*featureWrites](least*cacheScale, size*cacheScale)}
 	for i := range t.stages {
-		t.stages[i] = lru.New[*PackedChunk](stage)
+		t.stages[i] = lru.NewRange[*PackedChunk](stageCount(least), stageCount(size))
 	}
 	return t
 }

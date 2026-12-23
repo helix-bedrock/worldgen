@@ -6,14 +6,32 @@ import (
 	"sync"
 )
 
-// LRU is a least-recently-used cache of values made on first request. It is
-// safe for concurrent use; a value asked for by several goroutines at once
-// is made once.
+const (
+	// growBy is how many values more an LRU keeps for each value it made again that a larger
+	// one would still have had.
+	growBy = 2
+	// shrinkEvery is how many new values in a row make an LRU keep one value less. With growBy
+	// it settles where some values are made again now and then. For players flying over new land
+	// in ten places, growing by 4 and shrinking every 16 took half as much memory again for 4%
+	// fewer chunks made; growing by 1 made 10% more.
+	shrinkEvery = 4
+)
+
+// LRU is a least-recently-used cache of values made on first request. It
+// keeps between least and most values, as many as those asking need: each
+// value it has to make again makes it larger, and values nobody asked for
+// before make it slowly smaller. It is safe for concurrent use; a value asked
+// for by several goroutines at once is made once.
 type LRU[V any] struct {
-	size    int
-	mu      sync.Mutex
-	entries map[[2]int32]*list.Element
-	order   *list.List // front = most recently used
+	least, most int
+	mu          sync.Mutex
+	size        int // how many values it keeps now
+	fresh       int // the new values since it last grew or shrank
+	entries     map[[2]int32]*list.Element
+	order       *list.List // front = most recently used
+	// gone are the places of the values dropped last, front = dropped last,
+	// so that a value made again is known from a new one.
+	gone *list.List
 }
 
 type entry[V any] struct {
@@ -23,8 +41,13 @@ type entry[V any] struct {
 }
 
 // New returns a cache holding at most size values.
-func New[V any](size int) LRU[V] {
-	return LRU[V]{size: size, entries: map[[2]int32]*list.Element{}, order: list.New()}
+func New[V any](size int) LRU[V] { return NewRange[V](size, size) }
+
+// NewRange returns a cache holding at most least values to begin with, and up
+// to most when those asking read more places than that by turns.
+func NewRange[V any](least, most int) LRU[V] {
+	return LRU[V]{least: least, most: max(least, most), size: least,
+		entries: map[[2]int32]*list.Element{}, order: list.New(), gone: list.New()}
 }
 
 // Remove drops the value at pos.
@@ -32,6 +55,7 @@ func (l *LRU[V]) Remove(pos [2]int32) {
 	l.mu.Lock()
 	if el, ok := l.entries[pos]; ok {
 		l.order.Remove(el)
+		l.gone.Remove(el)
 		delete(l.entries, pos)
 	}
 	l.mu.Unlock()
@@ -41,28 +65,53 @@ func (l *LRU[V]) Remove(pos [2]int32) {
 // Callers asking for a value being made wait for it.
 func (l *LRU[V]) Get(pos [2]int32, build func() V) V {
 	l.mu.Lock()
-	if el, ok := l.entries[pos]; ok {
-		l.order.MoveToFront(el)
-		e, _ := el.Value.(*entry[V])
-		l.mu.Unlock()
-		if e == nil {
-			var zero V
-			return zero
+	el, known := l.entries[pos]
+	if known {
+		if e, ok := el.Value.(*entry[V]); ok {
+			l.order.MoveToFront(el)
+			l.mu.Unlock()
+			<-e.ready
+			return e.v
 		}
-		<-e.ready
-		return e.v
+		l.gone.Remove(el)
 	}
+	l.resize(known)
 	e := &entry[V]{pos: pos, ready: make(chan struct{})}
 	l.entries[pos] = l.order.PushFront(e)
-	for l.order.Len() > l.size {
-		old := l.order.Back()
-		l.order.Remove(old)
-		if oe, ok := old.Value.(*entry[V]); ok {
-			delete(l.entries, oe.pos)
-		}
-	}
+	l.trim()
 	l.mu.Unlock()
 	e.v = build()
 	close(e.ready)
 	return e.v
+}
+
+// resize counts a value about to be made: again is whether it was dropped
+// lately. Under mu.
+func (l *LRU[V]) resize(again bool) {
+	if again {
+		l.size, l.fresh = min(l.size+growBy, l.most), 0
+		return
+	}
+	if l.fresh++; l.fresh >= shrinkEvery {
+		l.size, l.fresh = max(l.size-1, l.least), 0
+	}
+}
+
+// trim drops the values past size, and forgets the places a cache of the most
+// values would have dropped too. Under mu.
+func (l *LRU[V]) trim() {
+	for l.order.Len() > l.size {
+		old := l.order.Back()
+		l.order.Remove(old)
+		if e, ok := old.Value.(*entry[V]); ok {
+			l.entries[e.pos] = l.gone.PushFront(e.pos)
+		}
+	}
+	for l.gone.Len() > l.most-l.size {
+		old := l.gone.Back()
+		l.gone.Remove(old)
+		if pos, ok := old.Value.([2]int32); ok {
+			delete(l.entries, pos)
+		}
+	}
 }

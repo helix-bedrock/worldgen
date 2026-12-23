@@ -1,0 +1,99 @@
+package lru
+
+import (
+	"sync"
+	"testing"
+)
+
+// builds asks l for the n values from first up, in order, and returns how many it made.
+func builds(l *LRU[int32], first, n int32) int {
+	made := 0
+	for i := first; i < first+n; i++ {
+		l.Get([2]int32{i, 0}, func() int32 { made++; return i })
+	}
+	return made
+}
+
+// TestNewKeepsSize checks that a cache of one size never holds more, nor remembers the places
+// of what it dropped.
+func TestNewKeepsSize(t *testing.T) {
+	l := New[int32](8)
+	for range 5 {
+		if n := builds(&l, 0, 9); n != 9 {
+			t.Fatalf("made %d of 9 values that do not fit together", n)
+		}
+	}
+	if l.size != 8 || l.order.Len() != 8 || len(l.entries) != 8 {
+		t.Errorf("size %d, holding %d values and %d places, want 8", l.size, l.order.Len(), len(l.entries))
+	}
+}
+
+// TestRangeGrows checks that values read by turns, more than the cache keeps to begin with, are
+// soon all kept, and that the cache gets small again once only new ones are asked for.
+func TestRangeGrows(t *testing.T) {
+	l := NewRange[int32](16, 256)
+	for range 20 {
+		builds(&l, 0, 200)
+	}
+	if n := builds(&l, 0, 200); n != 0 {
+		t.Errorf("made %d of 200 values read again and again", n)
+	}
+	if n := l.order.Len() + l.gone.Len(); n > 256 || n != len(l.entries) {
+		t.Errorf("%d values and places in order, %d in the map, want the same and at most 256", n, len(l.entries))
+	}
+	builds(&l, 1000, 256*shrinkEvery)
+	if l.size != 16 || l.order.Len() != 16 {
+		t.Errorf("size %d and %d values after only new ones, want 16", l.size, l.order.Len())
+	}
+	if n := l.order.Len() + l.gone.Len(); n > 256 || n != len(l.entries) {
+		t.Errorf("%d values and places in order, %d in the map, want the same and at most 256", n, len(l.entries))
+	}
+}
+
+// TestRangeBounded checks that reading more by turns than the cache may ever hold does not make
+// it grow: it would make every value again all the same.
+func TestRangeBounded(t *testing.T) {
+	l := NewRange[int32](16, 64)
+	for range 10 {
+		builds(&l, 0, 100)
+	}
+	if l.size != 16 {
+		t.Errorf("size %d, want 16", l.size)
+	}
+}
+
+// TestRemove checks that a value taken out is made again, whether it was held or dropped before.
+func TestRemove(t *testing.T) {
+	l := NewRange[int32](4, 8)
+	builds(&l, 0, 6)
+	l.Remove([2]int32{0, 0}) // dropped before
+	l.Remove([2]int32{5, 0}) // held
+	if len(l.entries) != 4 || l.order.Len() != 3 || l.gone.Len() != 1 {
+		t.Fatalf("%d entries, %d values, %d places", len(l.entries), l.order.Len(), l.gone.Len())
+	}
+	if n := builds(&l, 5, 1); n != 1 {
+		t.Errorf("made %d values, want the removed one", n)
+	}
+}
+
+// TestParallel checks that everyone who asks for a value at once gets it while the cache grows
+// and shrinks.
+func TestParallel(t *testing.T) {
+	l := NewRange[int32](8, 128)
+	var wg sync.WaitGroup
+	for g := range int32(8) {
+		wg.Go(func() {
+			for i := range int32(5000) {
+				want := (i*7 + g) % 100
+				if got := l.Get([2]int32{want, 0}, func() int32 { return want }); got != want {
+					t.Errorf("got %d, want %d", got, want)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if l.size < 8 || l.size > 128 || l.order.Len() > l.size {
+		t.Errorf("size %d with %d values", l.size, l.order.Len())
+	}
+}
