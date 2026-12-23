@@ -27,6 +27,8 @@ const portalReach = 2
 
 // placePortals writes the ruined portals that reach chunk (cx, cz) into c.
 func (n *Nether) placePortals(cx, cz int32, c *Chunk) {
+	box := boxOf(cx, cz)
+	at, set := c.view(box)
 	n.portalsReach(cx, cz, func(sx, sz int32) {
 		p := n.portalAt(sx, sz)
 		if p == nil {
@@ -39,6 +41,7 @@ func (n *Nether) placePortals(cx, cz int32, c *Chunk) {
 				c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: b.X, Y: b.Y, Z: b.Z, Data: b.Data, LootTable: structure.LootTableOf(b.Data)})
 			}
 		}
+		n.stairs.Join(p.Box.Intersection(box), at, set)
 	})
 }
 

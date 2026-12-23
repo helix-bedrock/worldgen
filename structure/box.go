@@ -20,6 +20,11 @@ func (b Box) Inside(c Box) bool {
 	return b.X0 >= c.X0 && b.X1 <= c.X1 && b.Y0 >= c.Y0 && b.Y1 <= c.Y1 && b.Z0 >= c.Z0 && b.Z1 <= c.Z1
 }
 
+// Intersection is the part both boxes share, a box with no block when there is none.
+func (b Box) Intersection(c Box) Box {
+	return Box{max(b.X0, c.X0), max(b.Y0, c.Y0), max(b.Z0, c.Z0), min(b.X1, c.X1), min(b.Y1, c.Y1), min(b.Z1, c.Z1)}
+}
+
 // Raise moves the box up by dy.
 func (b Box) Raise(dy int32) Box {
 	return Box{b.X0, b.Y0 + dy, b.Z0, b.X1, b.Y1 + dy, b.Z1}

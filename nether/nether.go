@@ -92,7 +92,9 @@ type Nether struct {
 	// the assembled ones by start chunk.
 	st *structure.Lib
 	// joins joins the walls of the bastions.
-	joins         *structure.Joins
+	joins *structure.Joins
+	// stairs finds the stairs whose corners the bastions and ruined portals make.
+	stairs        *structure.Stairs
 	bastionData   *structure.JigsawData
 	bastionBiomes map[uint32]bool
 	bastions      lru.Recent // [2]int32 -> *bastion
@@ -179,6 +181,7 @@ func New(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, opts ...O
 	if n.st, err = structure.NewLib(seed, reg); err != nil {
 		return nil, err
 	}
+	n.stairs = structure.NewStairs(reg)
 	if n.joins, err = structure.NewJoins(reg, func(b uint32) bool { return int(b) < len(n.support) && n.support[b] == allFaces }); err != nil {
 		return nil, err
 	}

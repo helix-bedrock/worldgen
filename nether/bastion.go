@@ -165,14 +165,8 @@ func (n *Nether) bastionsReach(cx, cz int32, f func(b *bastion)) {
 
 // placeBastions writes the bastion pieces that reach chunk (cx, cz) into c.
 func (n *Nether) placeBastions(cx, cz int32, c *Chunk) {
-	chunkBox := structure.NewBox(cx*16, 0, cz*16, cx*16+15, Height-1, cz*16+15)
-	at := func(x, y, z int32) uint32 {
-		if !chunkBox.Contains([3]int32{x, y, z}) {
-			return structure.NoBlock
-		}
-		return c.Block(int(x&15), int(y), int(z&15))
-	}
-	set := func(x, y, z int32, id uint32) { c.set(int(x&15), int(y), int(z&15), id) }
+	chunkBox := boxOf(cx, cz)
+	at, set := c.view(chunkBox)
 	n.bastionsReach(cx, cz, func(b *bastion) {
 		if !b.bb.Intersects(chunkBox) {
 			return
@@ -184,7 +178,24 @@ func (n *Nether) placeBastions(cx, cz int32, c *Chunk) {
 				n.joins.PieceWalls(at, set, w.placed)
 			}
 		}
+		n.stairs.Join(b.bb.Intersection(chunkBox), at, set)
 	})
+}
+
+// boxOf is every block of chunk (cx, cz).
+func boxOf(cx, cz int32) structure.Box {
+	return structure.NewBox(cx*16, 0, cz*16, cx*16+15, Height-1, cz*16+15)
+}
+
+// view returns c, the chunk box covers, as functions of world positions: at gives
+// NoBlock outside it.
+func (c *Chunk) view(box structure.Box) (at func(x, y, z int32) uint32, set func(x, y, z int32, id uint32)) {
+	return func(x, y, z int32) uint32 {
+		if !box.Contains([3]int32{x, y, z}) {
+			return structure.NoBlock
+		}
+		return c.Block(int(x&15), int(y), int(z&15))
+	}, func(x, y, z int32, id uint32) { c.set(int(x&15), int(y), int(z&15), id) }
 }
 
 // chunkWorld places structure pieces into a Nether chunk.

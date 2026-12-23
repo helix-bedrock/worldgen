@@ -70,7 +70,9 @@ type End struct {
 
 	// st prepares the city templates; cities holds each laid-out city by
 	// start chunk (nil where none starts).
-	st     *structure.Lib
+	st *structure.Lib
+	// stairs finds the stairs whose corners a city's pieces make.
+	stairs *structure.Stairs
 	cities lru.Recent
 
 	// The Config's changes: steps skipped, the city gate, the placed city
@@ -124,6 +126,7 @@ func New(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, opts ...O
 	if e.st, err = structure.NewLib(seed, reg); err != nil {
 		return nil, err
 	}
+	e.stairs = structure.NewStairs(reg)
 	e.st.SetPacks(o.cfg.packs, o.cfg.Structures.templates)
 	if err := e.applyConfig(o.cfg); err != nil {
 		return nil, err

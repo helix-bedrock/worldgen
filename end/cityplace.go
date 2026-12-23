@@ -59,12 +59,20 @@ func (e *End) placeCities(cx, cz int32, c *Chunk) {
 func (e *End) placeCityPieces(cx, cz int32, c *Chunk) {
 	box := chunkBox(cx, cz)
 	r := rand.NewMT(populationSeed(e.seed, cx, cz))
+	at := func(x, y, z int32) uint32 {
+		if !box.Contains([3]int32{x, y, z}) {
+			return structure.NoBlock
+		}
+		return c.Block(int(x&15), int(y), int(z&15))
+	}
+	set := func(x, y, z int32, id uint32) { c.set(int(x&15), int(y), int(z&15), id) }
 	for ct := range e.citiesNear(cx, cz) {
 		for _, p := range ct.pieces {
 			if p.box.Intersects(box) {
 				e.placeCityPiece(c, box, p, r)
 			}
 		}
+		e.stairs.Join(ct.box.Intersection(box), at, set)
 	}
 }
 
