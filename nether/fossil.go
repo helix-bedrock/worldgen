@@ -102,11 +102,14 @@ func rotate(x, z int32, rot int32) (int32, int32) {
 	return x, z
 }
 
+// fossilSeaLevel is the Nether's sea level: a fossil's ground lies above it.
+const fossilSeaLevel = 32
+
 // netherFossil is BDS's NetherFossilFeature. From the
 // position it searches down for a spot where the template's four corners
 // stand on a block that holds one on its top or on soul sand with air at the template's
-// second-highest layer, giving up at lava, and places the template there,
-// clipped to the position's chunk. Half the time a dried ghast then sits
+// second-highest layer, giving up at lava and at the sea level, and places
+// the template there, across the chunks it reaches. Half the time a dried ghast then sits
 // on soul soil above the bones.
 func (n *Nether) netherFossil(r *region, x, y, z int32, mt *rand.MT) {
 	f := &n.fossil
@@ -123,7 +126,7 @@ func (n *Nether) netherFossil(r *region, x, y, z int32, mt *rand.MT) {
 	air := n.ids.air
 	for {
 		y--
-		if y <= 0 || y+sy+1 >= Height {
+		if y <= fossilSeaLevel || y+sy+1 >= Height {
 			return
 		}
 		lava := false
@@ -150,11 +153,10 @@ func (n *Nether) netherFossil(r *region, x, y, z int32, mt *rand.MT) {
 			break
 		}
 	}
-	cx, cz := x>>4, z>>4
 	for _, b := range t.blocks {
 		dx, dz := rotate(b.pos[0], b.pos[2], rot)
 		px, py, pz := x+dx, y+1+b.pos[1], z+dz
-		if px>>4 != cx || pz>>4 != cz || py < 0 || py >= Height {
+		if py < 0 || py >= Height {
 			continue
 		}
 		axis := b.axis
