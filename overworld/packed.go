@@ -189,8 +189,8 @@ func Pack(c *Chunk) *PackedChunk {
 		p.entities = append([]structure.EntitySpawn(nil), c.Entities...)
 	}
 	p.packTicks(c)
-	packSubs(&p.subs, c.Blocks[:], nil)
-	packSubs(p.biomes, c.Biomes[:], nil)
+	packSubs(&p.subs, c.Blocks[:])
+	packSubs(p.biomes, c.Biomes[:])
 	return p
 }
 
@@ -198,12 +198,32 @@ func Pack(c *Chunk) *PackedChunk {
 // can hold.
 const bytePaletteSize = 256
 
-// packSubs packs src (Chunk index order) into one packedSub per sub-chunk,
-// over those of base where they differ little from it, if base is not nil.
-func packSubs(subs *[Height / subChunkHeight]packedSub, src []uint16, base *[Height / subChunkHeight]packedSub) {
+// subSet is a set of a chunk's sub-chunks, bit 0 the lowest.
+type subSet uint32
+
+// add puts the sub-chunk of the block at Chunk index i in the set.
+func (s *subSet) add(i int) { *s |= 1 << (i >> subChunkShift) }
+
+// has reports whether sub-chunk sub is in the set.
+func (s subSet) has(sub int) bool { return s>>sub&1 != 0 }
+
+// packSubs packs src (Chunk index order) into one packedSub per sub-chunk.
+func packSubs(subs *[Height / subChunkHeight]packedSub, src []uint16) {
 	for s := range subs {
+		subs[s] = packSub(src[s<<subChunkShift : (s+1)<<subChunkShift])
+	}
+}
+
+// packChanged is packSubs for blocks that were base but for the sub-chunks in changed. Those are
+// packed over base's where they differ little from it.
+func packChanged(subs *[Height / subChunkHeight]packedSub, src []uint16, base *[Height / subChunkHeight]packedSub, changed subSet) {
+	for s := range subs {
+		if !changed.has(s) {
+			subs[s] = base[s]
+			continue
+		}
 		vals := src[s<<subChunkShift : (s+1)<<subChunkShift]
-		if base == nil || !overlaySub(&subs[s], vals, &base[s]) {
+		if !overlaySub(&subs[s], vals, &base[s]) {
 			subs[s] = packSub(vals)
 		}
 	}
@@ -251,12 +271,13 @@ func overlaySub(sub *packedSub, vals []uint16, base *packedSub) bool {
 // its palette fits: 1, 2, 4 or 8. Terrain before its features is mostly one to
 // four states a sub-chunk (stone, deepslate, air, water).
 func packSub(vals []uint16) packedSub {
+	// Every block as the one before it: nearly half of a chunk is air, and most biomes are alone.
+	if [subChunkBlocks - 1]uint16(vals) == [subChunkBlocks - 1]uint16(vals[1:]) {
+		return packedSub{one: vals[0]}
+	}
 	var pal [bytePaletteSize]uint16
 	var scratch [subChunkBlocks]uint8
 	n := paletteOf(vals, &pal, &scratch)
-	if n == 1 {
-		return packedSub{one: vals[0]}
-	}
 	if n > bytePaletteSize {
 		return packedSub{cells: &subCells{wide: append([]uint16(nil), vals...)}}
 	}
@@ -320,9 +341,9 @@ func unpackSub(sub *packedSub, d []uint16) {
 			k++
 		}
 	case sub.cells == nil:
-		b := sub.one
-		for j := range d {
-			d[j] = b
+		d[0] = sub.one
+		for n := 1; n < len(d); n *= 2 {
+			copy(d[n:], d[:n])
 		}
 	case sub.cells.idx != nil:
 		palette, perByte, width := sub.cells.palette, 8>>sub.log, 1<<sub.log

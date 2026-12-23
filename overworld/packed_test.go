@@ -112,15 +112,18 @@ func TestPackSubs(t *testing.T) {
 				src[i] = uint16(100 + r.IntN(states))
 			}
 			var base, subs [Height / subChunkHeight]packedSub
-			packSubs(&base, src[:], nil)
-			under := &base
-			if changes < 0 {
-				under = nil
-			}
+			packSubs(&base, src[:])
+			var changed subSet
 			for range changes {
-				src[r.IntN(subChunkBlocks)] = uint16(r.IntN(1000))
+				i := r.IntN(subChunkBlocks)
+				src[i] = uint16(r.IntN(1000))
+				changed.add(i)
 			}
-			packSubs(&subs, src[:], under)
+			if changes < 0 {
+				packSubs(&subs, src[:])
+			} else {
+				packChanged(&subs, src[:], &base, changed)
+			}
 			unpackSubs(&subs, got[:])
 			for i, b := range src {
 				if v := subs[i>>subChunkShift].at(i); v != b || got[i] != b {

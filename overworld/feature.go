@@ -777,6 +777,7 @@ type writeList struct {
 type featureWrites struct {
 	off      [17]int32                   // slot i holds blocks[off[i]:off[i+1]]
 	count    [16]int32                   // blocks placed, by slot
+	subs     [16]subSet                  // the sub-chunks with a block placed, by slot
 	blocks   []byte                      // Chunk index and block of each, in their order (see appendDelta)
 	entities [16][]structure.BlockEntity // by slot; nil for most origins
 	ticks    [16][]Tick                  // by slot; nil for most origins
@@ -829,6 +830,7 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 		var at, last uint32
 		for k, p := range s.pos {
 			list = appendDelta(list, p, uint32(s.blk[k]), &at, &last)
+			fw.subs[i].add(int(p))
 		}
 		fw.off[i+1] = int32(len(list))
 	}
@@ -1087,13 +1089,18 @@ func (o *Overworld) decorate(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, 
 }
 
 // applyOrigins applies to c the placements of the origins that reach chunk
-// (chunkX, chunkZ), phase by phase, for the first phases phases.
-func (o *Overworld) applyOrigins(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, phases int, writes func(ox, oz int32) *featureWrites) {
+// (chunkX, chunkZ), phase by phase, for the first phases phases. All other sub-chunks than those
+// in changed are as they were.
+func (o *Overworld) applyOrigins(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, phases int, writes func(ox, oz int32) *featureWrites) (changed subSet) {
 	for phase := range phases {
 		for ox := chunkX - 2; ox <= chunkX+1; ox++ {
 			for oz := chunkZ - 2; oz <= chunkZ+1; oz++ {
 				if originPhase(ox, oz) == phase {
-					o.applyWrites(c, base, writes(ox, oz), int(chunkX-ox+1)*4+int(chunkZ-oz+1))
+					fw, slot := writes(ox, oz), int(chunkX-ox+1)*4+int(chunkZ-oz+1)
+					o.applyWrites(c, base, fw, slot)
+					if fw != nil {
+						changed |= fw.subs[slot]
+					}
 				}
 			}
 		}
@@ -1103,12 +1110,13 @@ func (o *Overworld) applyOrigins(chunkX, chunkZ int32, c *Chunk, base *PackedChu
 		// than for water (gdb: the iceberg at -1296 31 on the comparison seed).
 		if phase == originPhase(chunkX, chunkZ) && !o.skip.Freeze {
 			if base != nil {
-				o.freeze(chunkX, chunkZ, c, base)
+				changed |= o.freeze(chunkX, chunkZ, c, base)
 			} else {
-				o.freeze(chunkX, chunkZ, c, c)
+				changed |= o.freeze(chunkX, chunkZ, c, c)
 			}
 		}
 	}
+	return changed
 }
 
 // stageChunk returns chunk (chunkX, chunkZ) as the origins of a phase find it:
@@ -1120,13 +1128,13 @@ func (o *Overworld) stageChunk(chunkX, chunkZ int32, phase int, base *PackedChun
 	}
 	unpackSubs(&base.subs, scratch.Blocks[:])
 	base.water.unpack(&scratch.Water)
-	o.applyOrigins(chunkX, chunkZ, scratch, base, phase, writes)
+	changed := o.applyOrigins(chunkX, chunkZ, scratch, base, phase, writes)
 	clear(scratch.BlockEntities)
 	clear(scratch.Ticks)
 	scratch.BlockEntities, scratch.Ticks = scratch.BlockEntities[:0], scratch.Ticks[:0]
 	// The second block layer goes along: features read waterlogged blocks.
 	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList, base: base, water: packWater(&scratch.Water, base.water)}
-	packSubs(&p.subs, scratch.Blocks[:], &base.subs)
+	packChanged(&p.subs, scratch.Blocks[:], &base.subs, changed)
 	return p
 }
 

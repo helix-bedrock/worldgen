@@ -57,9 +57,9 @@ func (o *Overworld) Temperature(biome uint32, x, y, z int32) float32 {
 
 // rainTop is the y above the highest block that stops rain in a column of
 // the chunk: solid blocks,
-// liquids and leaves; plants and snow layers let it through.
-func (o *Overworld) rainTop(c *Chunk, x, z int) int32 {
-	for y := MaxY - 1; y >= MinY; y-- {
+// liquids and leaves; plants and snow layers let it through. There is only air from y above up.
+func (o *Overworld) rainTop(c *Chunk, x, z, above int) int32 {
+	for y := above - 1; y >= MinY; y-- {
 		b := c.Block(x, y, z)
 		if b == o.ids.air {
 			continue
@@ -71,31 +71,49 @@ func (o *Overworld) rainTop(c *Chunk, x, z int) int32 {
 	return MinY
 }
 
+// emptyFrom is the lowest y from which on the whole chunk is air.
+func (c *Chunk) emptyFrom(air uint32) int {
+	var empty [chunkLayer]uint16
+	for i := range empty {
+		empty[i] = uint16(air)
+	}
+	for y := MaxY; y > MinY; y-- {
+		if [chunkLayer]uint16(c.Blocks[(y-1-MinY)*chunkLayer:]) != empty {
+			return y
+		}
+	}
+	return MinY
+}
+
 // freeze freezes chunk (chunkX, chunkZ), whose biomes biomes gives: a stage of
-// the chunk holds only its blocks (see stageChunk).
-func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk, biomes interface{ Biome(x, y, z int) uint32 }) {
+// the chunk holds only its blocks (see stageChunk). It returns the sub-chunks it changed.
+func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk, biomes interface{ Biome(x, y, z int) uint32 }) (changed subSet) {
 	snow, ok := o.reg.Default(blockname.SnowLayer)
 	if !ok {
-		return
+		return 0
 	}
+	above := c.emptyFrom(o.ids.air)
 	for x := range 16 {
 		for z := range 16 {
 			wx, wz := chunkX*16+int32(x), chunkZ*16+int32(z)
-			top := o.rainTop(c, x, z)
+			top := o.rainTop(c, x, z, above)
 			below := top - 1
 			if below >= MinY && below < MaxY {
 				b := c.Block(x, int(below), z)
 				// Only source water freezes; generated water is all source.
 				if b == o.ids.water && o.temperature(biomes.Biome(x, int(below), z), wx, below, wz) <= freezeTemperature {
 					c.set(x, int(below), z, o.ids.ice)
+					changed.add(int(below-MinY) * chunkLayer)
 				}
 			}
 			if top >= MinY && top < MaxY && o.snowReplaces(c.Block(x, int(top), z)) &&
 				o.temperature(biomes.Biome(x, int(top), z), wx, top, wz) <= freezeTemperature && o.snowCanStand(c, x, int(top), z) {
 				c.set(x, int(top), z, snow)
+				changed.add(int(top-MinY) * chunkLayer)
 			}
 		}
 	}
+	return changed
 }
 
 // snowCanStand is the snow layer's placement rule for the block below, as
