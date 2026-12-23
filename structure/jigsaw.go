@@ -119,14 +119,17 @@ type CappedRule struct {
 }
 
 // Expanded is a pool's elements, each repeated weight times.
-func (p *Pool) Expanded() []*Element {
-	var out []*Element
+func (p *Pool) Expanded() []*Element { return p.AppendExpanded(nil) }
+
+// AppendExpanded appends the pool's elements, each repeated weight times, to
+// dst.
+func (p *Pool) AppendExpanded(dst []*Element) []*Element {
 	for _, e := range p.Entries {
 		for range e.Weight {
-			out = append(out, e.Element)
+			dst = append(dst, e.Element)
 		}
 	}
-	return out
+	return dst
 }
 
 // CappedPicks are the template blocks a piece's capped processors turn,
@@ -812,14 +815,31 @@ type Piece struct {
 // PlacedJigsaws returns a piece's jigsaw blocks in world space.
 func (p *Piece) PlacedJigsaws() []JigsawBlock {
 	out := make([]JigsawBlock, len(p.Template.Jigsaws))
-	for i, j := range p.Template.Jigsaws {
-		rp := RotatePos(j.Pos, p.Rotation)
-		j.Pos = [3]int32{rp[0] + p.Pos[0], rp[1] + p.Pos[1], rp[2] + p.Pos[2]}
-		j.Facing = RotateFacing(j.Facing, p.Rotation)
-		j.Top = RotateFacing(j.Top, p.Rotation)
-		out[i] = j
+	for i := range out {
+		out[i] = p.Template.PlacedJigsaw(i, p.Pos, p.Rotation)
 	}
 	return out
+}
+
+// PlacedJigsaw is the template's jigsaw i in world space, for a piece at pos
+// turned by rot.
+func (t *JigsawTemplate) PlacedJigsaw(i int, pos [3]int32, rot int) JigsawBlock {
+	j := t.Jigsaws[i]
+	rp := RotatePos(j.Pos, rot)
+	j.Pos = [3]int32{rp[0] + pos[0], rp[1] + pos[1], rp[2] + pos[2]}
+	j.Facing = RotateFacing(j.Facing, rot)
+	j.Top = RotateFacing(j.Top, rot)
+	return j
+}
+
+// AppendJigsawOrder appends the indices of the template's jigsaws to dst, in
+// their own order. An assembly shuffles these instead of the jigsaws, so a
+// candidate that does not fit costs no copy of them.
+func (t *JigsawTemplate) AppendJigsawOrder(dst []int32) []int32 {
+	for i := range t.Jigsaws {
+		dst = append(dst, int32(i))
+	}
+	return dst
 }
 
 // Shuffle shuffles s in place the way BDS does, drawing from r.
@@ -834,12 +854,7 @@ func Shuffle[T any](s []T, r *rand.MT) {
 
 // WeightedShuffle is a pool's elements, each repeated weight times, shuffled.
 func (p *Pool) WeightedShuffle(r *rand.MT) []*Element {
-	var out []*Element
-	for _, e := range p.Entries {
-		for range e.Weight {
-			out = append(out, e.Element)
-		}
-	}
+	out := p.Expanded()
 	Shuffle(out, r)
 	return out
 }

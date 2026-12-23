@@ -29,6 +29,8 @@ type jigsawAssembly struct {
 	height   func(x, z int32) int32
 	maxDepth int
 	pieces   []*structure.Piece
+	// order is the order fit tries a candidate's jigsaws in, reused.
+	order []int32
 }
 
 // assembleJigsaw builds a structure from a start pool at pos (y ignored:
@@ -104,6 +106,7 @@ func (a *jigsawAssembly) fit(p *structure.Piece, j structure.JigsawBlock, pool *
 	target := [3]int32{j.Pos[0] + dir[0], j.Pos[1] + dir[1], j.Pos[2] + dir[2]}
 	insideParent := p.BB.Contains(target)
 	surface := int32(-1 << 30)
+	want, joins := structure.Opposite(j.Facing), classicTarget(j)
 	for _, el := range pool.WeightedShuffle(a.r) {
 		// An empty element places nothing and ends the search, as a
 		// success: the fallback is not tried either.
@@ -119,13 +122,13 @@ func (a *jigsawAssembly) fit(p *structure.Piece, j structure.JigsawBlock, pool *
 			continue
 		}
 		for _, rot := range a.rotations() {
-			cand := &structure.Piece{Element: el, Template: tpl, Rotation: rot}
-			cjs := cand.PlacedJigsaws()
-			structure.Shuffle(cjs, a.r)
-			for _, cj := range cjs {
-				if cj.Facing != structure.Opposite(j.Facing) || classicName(cj) != classicTarget(j) {
+			a.order = tpl.AppendJigsawOrder(a.order[:0])
+			structure.Shuffle(a.order, a.r)
+			for _, i := range a.order {
+				if t := &tpl.Jigsaws[i]; structure.RotateFacing(t.Facing, rot) != want || classicName(*t) != joins {
 					continue
 				}
+				cj := tpl.PlacedJigsaw(int(i), [3]int32{}, rot)
 				// A missing joint is rollable here, also for vertical jigsaws.
 				if (j.Facing == "up" || j.Facing == "down") && j.Joint == "aligned" && villageTop(j, p.Rotation) != villageTop(cj, rot) {
 					continue
@@ -173,11 +176,10 @@ func (a *jigsawAssembly) fit(p *structure.Piece, j structure.JigsawBlock, pool *
 						continue
 					}
 				}
-				cand.Pos = [3]int32{off[0], off[1] + dy, off[2]}
-				cand.BB = bb
-				cand.Depth = p.Depth + 1
-				// The joining jigsaw's height in the piece is its ground.
-				cand.Ground = cj.Pos[1]
+				cand := &structure.Piece{Element: el, Template: tpl, Rotation: rot,
+					Pos: [3]int32{off[0], off[1] + dy, off[2]}, BB: bb, Depth: p.Depth + 1,
+					// The joining jigsaw's height in the piece is its ground.
+					Ground: cj.Pos[1]}
 				a.pieces = append(a.pieces, cand)
 				a.children(cand)
 				return true

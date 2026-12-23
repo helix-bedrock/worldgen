@@ -49,6 +49,9 @@ type Assembly struct {
 	Pieces   []*Piece
 	Queue    []Queued
 	Feature  *JigsawTemplate
+
+	// order is the order fit tries a candidate's jigsaws in, reused.
+	order []int32
 }
 
 // Run expands the queued pieces first in, first out.
@@ -125,15 +128,15 @@ func (a *Assembly) fit(q Queued, j JigsawBlock, pool *Pool) bool {
 			continue
 		}
 		for _, rot := range rots {
-			cand := &Piece{Element: el, Template: tpl, Rotation: rot}
-			cjs := cand.PlacedJigsaws()
-			Shuffle(cjs, a.R)
-			for _, cj := range cjs {
+			a.order = tpl.AppendJigsawOrder(a.order[:0])
+			Shuffle(a.order, a.R)
+			for _, i := range a.order {
 				// The fronts must face; an aligned vertical joint must also
 				// keep its top.
-				if cj.Facing != want || cj.Name != j.Target {
+				if t := &tpl.Jigsaws[i]; t.Name != j.Target || RotateFacing(t.Facing, rot) != want {
 					continue
 				}
+				cj := tpl.PlacedJigsaw(int(i), [3]int32{}, rot)
 				if (j.Facing == "up" || j.Facing == "down") && j.Aligned && cj.Top != j.Top {
 					continue
 				}
@@ -154,9 +157,9 @@ func (a *Assembly) fit(q Queued, j JigsawBlock, pool *Pool) bool {
 					continue
 				}
 				a.Shapes[si].Out = append(a.Shapes[si].Out, bb)
-				cand.Pos, cand.BB, cand.Depth = pos, bb, q.Piece.Depth+1
-				// The joining jigsaw's height in the piece is its ground.
-				cand.Ground = cj.Pos[1]
+				cand := &Piece{Element: el, Template: tpl, Rotation: rot, Pos: pos, BB: bb, Depth: q.Piece.Depth + 1,
+					// The joining jigsaw's height in the piece is its ground.
+					Ground: cj.Pos[1]}
 				a.Pieces = append(a.Pieces, cand)
 				a.Queue = append(a.Queue, Queued{cand, si})
 				return true

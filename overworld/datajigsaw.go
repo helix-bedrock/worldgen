@@ -567,6 +567,13 @@ type djAssembly struct {
 	// junctions collects the structure's jigsaw junctions as pieces are
 	// placed.
 	junctions [][3]int32
+
+	// order, candOrder, rots and cands are reused by children and fit: the
+	// jigsaws of the piece being expanded and of the candidate in the order
+	// they are tried, the candidate's turns and the candidates.
+	order, candOrder []int32
+	rots             [4]int
+	cands            []*structure.Element
 }
 
 func (a *djAssembly) pool(name string) *structure.Pool {
@@ -582,12 +589,14 @@ func (a *djAssembly) pool(name string) *structure.Pool {
 // emptyPool is minecraft:empty: a pool with no elements.
 var emptyPool = structure.Pool{Name: "minecraft:empty", Fallback: "minecraft:empty"}
 
-// sortedJigsaws are a piece's jigsaws shuffled, then sorted by selection
-// priority, highest first.
-func (a *djAssembly) sortedJigsaws(p *structure.Piece) []structure.JigsawBlock {
-	js := p.PlacedJigsaws()
+// sortedJigsaws are the indices of a template's jigsaws shuffled, then sorted
+// by selection priority, highest first. They are written over buf.
+func (a *djAssembly) sortedJigsaws(tpl *structure.JigsawTemplate, buf []int32) []int32 {
+	js := tpl.AppendJigsawOrder(buf[:0])
 	shuffleBack(js, a.r)
-	slices.SortStableFunc(js, func(x, y structure.JigsawBlock) int { return int(y.SelPrio) - int(x.SelPrio) })
+	slices.SortStableFunc(js, func(x, y int32) int {
+		return int(tpl.Jigsaws[y].SelPrio) - int(tpl.Jigsaws[x].SelPrio)
+	})
 	return js
 }
 
@@ -731,7 +740,9 @@ func (d *djDef) assembleOne(o *Overworld, cx, cz int32) *djStructure {
 func (a *djAssembly) children(q djState) {
 	p := q.p
 	var inner *djRegion
-	for _, j := range a.sortedJigsaws(p) {
+	a.order = a.sortedJigsaws(p.Template, a.order)
+	for _, i := range a.order {
+		j := p.Template.PlacedJigsaw(int(i), p.Pos, p.Rotation)
 		pool := a.pool(j.Pool)
 		if pool == nil || len(pool.Entries) == 0 {
 			continue
@@ -749,16 +760,16 @@ func (a *djAssembly) children(q djState) {
 			}
 			region = inner
 		}
-		var cands []*structure.Element
+		// The pool's elements, then the fallback's, each shuffled alone.
+		a.cands = a.cands[:0]
 		if p.Depth != a.d.maxDepth {
-			l := pool.Expanded()
-			shuffleBack(l, a.r)
-			cands = l
+			a.cands = pool.AppendExpanded(a.cands)
+			shuffleBack(a.cands, a.r)
 		}
-		l := fallback.Expanded()
-		shuffleBack(l, a.r)
-		cands = append(cands, l...)
-		a.fit(q, j, dir, target, region, cands)
+		n := len(a.cands)
+		a.cands = fallback.AppendExpanded(a.cands)
+		shuffleBack(a.cands[n:], a.r)
+		a.fit(q, j, dir, target, region, a.cands)
 	}
 }
 
@@ -773,12 +784,16 @@ func (a *djAssembly) fit(q djState, j structure.JigsawBlock, dir [3]int32, targe
 		if tpl == nil {
 			tpl = missingTemplate
 		}
-		rots := []int{0, 1, 2, 3}
-		shuffleBack(rots, a.r)
-		for _, rot := range rots {
-			cand := &structure.Piece{Element: el, Template: tpl, Rotation: rot}
-			for _, cj := range a.sortedJigsaws(cand) {
-				if cj.Facing != want || cj.Name != j.Target && !joinsFeature(el, j) || j.Aligned && cj.Top != j.Top {
+		a.rots = [4]int{0, 1, 2, 3}
+		shuffleBack(a.rots[:], a.r)
+		for _, rot := range a.rots {
+			a.candOrder = a.sortedJigsaws(tpl, a.candOrder)
+			for _, i := range a.candOrder {
+				if t := &tpl.Jigsaws[i]; t.Name != j.Target && !joinsFeature(el, j) || structure.RotateFacing(t.Facing, rot) != want {
+					continue
+				}
+				cj := tpl.PlacedJigsaw(int(i), [3]int32{}, rot)
+				if j.Aligned && cj.Top != j.Top {
 					continue
 				}
 				pos := [3]int32{target[0] - cj.Pos[0], target[1] - cj.Pos[1], target[2] - cj.Pos[2]}
@@ -787,11 +802,11 @@ func (a *djAssembly) fit(q djState, j structure.JigsawBlock, dir [3]int32, targe
 					continue
 				}
 				region.out = append(region.out, bb)
-				cand.Pos, cand.BB, cand.Depth = pos, bb, q.p.Depth+1
-				// The joining jigsaw's height in the piece is its
-				// ground, as for villages.
-				// VERIFY: for data-driven structures.
-				cand.Ground = cj.Pos[1]
+				cand := &structure.Piece{Element: el, Template: tpl, Rotation: rot, Pos: pos, BB: bb, Depth: q.p.Depth + 1,
+					// The joining jigsaw's height in the piece is its
+					// ground, as for villages.
+					// VERIFY: for data-driven structures.
+					Ground: cj.Pos[1]}
 				if !q.p.Element.TerrainMatching && !el.TerrainMatching {
 					// Two rigid pieces share one ground height: the child
 					// keeps the parent's (matches BDS's trial chambers).
