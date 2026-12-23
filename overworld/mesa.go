@@ -46,13 +46,11 @@ func (m *mesaNoises) buildBands(mt *rand.MT) {
 	for i := range b {
 		b[i] = bandPlain
 	}
-	for i := int32(0); ; {
-		p := i + mt.IntN(5) + 1
-		if p > bandCount-1 {
-			break
+	for i := int32(0); i < bandCount; i++ {
+		i += mt.IntN(5) + 1
+		if i < bandCount {
+			b[i] = bandOrange
 		}
-		b[p] = bandOrange
-		i = p + 1
 	}
 	m.strip(mt, bandYellow, 0)
 	m.strip(mt, bandBrown, 1)
