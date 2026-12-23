@@ -182,7 +182,7 @@ func (f *icePatchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blo
 			}
 			for by := y - 1; by <= y+1; by++ {
 				b, ok := w.block(bx, by, bz)
-				if ok && (b == s.snow || b == s.ice || w.o.hasBlockTag(b, "dirt")) {
+				if ok && (b == s.snow || b == s.ice || w.o.blockName(b) == blockname.Dirt) {
 					w.set(bx, by, bz, s.packed)
 				}
 			}
