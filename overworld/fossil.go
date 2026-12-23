@@ -109,9 +109,10 @@ var fossilTemplates = [8]string{
 }
 
 // fossilFeature is FossilFeature: a bone template buried
-// 15 to 24 blocks under the lowest surface over its footprint, inside the
-// chunk, placed twice from the same integrity seed: bone at 0.9, then at
-// 0.1 with bone blocks turned to the ore.
+// 15 to 24 blocks under the lowest solid ground over its footprint (the
+// bottom of a swamp's water, not its surface), inside the chunk, placed twice
+// from the same integrity seed: bone at 0.9, then at 0.1 with bone blocks
+// turned to the ore.
 type fossilFeature struct {
 	ore      uint32
 	maxEmpty int32
@@ -161,7 +162,7 @@ func (f *fossilFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (block
 	oz := r.IntN(16 - sz)
 	for i := int32(0); i < sx; i++ {
 		for j := int32(0); j < sz; j++ {
-			y = min(y, w.heightmap(x+ox+i, z+oz+j))
+			y = min(y, w.aboveTopSolid(x+ox+i, z+oz+j))
 		}
 	}
 	y = max(y-r.IntN(10)-15, MinY+10)
