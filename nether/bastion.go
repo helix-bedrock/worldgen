@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	"github.com/helix-bedrock/worldgen/rand"
@@ -68,7 +69,7 @@ func (n *Nether) loadBastions(biomeIDs map[string]uint32) error {
 		return err
 	}
 	n.bastionBiomes = map[uint32]bool{}
-	for _, name := range []string{"hell", "soulsand_valley", "crimson_forest", "warped_forest"} {
+	for _, name := range []string{biome.Hell, biome.SoulsandValley, biome.CrimsonForest, biome.WarpedForest} {
 		id, ok := biomeIDs[name]
 		if !ok {
 			return fmt.Errorf("worldgen: biome %s missing from the biome list", name)

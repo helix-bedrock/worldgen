@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/world/nbtkey"
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -41,9 +42,9 @@ const (
 
 // outpostBiomes are the biomes an outpost starts in.
 func outpostBiomes() []string {
-	return []string{"plains", "sunflower_plains", "savanna", "ice_plains", "taiga", "taiga_hills",
-		"cold_taiga", "cold_taiga_hills", "desert", "meadow", "frozen_peaks", "jagged_peaks", "stony_peaks",
-		"snowy_slopes", "cherry_grove", "grove"}
+	return []string{biome.Plains, biome.SunflowerPlains, biome.Savanna, biome.IcePlains, biome.Taiga, biome.TaigaHills,
+		biome.ColdTaiga, biome.ColdTaigaHills, biome.Desert, biome.Meadow, biome.FrozenPeaks, biome.JaggedPeaks, biome.StonyPeaks,
+		biome.SnowySlopes, biome.CherryGrove, biome.Grove}
 }
 
 // outpostFeatures are the feature templates in BDS's table order

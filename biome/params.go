@@ -45,41 +45,41 @@ var (
 // index (dry..wet). Bedrock names; "" means no variant.
 var (
 	oceans = [2][5]string{
-		{"deep_frozen_ocean", "deep_cold_ocean", "deep_ocean", "deep_lukewarm_ocean", "warm_ocean"},
-		{"frozen_ocean", "cold_ocean", "ocean", "lukewarm_ocean", "warm_ocean"},
+		{DeepFrozenOcean, DeepColdOcean, DeepOcean, DeepLukewarmOcean, WarmOcean},
+		{FrozenOcean, ColdOcean, Ocean, LukewarmOcean, WarmOcean},
 	}
 	middle = [5][5]string{
-		{"ice_plains", "ice_plains", "ice_plains", "cold_taiga", "taiga"},
-		{"plains", "plains", "forest", "taiga", "redwood_taiga_mutated"},
-		{"flower_forest", "plains", "forest", "birch_forest", "roofed_forest"},
-		{"savanna", "savanna", "forest", "jungle", "jungle"},
-		{"desert", "desert", "desert", "desert", "desert"},
+		{IcePlains, IcePlains, IcePlains, ColdTaiga, Taiga},
+		{Plains, Plains, Forest, Taiga, RedwoodTaigaMutated},
+		{FlowerForest, Plains, Forest, BirchForest, RoofedForest},
+		{Savanna, Savanna, Forest, Jungle, Jungle},
+		{Desert, Desert, Desert, Desert, Desert},
 	}
 	middleVariant = [5][5]string{
-		{"ice_plains_spikes", "", "cold_taiga", "", ""},
-		{"dappled_forest", "", "", "", "mega_taiga"},
-		{"sunflower_plains", "", "", "birch_forest_mutated", ""},
-		{"", "", "plains", "jungle_edge", "bamboo_jungle"},
+		{IcePlainsSpikes, "", ColdTaiga, "", ""},
+		{DappledForest, "", "", "", MegaTaiga},
+		{SunflowerPlains, "", "", BirchForestMutated, ""},
+		{"", "", Plains, JungleEdge, BambooJungle},
 		{"", "", "", "", ""},
 	}
 	plateau = [5][5]string{
-		{"ice_plains", "ice_plains", "ice_plains", "cold_taiga", "cold_taiga"},
-		{"meadow", "meadow", "forest", "taiga", "redwood_taiga_mutated"},
-		{"meadow", "meadow", "meadow", "meadow", "pale_garden"},
-		{"savanna_plateau", "savanna_plateau", "forest", "forest", "jungle"},
-		{"mesa", "mesa", "mesa", "mesa_plateau_stone", "mesa_plateau_stone"},
+		{IcePlains, IcePlains, IcePlains, ColdTaiga, ColdTaiga},
+		{Meadow, Meadow, Forest, Taiga, RedwoodTaigaMutated},
+		{Meadow, Meadow, Meadow, Meadow, PaleGarden},
+		{SavannaPlateau, SavannaPlateau, Forest, Forest, Jungle},
+		{Mesa, Mesa, Mesa, MesaPlateauStone, MesaPlateauStone},
 	}
 	plateauVariant = [5][5]string{
-		{"ice_plains_spikes", "", "", "", ""},
-		{"cherry_grove", "", "meadow", "meadow", "mega_taiga"},
-		{"cherry_grove", "cherry_grove", "forest", "birch_forest", ""},
+		{IcePlainsSpikes, "", "", "", ""},
+		{CherryGrove, "", Meadow, Meadow, MegaTaiga},
+		{CherryGrove, CherryGrove, Forest, BirchForest, ""},
 		{"", "", "", "", ""},
-		{"mesa_bryce", "mesa_bryce", "", "", ""},
+		{MesaBryce, MesaBryce, "", "", ""},
 	}
 	shattered = [5][5]string{
-		{"extreme_hills_mutated", "extreme_hills_mutated", "extreme_hills", "extreme_hills_plus_trees", "extreme_hills_plus_trees"},
-		{"extreme_hills_mutated", "extreme_hills_mutated", "extreme_hills", "extreme_hills_plus_trees", "extreme_hills_plus_trees"},
-		{"extreme_hills", "extreme_hills", "extreme_hills", "extreme_hills_plus_trees", "extreme_hills_plus_trees"},
+		{ExtremeHillsMutated, ExtremeHillsMutated, ExtremeHills, ExtremeHillsPlusTrees, ExtremeHillsPlusTrees},
+		{ExtremeHillsMutated, ExtremeHillsMutated, ExtremeHills, ExtremeHillsPlusTrees, ExtremeHillsPlusTrees},
+		{ExtremeHills, ExtremeHills, ExtremeHills, ExtremeHillsPlusTrees, ExtremeHillsPlusTrees},
 		{"", "", "", "", ""},
 		{"", "", "", "", ""},
 	}
@@ -107,7 +107,7 @@ func (b *builder) surface(t, h, c, e, w Param, biome string) {
 }
 
 func (b *builder) offCoast() {
-	b.surface(full, full, mushroomCont, full, full, "mushroom_island")
+	b.surface(full, full, mushroomCont, full, full, MushroomIsland)
 	for i, t := range temperatures {
 		b.surface(t, full, deepOceanCont, full, full, oceans[0][i])
 		b.surface(t, full, oceanCont, full, full, oceans[1][i])
@@ -184,9 +184,9 @@ func (b *builder) highSlice(w Param) {
 }
 
 func (b *builder) midSlice(w Param) {
-	b.surface(full, full, coastCont, join(erosions[0], erosions[2]), w, "stone_beach")
-	b.surface(join(temperatures[1], temperatures[2]), full, join(nearCont, farCont), erosions[6], w, "swampland")
-	b.surface(join(temperatures[3], temperatures[4]), full, join(nearCont, farCont), erosions[6], w, "mangrove_swamp")
+	b.surface(full, full, coastCont, join(erosions[0], erosions[2]), w, StoneBeach)
+	b.surface(join(temperatures[1], temperatures[2]), full, join(nearCont, farCont), erosions[6], w, Swampland)
+	b.surface(join(temperatures[3], temperatures[4]), full, join(nearCont, farCont), erosions[6], w, MangroveSwamp)
 	for i, t := range temperatures {
 		for j, h := range humidities {
 			mid := pickMiddle(i, j, w)
@@ -232,9 +232,9 @@ func (b *builder) midSlice(w Param) {
 }
 
 func (b *builder) lowSlice(w Param) {
-	b.surface(full, full, coastCont, join(erosions[0], erosions[2]), w, "stone_beach")
-	b.surface(join(temperatures[1], temperatures[2]), full, join(nearCont, farCont), erosions[6], w, "swampland")
-	b.surface(join(temperatures[3], temperatures[4]), full, join(nearCont, farCont), erosions[6], w, "mangrove_swamp")
+	b.surface(full, full, coastCont, join(erosions[0], erosions[2]), w, StoneBeach)
+	b.surface(join(temperatures[1], temperatures[2]), full, join(nearCont, farCont), erosions[6], w, Swampland)
+	b.surface(join(temperatures[3], temperatures[4]), full, join(nearCont, farCont), erosions[6], w, MangroveSwamp)
 	for i, t := range temperatures {
 		for j, h := range humidities {
 			mid := pickMiddle(i, j, w)
@@ -263,23 +263,23 @@ func (b *builder) lowSlice(w Param) {
 // riverOrShore is river, or stone beach where the weirdness is all negative.
 func riverOrShore(w Param, river string) string {
 	if w.Max < 0 {
-		return "stone_beach"
+		return StoneBeach
 	}
 	return river
 }
 
 func (b *builder) valleys(w Param) {
-	b.surface(frozen, full, coastCont, join(erosions[0], erosions[1]), w, riverOrShore(w, "frozen_river"))
-	b.surface(unfrozen, full, coastCont, join(erosions[0], erosions[1]), w, riverOrShore(w, "river"))
-	b.surface(frozen, full, nearCont, join(erosions[0], erosions[1]), w, "frozen_river")
-	b.surface(unfrozen, full, nearCont, join(erosions[0], erosions[1]), w, "river")
-	b.surface(frozen, full, join(coastCont, farCont), join(erosions[2], erosions[5]), w, "frozen_river")
-	b.surface(unfrozen, full, join(coastCont, farCont), join(erosions[2], erosions[5]), w, "river")
-	b.surface(frozen, full, coastCont, erosions[6], w, "frozen_river")
-	b.surface(unfrozen, full, coastCont, erosions[6], w, "river")
-	b.surface(join(temperatures[1], temperatures[2]), full, join(inlandCont, farCont), erosions[6], w, "swampland")
-	b.surface(join(temperatures[3], temperatures[4]), full, join(inlandCont, farCont), erosions[6], w, "mangrove_swamp")
-	b.surface(frozen, full, join(inlandCont, farCont), erosions[6], w, "frozen_river")
+	b.surface(frozen, full, coastCont, join(erosions[0], erosions[1]), w, riverOrShore(w, FrozenRiver))
+	b.surface(unfrozen, full, coastCont, join(erosions[0], erosions[1]), w, riverOrShore(w, River))
+	b.surface(frozen, full, nearCont, join(erosions[0], erosions[1]), w, FrozenRiver)
+	b.surface(unfrozen, full, nearCont, join(erosions[0], erosions[1]), w, River)
+	b.surface(frozen, full, join(coastCont, farCont), join(erosions[2], erosions[5]), w, FrozenRiver)
+	b.surface(unfrozen, full, join(coastCont, farCont), join(erosions[2], erosions[5]), w, River)
+	b.surface(frozen, full, coastCont, erosions[6], w, FrozenRiver)
+	b.surface(unfrozen, full, coastCont, erosions[6], w, River)
+	b.surface(join(temperatures[1], temperatures[2]), full, join(inlandCont, farCont), erosions[6], w, Swampland)
+	b.surface(join(temperatures[3], temperatures[4]), full, join(inlandCont, farCont), erosions[6], w, MangroveSwamp)
+	b.surface(frozen, full, join(inlandCont, farCont), erosions[6], w, FrozenRiver)
 	for i, t := range temperatures {
 		for j, h := range humidities {
 			b.surface(t, h, join(midCont, farCont), join(erosions[0], erosions[1]), w, pickMiddleOrBadlands(i, j, w))
@@ -294,12 +294,12 @@ func (b *builder) valleys(w Param) {
 func (b *builder) underground() {
 	cave := span(0.2, 0.9)
 	notHumid := span(-1, 0.7)
-	b.add(full, notHumid, span(0.8, 1), full, cave, full, "dripstone_caves")
-	b.add(full, span(0.7, 1), full, full, cave, full, "lush_caves")
+	b.add(full, notHumid, span(0.8, 1), full, cave, full, DripstoneCaves)
+	b.add(full, span(0.7, 1), full, full, cave, full, LushCaves)
 	// Bedrock only.
-	b.add(full, notHumid, join(coastCont, inlandCont), join(erosions[5], erosions[6]), cave, span(-1.1, -0.85), "sulfur_caves")
-	b.add(full, full, full, join(erosions[0], erosions[1]), point(1.1), full, "deep_dark")
-	b.add(span(-1, -0.8), notHumid, join(deepOceanCont, oceanCont), full, cave, span(0.5, 1.1), "ice_caves")
+	b.add(full, notHumid, join(coastCont, inlandCont), join(erosions[5], erosions[6]), cave, span(-1.1, -0.85), SulfurCaves)
+	b.add(full, full, full, join(erosions[0], erosions[1]), point(1.1), full, DeepDark)
+	b.add(span(-1, -0.8), notHumid, join(deepOceanCont, oceanCont), full, cave, span(0.5, 1.1), IceCaves)
 }
 
 func pickMiddle(i, j int, w Param) string {
@@ -328,7 +328,7 @@ func pickMiddleOrBadlandsOrSlope(i, j int, w Param) string {
 
 func maybeWindsweptSavanna(i, j int, w Param, fallback string) string {
 	if i > 1 && j < 4 && w.Max >= 0 {
-		return "savanna_mutated"
+		return SavannaMutated
 	}
 	return fallback
 }
@@ -344,24 +344,24 @@ func pickShatteredCoast(i, j int, w Param) string {
 func pickBeach(i int) string {
 	switch i {
 	case 0:
-		return "cold_beach"
+		return ColdBeach
 	case 4:
-		return "desert"
+		return Desert
 	}
-	return "beach"
+	return Beach
 }
 
 func pickBadlands(j int, w Param) string {
 	if j < 2 {
 		if w.Max < 0 {
-			return "mesa"
+			return Mesa
 		}
-		return "mesa_bryce"
+		return MesaBryce
 	}
 	if j < 3 {
-		return "mesa"
+		return Mesa
 	}
-	return "mesa_plateau_stone"
+	return MesaPlateauStone
 }
 
 func pickPlateau(i, j int, w Param) string {
@@ -376,12 +376,12 @@ func pickPlateau(i, j int, w Param) string {
 func pickPeak(i, j int, w Param) string {
 	if i <= 2 {
 		if w.Max < 0 {
-			return "jagged_peaks"
+			return JaggedPeaks
 		}
-		return "frozen_peaks"
+		return FrozenPeaks
 	}
 	if i == 3 {
-		return "stony_peaks"
+		return StonyPeaks
 	}
 	return pickBadlands(j, w)
 }
@@ -391,9 +391,9 @@ func pickSlope(i, j int, w Param) string {
 		return pickPlateau(i, j, w)
 	}
 	if j <= 1 {
-		return "snowy_slopes"
+		return SnowySlopes
 	}
-	return "grove"
+	return Grove
 }
 
 func pickShattered(i, j int, w Param) string {

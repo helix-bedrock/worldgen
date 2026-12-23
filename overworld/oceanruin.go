@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/blocktable"
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/blocks"
 
 	"github.com/helix-bedrock/worldgen/rand"
@@ -86,28 +87,28 @@ func ruinBiomes() map[string]ruinBiome {
 	deep := ruinBiome{true, false, ruinLargeDeep, ruinClusterDeep}
 	warm := ruinBiome{true, true, ruinLargeShallow, ruinClusterWarm}
 	return map[string]ruinBiome{
-		"ocean":               shallow,
-		"deep_ocean":          deep,
-		"cold_ocean":          shallow,
-		"deep_cold_ocean":     deep,
-		"frozen_ocean":        shallow,
-		"deep_frozen_ocean":   deep,
-		"warm_ocean":          warm,
-		"deep_warm_ocean":     warm,
-		"lukewarm_ocean":      warm,
-		"deep_lukewarm_ocean": warm,
+		biome.Ocean:             shallow,
+		biome.DeepOcean:         deep,
+		biome.ColdOcean:         shallow,
+		biome.DeepColdOcean:     deep,
+		biome.FrozenOcean:       shallow,
+		biome.DeepFrozenOcean:   deep,
+		biome.WarmOcean:         warm,
+		biome.DeepWarmOcean:     warm,
+		biome.LukewarmOcean:     warm,
+		biome.DeepLukewarmOcean: warm,
 	}
 }
 
 // monumentDeepBiomes are the biomes a monument's middle must be in
 func monumentDeepBiomes() []string {
-	return []string{"deep_ocean", "deep_cold_ocean", "deep_lukewarm_ocean", "deep_warm_ocean", "deep_frozen_ocean"}
+	return []string{biome.DeepOcean, biome.DeepColdOcean, biome.DeepLukewarmOcean, biome.DeepWarmOcean, biome.DeepFrozenOcean}
 }
 
 // monumentWaterBiomes are the biomes all around a monument.
 func monumentWaterBiomes() []string {
-	return []string{"ocean", "deep_ocean", "cold_ocean", "deep_cold_ocean", "frozen_ocean", "deep_frozen_ocean",
-		"lukewarm_ocean", "deep_lukewarm_ocean", "warm_ocean", "deep_warm_ocean", "frozen_river", "river"}
+	return []string{biome.Ocean, biome.DeepOcean, biome.ColdOcean, biome.DeepColdOcean, biome.FrozenOcean, biome.DeepFrozenOcean,
+		biome.LukewarmOcean, biome.DeepLukewarmOcean, biome.WarmOcean, biome.DeepWarmOcean, biome.FrozenRiver, biome.River}
 }
 
 // Monument biome test radii in blocks.
@@ -227,9 +228,9 @@ type ruinPiece struct {
 // initOceanStructures fills the per-biome ocean structure tables.
 func (o *Overworld) initOceanStructures(biomeIDs map[string]uint32, n uint32) error {
 	o.ruinBiome = make([]ruinBiome, n)
-	o.ruinOcean = ruinBiomes()["ocean"]
+	o.ruinOcean = ruinBiomes()[biome.Ocean]
 	o.outsideBiome = ^uint32(0)
-	if id, ok := biomeIDs["ocean"]; ok {
+	if id, ok := biomeIDs[biome.Ocean]; ok {
 		o.outsideBiome = id
 	}
 	for name, rb := range ruinBiomes() {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/world/nbtkey"
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -43,12 +44,12 @@ const (
 
 // shipBiomes are the biomes a shipwreck starts in.
 func shipBiomes() []string {
-	return []string{"beach", "cold_beach", "mushroom_island_shore", "ocean", "deep_ocean", "cold_ocean",
-		"deep_cold_ocean", "lukewarm_ocean", "deep_lukewarm_ocean", "frozen_ocean", "deep_frozen_ocean", "warm_ocean"}
+	return []string{biome.Beach, biome.ColdBeach, biome.MushroomIslandShore, biome.Ocean, biome.DeepOcean, biome.ColdOcean,
+		biome.DeepColdOcean, biome.LukewarmOcean, biome.DeepLukewarmOcean, biome.FrozenOcean, biome.DeepFrozenOcean, biome.WarmOcean}
 }
 
 // shipBeaches are the biomes that make a beached ship (mask).
-func shipBeaches() []string { return []string{"beach", "cold_beach", "mushroom_island_shore"} }
+func shipBeaches() []string { return []string{biome.Beach, biome.ColdBeach, biome.MushroomIslandShore} }
 
 // shipTemplates in BDS's order; beached ships draw from the
 // first shipUprightTemplates, which leaves out the upside-down ones.

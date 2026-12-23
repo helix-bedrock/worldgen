@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 
@@ -60,10 +61,10 @@ const (
 // scatterBiomes are the biomes each kind starts in (lists them
 // all; maps them to kinds).
 var scatterBiomes = map[string]uint8{
-	"desert": scatterDesert, "desert_hills": scatterDesert,
-	"jungle": scatterJungle, "jungle_hills": scatterJungle,
-	"swampland": scatterHut, "swampland_mutated": scatterHut,
-	"ice_plains": scatterIgloo, "cold_taiga": scatterIgloo, "snowy_slopes": scatterIgloo,
+	biome.Desert: scatterDesert, biome.DesertHills: scatterDesert,
+	biome.Jungle: scatterJungle, biome.JungleHills: scatterJungle,
+	biome.Swampland: scatterHut, biome.SwamplandMutated: scatterHut,
+	biome.IcePlains: scatterIgloo, biome.ColdTaiga: scatterIgloo, biome.SnowySlopes: scatterIgloo,
 }
 
 // scatterSize is each kind's piece size (x, y, z).

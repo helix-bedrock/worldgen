@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/noise"
@@ -21,7 +22,7 @@ import (
 const Height = 256
 
 // biomeName is the End's one biome.
-const biomeName = "the_end"
+const biomeName = biome.TheEnd
 
 // Chunk is the generator output for one 16x16 column. Blocks holds
 // registry indices, index y<<8 | z<<4 | x.

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 
@@ -55,8 +56,8 @@ const (
 
 // mansionBiomes are the biomes a mansion starts in.
 func mansionBiomes() []string {
-	return []string{"pale_garden", "roofed_forest", "roofed_forest_mutated", "dripstone_caves",
-		"lush_caves", "sulfur_caves"}
+	return []string{biome.PaleGarden, biome.RoofedForest, biome.RoofedForestMutated, biome.DripstoneCaves,
+		biome.LushCaves, biome.SulfurCaves}
 }
 
 // Horizontal directions in Bedrock's numbering, as the placer uses them.

@@ -365,7 +365,7 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	}
 	o.biomes = biome.NewTree(entries, biomeIDs)
 	o.deepDark = math.MaxUint32
-	if id, ok := biomeIDs["deep_dark"]; ok {
+	if id, ok := biomeIDs[biome.DeepDark]; ok {
 		o.deepDark = id
 	}
 	names := []blocks.Want{

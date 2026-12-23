@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/world/nbtkey"
+	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -43,7 +44,7 @@ const (
 
 // treasureBiomes are the biomes all around a buried treasure.
 func treasureBiomes() []string {
-	return []string{"beach", "cold_beach", "stone_beach", "mushroom_island_shore"}
+	return []string{biome.Beach, biome.ColdBeach, biome.StoneBeach, biome.MushroomIslandShore}
 }
 
 // isTreasureChunk reports whether a buried treasure starts in chunk
