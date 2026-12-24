@@ -611,7 +611,8 @@ func (o *Overworld) veinUseCharge(w *featureWorld, sb *sculkBlocks, sp *sculkSpr
 type sculkPatchFeature struct {
 	sb *sculkBlocks
 	// solid is, by block state, the block's own BDS solid flag (full opaque
-	// blocks): the central block goes only on top of one of these.
+	// blocks): a patch starts only beside one of these, and its central block
+	// goes only on top of one.
 	solid                      []bool
 	on                         blockMatcher
 	central                    uint32
@@ -665,7 +666,12 @@ func (o *Overworld) parseSculkPatch(raw json.RawMessage) (placer, error) {
 	return f, nil
 }
 
-func (o *Overworld) solidBlock(b uint32) bool { return b != o.ids.air && o.solidMaterial(b) }
+// solidAt reports whether the block at (x, y, z) has BDS's own solid flag: not
+// stairs, slabs or glass, whose material is solid too.
+func (f *sculkPatchFeature) solidAt(w *featureWorld, x, y, z int32) bool {
+	b, _ := w.block(x, y, z)
+	return int(b) < len(f.solid) && f.solid[b]
+}
 
 func (f *sculkPatchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
 	o, sb := w.o, f.sb
@@ -680,9 +686,14 @@ func (f *sculkPatchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 		found := false
 		for _, face := range spreadFaceOrder() {
 			st := faceStep()[face]
-			nb, _ := w.block(x+st[0], y+st[1], z+st[2])
-			if f.on.empty() && o.solidBlock(nb) || !f.on.empty() && f.on.match(o, nb) {
-				found = true
+			nx, ny, nz := x+st[0], y+st[1], z+st[2]
+			if f.on.empty() {
+				found = f.solidAt(w, nx, ny, nz)
+			} else {
+				nb, _ := w.block(nx, ny, nz)
+				found = f.on.match(o, nb)
+			}
+			if found {
 				break
 			}
 		}
@@ -704,7 +715,7 @@ func (f *sculkPatchFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 	if f.centralChance >= r.Float() && f.hasCentral {
 		// BDS tests the block's own solid flag here, not its material: no
 		// catalyst on a sculk sensor the patch grew below it.
-		if below, _ := w.block(x, y-1, z); int(below) < len(f.solid) && f.solid[below] {
+		if f.solidAt(w, x, y-1, z) {
 			w.set(x, y, z, f.central)
 		}
 	}
