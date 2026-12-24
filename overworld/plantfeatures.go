@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -372,7 +373,7 @@ func (f *legacyFlowerFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) 
 // flowers' canSurvive): a dirt-tagged block below.
 func (o *Overworld) onSoil(w *featureWorld, x, y, z int32) bool {
 	below, ok := w.block(x, y-1, z)
-	return ok && o.hasBlockTag(below, "dirt")
+	return ok && o.hasBlockTag(below, blocks.TagDirt)
 }
 
 // meadowFlowerFeature places one plant chosen by noise alone: how many

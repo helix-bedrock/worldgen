@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -1116,7 +1117,7 @@ func (o *Overworld) netherSoil(b uint32) bool {
 	case blockname.CrimsonNylium, blockname.WarpedNylium, blockname.SoulSoil:
 		return true
 	}
-	return o.hasBlockTag(b, "dirt")
+	return o.hasBlockTag(b, blocks.TagDirt)
 }
 
 // doublePlants are the two-block plants: their placement rule also needs
@@ -1211,7 +1212,7 @@ func (f *singleBlockFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (
 		if !ok {
 			return blockPos{}, false
 		}
-		if c.soil && !w.o.hasBlockTag(below, "dirt") {
+		if c.soil && !w.o.hasBlockTag(below, blocks.TagDirt) {
 			return blockPos{}, false
 		}
 		if c.sand && !w.o.deadBushSoil(below) {

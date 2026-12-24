@@ -3,6 +3,7 @@ package overworld
 import (
 	"strings"
 
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -88,7 +89,7 @@ func (f *cactusFeature) survives(w *featureWorld, x, y, z int32) bool {
 		return false
 	}
 	below, ok := w.block(x, y-1, z)
-	return ok && (below == f.cactus || o.hasBlockTag(below, "sand"))
+	return ok && (below == f.cactus || o.hasBlockTag(below, blocks.TagSand))
 }
 
 // deadBushFeature is BDS's DeadBushFeature (place): from the origin it
@@ -104,7 +105,7 @@ func (f *deadBushFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blo
 	for y > MinY {
 		b, ok := w.block(x, y, z)
 		y--
-		if !ok || b != o.ids.air && !o.hasBlockTag(b, "leaves") {
+		if !ok || b != o.ids.air && !o.hasBlockTag(b, blocks.TagLeaves) {
 			break
 		}
 	}
@@ -132,7 +133,7 @@ func (f *deadBushFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blo
 func (o *Overworld) deadBushSoil(b uint32) bool {
 	n := o.blockName(b)
 	switch {
-	case o.hasBlockTag(b, "dirt") && n != blockname.Farmland, o.hasBlockTag(b, "sand"), n == blockname.HardenedClay:
+	case o.hasBlockTag(b, blocks.TagDirt) && n != blockname.Farmland, o.hasBlockTag(b, blocks.TagSand), n == blockname.HardenedClay:
 		return true
 	}
 	return strings.HasSuffix(n, "_terracotta") && !strings.HasSuffix(n, "_glazed_terracotta")
@@ -367,7 +368,7 @@ func (f *fireflyBushFeature) mayPlace(w *featureWorld, x, y, z int32) bool {
 		return false
 	}
 	below, ok := w.block(x, y-1, z)
-	return ok && o.hasBlockTag(below, "dirt")
+	return ok && o.hasBlockTag(below, blocks.TagDirt)
 }
 
 func (f *fireflyBushFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {
@@ -467,7 +468,7 @@ func doublePlantMayPlace(w *featureWorld, x, y, z int32) bool {
 	if !ok || o.isWater(b) || b == o.ids.lava || b == o.ids.flowingLava || !o.builtOver(b) {
 		return false
 	}
-	if below, ok := w.block(x, y-1, z); !ok || !o.hasBlockTag(below, "dirt") {
+	if below, ok := w.block(x, y-1, z); !ok || !o.hasBlockTag(below, blocks.TagDirt) {
 		return false
 	}
 	above, ok := w.block(x, y+1, z)
@@ -514,7 +515,7 @@ func (f *eyeblossomFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 	if b, ok := w.block(x, y, z); !ok || b != o.ids.air {
 		return blockPos{}, false
 	}
-	if below, ok := w.block(x, y-1, z); !ok || !o.hasBlockTag(below, "dirt") {
+	if below, ok := w.block(x, y-1, z); !ok || !o.hasBlockTag(below, blocks.TagDirt) {
 		return blockPos{}, false
 	}
 	w.set(x, y, z, f.flower)
@@ -541,7 +542,7 @@ type rootSystemFeature struct {
 // block, water or leaves.
 // VERIFY: plant materials pass only on a region check that was not read.
 func azaleaSpace(o *Overworld, b uint32) bool {
-	return b == o.ids.air || o.builtOver(b) || o.waterMaterial(b) || o.hasBlockTag(b, "leaves")
+	return b == o.ids.air || o.builtOver(b) || o.waterMaterial(b) || o.hasBlockTag(b, blocks.TagLeaves)
 }
 
 // sulfurSpringSpace is the sulfur spring trail's space test:

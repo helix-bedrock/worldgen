@@ -4,14 +4,13 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/blocks"
-
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -284,7 +283,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 		if fl.MaterialFlags&blocks.MaterialSolid != 0 {
 			o.waterPlant[i] |= solidFlag
 		}
-		if fl.MaterialFlags&(blocks.MaterialBlocksMotion|blocks.MaterialLiquid) == blocks.MaterialBlocksMotion && !o.hasBlockTag(uint32(i), "leaves") {
+		if fl.MaterialFlags&(blocks.MaterialBlocksMotion|blocks.MaterialLiquid) == blocks.MaterialBlocksMotion && !o.hasBlockTag(uint32(i), blocks.TagLeaves) {
 			o.waterPlant[i] |= motionFlag
 		}
 		if fl.MaterialFlags&blocks.MaterialBlocksMotion != 0 && fl.Properties&blocks.PropertyCubeShaped != 0 {

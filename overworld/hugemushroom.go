@@ -1,6 +1,7 @@
 package overworld
 
 import (
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -94,7 +95,7 @@ func (f *hugeMushroomFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) 
 				if !ok {
 					return blockPos{}, false
 				}
-				if b == w.o.ids.air || w.o.hasBlockTag(b, "leaves") {
+				if b == w.o.ids.air || w.o.hasBlockTag(b, blocks.TagLeaves) {
 					continue
 				}
 				if cx == x && cy == y && cz == z && (b == f.plants[0] || b == f.plants[1]) {

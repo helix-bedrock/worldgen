@@ -3,12 +3,14 @@ package overworld
 import (
 	"slices"
 
+	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
+	"github.com/helix-bedrock/worldgen/rand"
+	"github.com/helix-bedrock/worldgen/structure"
+
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/world/nbtkey"
-	"github.com/helix-bedrock/worldgen/biome"
-	"github.com/helix-bedrock/worldgen/rand"
-	"github.com/helix-bedrock/worldgen/structure"
 )
 
 // Pillager outposts, written from BDS 1.26.52: PillagerOutpostFeature
@@ -288,7 +290,7 @@ func (b *scBuild) outpostFoundations(placed []structure.Box) {
 					continue
 				}
 				bottom := b.c.Block(int(x&15), int(y0), int(z&15))
-				if bottom == o.ids.air || o.hasBlockTag(bottom, "leaves") {
+				if bottom == o.ids.air || o.hasBlockTag(bottom, blocks.TagLeaves) {
 					continue
 				}
 				fill := o.ids.cobblestone

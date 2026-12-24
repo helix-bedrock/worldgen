@@ -751,11 +751,11 @@ func (o *Overworld) plantSurvives(plant, below uint32) bool {
 	case blockname.MossCarpet, blockname.PaleMossCarpet:
 		return below != o.ids.air
 	case blockname.Azalea, blockname.FloweringAzalea:
-		return o.hasBlockTag(below, "dirt") || o.blockName(below) == blockname.Clay || o.blockName(below) == blockname.MossBlock
+		return o.hasBlockTag(below, blocks.TagDirt) || o.blockName(below) == blockname.Clay || o.blockName(below) == blockname.MossBlock
 	case blockname.SmallDripleafBlock, blockname.BigDripleaf:
-		return o.hasBlockTag(below, "dirt") || o.blockName(below) == blockname.Clay || o.blockName(below) == blockname.MossBlock
+		return o.hasBlockTag(below, blocks.TagDirt) || o.blockName(below) == blockname.Clay || o.blockName(below) == blockname.MossBlock
 	}
-	return o.hasBlockTag(below, "dirt") || o.blockName(below) == blockname.MossBlock
+	return o.hasBlockTag(below, blocks.TagDirt) || o.blockName(below) == blockname.MossBlock
 }
 
 // dripleafFeature is BDS's DripleafFeature: one in five is a

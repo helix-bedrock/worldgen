@@ -64,7 +64,7 @@ func (o *Overworld) rainTop(c *Chunk, x, z, above int) int32 {
 		if b == o.ids.air {
 			continue
 		}
-		if o.isWater(b) || b == o.ids.lava || b == o.ids.flowingLava || o.solidMaterial(b) || o.hasBlockTag(b, "leaves") {
+		if o.isWater(b) || b == o.ids.lava || b == o.ids.flowingLava || o.solidMaterial(b) || o.hasBlockTag(b, blocks.TagLeaves) {
 			return int32(y + 1)
 		}
 	}
@@ -126,7 +126,7 @@ func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 		return false
 	}
 	b := c.Block(x, y-1, z)
-	if o.hasBlockTag(b, "leaves") {
+	if o.hasBlockTag(b, blocks.TagLeaves) {
 		return true
 	}
 	// Only plain ice has the ice material; packed and blue ice take snow

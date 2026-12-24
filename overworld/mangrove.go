@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/helix-bedrock/worldgen/internal/mathx"
-
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
+	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -146,7 +146,7 @@ func (t *treeFeature) rootFree(w *featureWorld, x, y, z int32) bool {
 	if m.rootsThrough.empty() {
 		return true
 	}
-	return m.rootsThrough.match(t.o, b) || t.o.treeFree(b) || t.o.hasBlockTag(b, "leaves")
+	return m.rootsThrough.match(t.o, b) || t.o.treeFree(b) || t.o.hasBlockTag(b, blocks.TagLeaves)
 }
 
 func (t *treeFeature) mangrovePlace(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {

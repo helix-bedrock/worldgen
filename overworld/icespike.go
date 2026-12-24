@@ -3,8 +3,8 @@ package overworld
 import (
 	"math"
 
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/internal/mathx"
-
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -90,7 +90,7 @@ func (f *iceSpikeFeature) spikeMay(w *featureWorld, b uint32, packed bool) bool 
 	case f.packed:
 		return packed
 	}
-	return w.o.hasBlockTag(b, "dirt")
+	return w.o.hasBlockTag(b, blocks.TagDirt)
 }
 
 func (f *iceSpikeFeature) put(w *featureWorld, x, y, z int32, packed bool) {

@@ -3,6 +3,7 @@ package overworld
 import (
 	"slices"
 
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
@@ -111,7 +112,7 @@ func (o *Overworld) portalWorld(cx, cz int32, raw func(cx, cz int32) *PackedChun
 	return structure.PortalWorld{
 		Block: terrain.block, MinY: MinY, MaxY: MaxY, Sea: SeaLevel,
 		Solid:    o.solidMaterial,
-		Leaves:   func(b uint32) bool { return o.hasBlockTag(b, "leaves") },
+		Leaves:   func(b uint32) bool { return o.hasBlockTag(b, blocks.TagLeaves) },
 		BiomeHas: func(x, y, z int32, tag string) bool { return o.biomeHas(o.BiomeAt(x, y, z), tag) },
 		StartY:   o.structureY(cx, cz, noSurfaceY),
 	}

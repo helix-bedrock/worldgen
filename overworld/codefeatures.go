@@ -1,6 +1,7 @@
 package overworld
 
 import (
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -316,11 +317,11 @@ func (f *reedsFeature) mayPlace(w *featureWorld, x, y, z int32) bool {
 		return true
 	}
 	o := w.o
-	if !o.hasBlockTag(below, "dirt") && below != f.farmland && !o.hasBlockTag(below, "sand") {
+	if !o.hasBlockTag(below, blocks.TagDirt) && below != f.farmland && !o.hasBlockTag(below, blocks.TagSand) {
 		return false
 	}
 	for _, d := range [4][2]int32{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
-		if b, ok := w.block(x+d[0], y-1, z+d[1]); ok && (o.hasBlockTag(b, "water") || b == f.frostedIce) {
+		if b, ok := w.block(x+d[0], y-1, z+d[1]); ok && (o.hasBlockTag(b, blocks.TagWater) || b == f.frostedIce) {
 			return true
 		}
 	}
