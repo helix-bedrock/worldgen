@@ -170,11 +170,11 @@ func mirrorProps(p map[string]string, a, b string, half int) map[string]string {
 	for k, v := range p {
 		out[k] = v
 	}
-	switch p["facing"] {
+	switch p[javaFacingProp] {
 	case a:
-		out["facing"] = b
+		out[javaFacingProp] = b
 	case b:
-		out["facing"] = a
+		out[javaFacingProp] = a
 	}
 	if v, ok := p[a]; ok {
 		out[a], out[b] = p[b], v

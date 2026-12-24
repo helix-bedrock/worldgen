@@ -311,7 +311,7 @@ func dirEWSN(f string) int32 {
 // the side it faces, on the floor ("up") or ceiling ("down") the axis it
 // lies along. Older templates name floor and ceiling levers up_x, down_z...
 func leverDirection(p map[string]string) string {
-	f := p["facing"]
+	f := p[javaFacingProp]
 	switch f {
 	case "up_x":
 		return "up_east_west"
@@ -479,7 +479,7 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		switch k {
 		case "waterlogged":
 			water = v == "true"
-		case "facing":
+		case javaFacingProp:
 			if door && !isCopperDoor(target) {
 				// Wooden and iron doors: the legacy direction 0 was Java east and became
 				// "south" (block upgrade schema 1.21.60), a quarter turn.
@@ -616,7 +616,7 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			}
 		}
 	}
-	if f, ok := st.Props["facing"]; !ok || f == "up" {
+	if f, ok := st.Props[javaFacingProp]; !ok || f == "up" {
 		setProp(props, statename.TorchFacingDirection, statename.ValueTop)
 	}
 	// Floor and ceiling buttons point up and down; facing only turns them.

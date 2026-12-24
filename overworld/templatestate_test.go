@@ -60,3 +60,20 @@ func TestTemplateCauldronFill(t *testing.T) {
 
 // javaWaterCauldron is Java's own name of a cauldron with water in it.
 const javaWaterCauldron = "minecraft:water_cauldron"
+
+// TestTemplateOwnFacing checks that a block whose template names no facing
+// turns with its piece, a quarter clockwise at a time from its own default.
+func TestTemplateOwnFacing(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(1, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	piece := &structure.JigsawTemplate{Template: &structure.Template{Palette: []structure.TemplateState{{Name: blockname.Pumpkin}}}}
+	for rot, want := range []string{"south", "west", "north", "east"} {
+		st, _ := reg.State(o.st.TemplateStatesMirror(piece, rot, structure.MirrorNone)[0].ID)
+		if got := st.Props[statename.CardinalDirection]; got != want {
+			t.Errorf("turned %d times: %v, want %s", rot, got, want)
+		}
+	}
+}

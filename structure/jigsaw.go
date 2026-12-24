@@ -18,6 +18,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -754,7 +755,7 @@ func (l *Lib) Template(path string) *JigsawTemplate {
 			if st.Name != blockname.Jigsaw {
 				continue
 			}
-			jb := JigsawBlock{Pos: b.Pos, Facing: st.Props["facing"]}
+			jb := JigsawBlock{Pos: b.Pos, Facing: st.Props[javaFacingProp]}
 			// Newer templates give the jigsaw's front and top as
 			// orientation (front_top).
 			if or := st.Props["orientation"]; jb.Facing == "" && or != "" {
@@ -1133,7 +1134,7 @@ func (l *Lib) TemplateStatesMirror(jt *JigsawTemplate, rot int, mirror uint8) []
 	jt.once[k].Do(func() {
 		conv := make([]ConvertedState, len(jt.Template.Palette))
 		for i, st := range jt.Template.Palette {
-			st.Props = copperFacing(st.Name, st.Props)
+			st.Props = l.ownFacing(st, copperFacing(st.Name, st.Props))
 			switch mirror {
 			case MirrorZ:
 				st.Props = mirrorPropsZ(st.Props)
@@ -1160,7 +1161,7 @@ func copperFacing(name string, p map[string]string) map[string]string {
 	var facing string
 	switch {
 	case strings.HasSuffix(name, "copper_trapdoor"):
-		facing = map[string]string{"south": "east", "west": "west", "north": "south", "east": "north"}[p["facing"]]
+		facing = map[string]string{"south": "east", "west": "west", "north": "south", "east": "north"}[p[javaFacingProp]]
 	case isCopperDoor(name) && p["half"] == "upper":
 		facing = "south"
 	}
@@ -1168,9 +1169,33 @@ func copperFacing(name string, p map[string]string) map[string]string {
 		return p
 	}
 	p = maps.Clone(p)
-	p["facing"] = facing
+	p[javaFacingProp] = facing
 	return p
 }
+
+// ownFacing returns the properties a template's block is converted with, given
+// the ones it has so far. A block the template names no facing for, such as a
+// pumpkin or a campfire, starts at the default of the converted block and
+// turns with the piece (matches BDS).
+func (l *Lib) ownFacing(st TemplateState, p map[string]string) map[string]string {
+	if p[javaFacingProp] != "" {
+		return p
+	}
+	id, _, ok := l.ConvertJavaState(st)
+	if !ok {
+		return p
+	}
+	def, _ := l.reg.State(id)
+	facing, ok := def.Props[statename.CardinalDirection].(string)
+	if !ok {
+		return p
+	}
+	return withJavaProp(p, javaFacingProp, facing)
+}
+
+// javaFacingProp is the property of a Java state that names the side a block
+// faces.
+const javaFacingProp = "facing"
 
 // isCopperDoor reports whether a block is a copper door, waxed or not.
 func isCopperDoor(name string) bool { return strings.HasSuffix(name, "copper_door") }
@@ -1220,13 +1245,13 @@ func RotateProps(p map[string]string, rot int) map[string]string {
 	for k, v := range p {
 		out[k] = v
 	}
-	if f, ok := p["facing"]; ok {
-		out["facing"] = RotateFacing(f, rot)
+	if f, ok := p[javaFacingProp]; ok {
+		out[javaFacingProp] = RotateFacing(f, rot)
 		// Older floor and ceiling levers name their axis.
 		switch f {
 		case "up_x", "up_z", "down_x", "down_z":
 			if rot&1 == 1 {
-				out["facing"] = map[string]string{"up_x": "up_z", "up_z": "up_x", "down_x": "down_z", "down_z": "down_x"}[f]
+				out[javaFacingProp] = map[string]string{"up_x": "up_z", "up_z": "up_x", "down_x": "down_z", "down_z": "down_x"}[f]
 			}
 		}
 	}
