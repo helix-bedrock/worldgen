@@ -81,17 +81,40 @@ func (o *Overworld) isMineshaftChunk(r *rand.MT, cx, cz int32) bool {
 	return f < o.place[skMineshaft].chance && n < max(mathx.Abs(cx), mathx.Abs(cz)) && o.structOK(skMineshaft, cx, cz)
 }
 
+// mineshaftSquare has a bit for each chunk of a square of startSquare chunks in which a mineshaft
+// starts, by x, then z.
+type mineshaftSquare [startSquare * startSquare / 64]uint64
+
+// mineshaftStarts is isMineshaftChunk for those asking for all chunks around one: it finds those
+// of a whole square at once and keeps them.
+func (o *Overworld) mineshaftStarts(cx, cz int32) bool {
+	sx, sz := mathx.FloorDiv(cx, startSquare), mathx.FloorDiv(cz, startSquare)
+	s := o.mineshaftSquares.Get([2]int32{sx, sz}, func() *mineshaftSquare {
+		var s mineshaftSquare
+		var r rand.MT
+		for i := range int32(startSquare * startSquare) {
+			if o.isMineshaftChunk(&r, sx*startSquare+i/startSquare, sz*startSquare+i%startSquare) {
+				s[i/64] |= 1 << (i % 64)
+			}
+		}
+		return &s
+	})
+	i := (cx-sx*startSquare)*startSquare + cz - sz*startSquare
+	return s[i/64]&(1<<(i%64)) != 0
+}
+
 // mineshaftAt assembles the mineshaft starting in chunk (cx, cz), if any.
 // Starts are kept once built; chunks without one are not stored.
 func (o *Overworld) mineshaftAt(cx, cz int32) *mineshaft {
-	var r rand.MT
-	if !o.isMineshaftChunk(&r, cx, cz) {
+	if !o.mineshaftStarts(cx, cz) {
 		return nil
 	}
 	if v, ok := o.mineshafts.Load([2]int32{cx, cz}); ok {
 		ms, _ := v.(*mineshaft)
 		return ms
 	}
+	var r rand.MT
+	o.isMineshaftChunk(&r, cx, cz)
 	ms := o.buildMineshaft(cx, cz, &r)
 	v, _ := o.mineshafts.LoadOrStore([2]int32{cx, cz}, ms)
 	ms, _ = v.(*mineshaft)

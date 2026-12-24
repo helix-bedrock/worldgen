@@ -20,6 +20,12 @@ const (
 
 // Biome grid sizes the structure biome tests use.
 const (
+	// startSquare is how many chunks wide and deep the squares are whose canyons and mineshafts
+	// are found together: which chunks have one takes a draw of a random seeded for each. What
+	// starts up to half as far from a chunk lies in no more than four of them.
+	startSquare = 16
+	// startSquares is how many of those squares are kept: those around 64 players far apart.
+	startSquares = 256
 	// quartsPerChunk is how many 4-block biome cells span a chunk.
 	quartsPerChunk = 4
 	// biomeCellBlocks is the side of a biome cell in blocks; biome tests

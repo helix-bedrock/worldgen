@@ -159,11 +159,15 @@ type Overworld struct {
 	ores         oreNoises
 	aquiferNoise aquiferNoises
 	carvers      []*caveCarver
-	surfaces     []*biomeSurface
-	subsurfaces  []*biomeSurface
-	surfNoise    surfaceNoises
-	rules        *featureRules
-	features     *featureSet
+	// canyonSquares and mineshaftSquares hold the canyons and the chunks with a mineshaft of the
+	// squares last asked for; see startSquare.
+	canyonSquares    lru.LRU[[]canyonStart]
+	mineshaftSquares lru.LRU[*mineshaftSquare]
+	surfaces         []*biomeSurface
+	subsurfaces      []*biomeSurface
+	surfNoise        surfaceNoises
+	rules            *featureRules
+	features         *featureSet
 	// names is each block state's block name, for feature replace rules.
 	names []string
 	// kinds is the kind of each block state, for the blocks that join others.
@@ -342,7 +346,8 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	if reg.Len() > 1<<16 {
 		return nil, fmt.Errorf("worldgen: %d block states do not fit the 16-bit chunk storage", reg.Len())
 	}
-	o := &Overworld{seed: seed, reg: reg, shape: terrain.NewShape(), plainHeights: lru.New[*[256]int16](1024)}
+	o := &Overworld{seed: seed, reg: reg, shape: terrain.NewShape(), plainHeights: lru.New[*[256]int16](1024),
+		canyonSquares: lru.New[[]canyonStart](startSquares), mineshaftSquares: lru.New[*mineshaftSquare](startSquares)}
 	for _, opt := range opts {
 		opt(&o.opts)
 	}
