@@ -32,9 +32,8 @@ import (
 //                           adjusted around structures
 //   rules the bastion table of helix-data's jigsaw.json
 // Pieces go into the chunks they reach on the terrain before decoration,
-// after the ruined portals and before the fortresses (VERIFY: the order
-// where they overlap). The piglins and hoglins of the mob pieces are not
-// placed: worldgen places no mobs.
+// after the fortresses and ruined portals. The piglins and hoglins of the
+// mob pieces are not placed: worldgen places no mobs.
 
 const (
 	bastionMaxDepth = 15

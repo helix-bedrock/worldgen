@@ -219,12 +219,13 @@ func (n *Nether) Seed() int64 { return n.seed }
 // sets them.
 func (n *Nether) GenerateChunk(chunkX, chunkZ int32, c *Chunk) {
 	n.baseChunk(chunkX, chunkZ, c)
-	n.swapped(skPortal, c, func() { n.placePortals(chunkX, chunkZ, c) })
-	n.swapped(skBastion, c, func() { n.placeBastions(chunkX, chunkZ, c) })
+	n.swapped(skPortal, c, func() { n.placePortals(chunkX, chunkZ, c, false) })
 	n.swapped(skFortress, c, func() { n.placeFortresses(chunkX, chunkZ, c) })
+	n.swapped(skPortal, c, func() { n.placePortals(chunkX, chunkZ, c, true) })
+	n.swapped(skBastion, c, func() { n.placeBastions(chunkX, chunkZ, c) })
 }
 
-// baseChunk is the chunk before its structures: the ruined portals read it.
+// baseChunk is the chunk before its structures.
 func (n *Nether) baseChunk(chunkX, chunkZ int32, c *Chunk) {
 	c.BlockEntities = c.BlockEntities[:0]
 	c.Entities = c.Entities[:0]

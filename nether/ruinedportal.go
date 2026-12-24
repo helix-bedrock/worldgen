@@ -12,19 +12,26 @@ import (
 // Nether ruined portals are BDS's RuinedPortalFeature on the Nether's grid;
 // structure.Lib.RuinedPortal builds them with the Nether branches of the
 // code the overworld uses. Every grid region has one. BDS builds
-// the whole portal from its start chunk into the world as it stands; a
-// BDS world shows fortress support columns stopping on a portal's magma,
-// so the portal is built first, on the bare terrain, and fortress pieces
-// go over it.
-// VERIFY: in BDS a neighbour chunk whose fortress pieces were built before
-// the portal's start chunk was processed has the portal over the fortress
-// instead; here the fortress always wins.
+// the whole portal from its start chunk into the world as it stands. In that
+// chunk it lies over the fortress pieces and under the bastion pieces. In a
+// chunk beside it either may come first in BDS, by which of the chunks is made
+// first, so two worlds of one seed differ there; here the pieces always go
+// over the portal.
 
-// placePortals writes the ruined portals that reach chunk (cx, cz) into c.
-func (n *Nether) placePortals(cx, cz int32, c *Chunk) {
+// overFortress reports whether the portal of start chunk (sx, sz) is built
+// after the fortress pieces of chunk (cx, cz).
+func overFortress(sx, sz, cx, cz int32) bool { return sx == cx && sz == cz }
+
+// placePortals writes the ruined portals that reach chunk (cx, cz) into c:
+// with over those built after the chunk's fortress pieces, else those built
+// before.
+func (n *Nether) placePortals(cx, cz int32, c *Chunk, over bool) {
 	box := boxOf(cx, cz)
 	at, set := c.view(box)
 	n.portalsReach(cx, cz, func(sx, sz int32) {
+		if overFortress(sx, sz, cx, cz) != over {
+			return
+		}
 		p := n.portalAt(sx, sz)
 		if p == nil {
 			return
@@ -81,26 +88,30 @@ func (n *Nether) portalAt(sx, sz int32) *structure.RuinedPortal {
 		p, _ := v.(*structure.RuinedPortal)
 		return p
 	}
-	b := baseChunks{n: n, chunks: map[[2]int32]*Chunk{}}
+	b := portalView{n: n, sx: sx, sz: sz, chunks: map[[2]int32]*Chunk{}}
 	p := n.st.RuinedPortal(sx, sz, structure.PortalWorld{Block: b.block, MaxY: Height, Sea: SeaLevel, Nether: true, Solid: n.solid})
 	v, _ := n.portals.LoadOrStore(k, p)
 	p, _ = v.(*structure.RuinedPortal)
 	return p
 }
 
-// baseChunks generates base chunks on demand for a portal to read.
-type baseChunks struct {
+// portalView is the world a portal is built into, its chunks made on demand.
+type portalView struct {
 	n      *Nether
-	chunks map[[2]int32]*Chunk
+	sx, sz int32               // the portal's start chunk
+	chunks map[[2]int32]*Chunk // the chunks read so far, by chunk position
 }
 
-// block returns the base chunk block at (x, y, z).
-func (b *baseChunks) block(x, y, z int32) uint32 {
+// block returns the block at (x, y, z) as the portal finds it.
+func (b *portalView) block(x, y, z int32) uint32 {
 	ck := [2]int32{x >> 4, z >> 4}
 	c, ok := b.chunks[ck]
 	if !ok {
 		c = new(Chunk)
 		b.n.baseChunk(ck[0], ck[1], c)
+		if overFortress(b.sx, b.sz, ck[0], ck[1]) {
+			b.n.swapped(skFortress, c, func() { b.n.placeFortresses(ck[0], ck[1], c) })
+		}
 		b.chunks[ck] = c
 	}
 	return c.Block(int(x&15), int(y), int(z&15))
