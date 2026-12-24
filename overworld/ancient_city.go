@@ -250,7 +250,7 @@ func (o *Overworld) hasCityPatch(cx, cz int32) bool {
 // (ox, oz) at each piece's position, in piece order (see cityPatches), with
 // the structure post-process random: a Mersenne Twister seeded with the
 // chunk's population seed pop. A template piece before them draws one number
-// per chest it places in the chunk, as in a village (villageFeatures).
+// per chest it places in the chunk, as in a village (villagePieces).
 func (o *Overworld) cityFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 	r := rand.NewMT(pop)
 	o.forCityPieces(ox, oz, func(p *structure.Piece) bool {

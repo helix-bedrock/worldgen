@@ -848,6 +848,14 @@ func (o *Overworld) originFeatures(ox, oz int32, neighbour func(cx, cz int32) *P
 // originFeaturesTraced is originFeatures, recording the writes to one
 // position in tr when it is not nil.
 func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int32) *PackedChunk, tr *featureTrace) *featureWrites {
+	return o.runOrigin(ox, oz, neighbour, tr, func(w *featureWorld, origin *PackedChunk) { o.decorateFrom(w, ox, oz, origin) })
+}
+
+// runOrigin returns what run places in and around origin chunk (ox, oz), whose
+// chunk run gets along with the world. neighbour gives the chunks as run finds
+// them; without the origin's the result is nil. Writes to one position are
+// recorded in tr when it is not nil.
+func (o *Overworld) runOrigin(ox, oz int32, neighbour func(cx, cz int32) *PackedChunk, tr *featureTrace, run func(w *featureWorld, origin *PackedChunk)) *featureWrites {
 	origin := neighbour(ox, oz)
 	if origin == nil || o.rules == nil || o.skip.Decoration {
 		return nil
@@ -861,7 +869,7 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 	}
 	defer o.writeBufs.Put(buf)
 	w.slots = buf.slots
-	o.decorateFrom(w, ox, oz, origin)
+	run(w, origin)
 	fw, list := &featureWrites{}, buf.packed[:0]
 	for i := range w.slots {
 		s := &w.slots[i]
@@ -1122,6 +1130,21 @@ func (o *Overworld) Decorate(chunkX, chunkZ int32, c *Chunk, neighbour func(cx, 
 	o.finishChunk(c)
 }
 
+const (
+	// originsBefore is how many chunks west and north of a chunk the first
+	// origin stands whose features reach it.
+	originsBefore = 2
+	// originsAfter is how many chunks east and south of a chunk the last
+	// origin stands whose features reach it.
+	originsAfter = 1
+)
+
+// originSlot is the index in an origin's placements of the chunk dx, dz chunks
+// east and south of it.
+func originSlot(dx, dz int32) int {
+	return int(dx+originsAfter)*(originsBefore+originsAfter+1) + int(dz+originsAfter)
+}
+
 // decorate applies the placements of the origins that reach chunk
 // (chunkX, chunkZ), then freezes it. An ore can start up to 35 blocks
 // east/south of its chunk's corner and 5 blocks west/north of it, so the
@@ -1141,10 +1164,10 @@ func (o *Overworld) decorate(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, 
 // in changed are as they were.
 func (o *Overworld) applyOrigins(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, phases int, writes func(ox, oz int32) *featureWrites) (changed subSet) {
 	for phase := range phases {
-		for ox := chunkX - 2; ox <= chunkX+1; ox++ {
-			for oz := chunkZ - 2; oz <= chunkZ+1; oz++ {
+		for ox := chunkX - originsBefore; ox <= chunkX+originsAfter; ox++ {
+			for oz := chunkZ - originsBefore; oz <= chunkZ+originsAfter; oz++ {
 				if originPhase(ox, oz) == phase {
-					fw, slot := writes(ox, oz), int(chunkX-ox+1)*4+int(chunkZ-oz+1)
+					fw, slot := writes(ox, oz), originSlot(chunkX-ox, chunkZ-oz)
 					o.applyWrites(c, base, fw, slot)
 					if fw != nil {
 						changed |= fw.subs[slot]
@@ -1298,8 +1321,6 @@ func (o *Overworld) decorateFrom(w *featureWorld, ox, oz int32, origin *PackedCh
 	w.shuffleOK = false
 	w.traceStep("lakes and dungeons")
 	o.lakesAndDungeons(w, ox, oz, popMT)
-	w.traceStep("village features")
-	o.villageFeatures(w, ox, oz, pop)
 	w.traceStep("structure features")
 	o.dataJigsawFeatures(w, ox, oz)
 	// Rule features may write into an abandoned camp's cells, its air

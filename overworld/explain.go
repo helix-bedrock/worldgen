@@ -30,16 +30,22 @@ func (t *TerrainCache) Explain(x, y, z int32) ([]Explanation, error) {
 		o.placeStructures(cx, cz, e.c, height, t.Raw, e.record)
 	}
 	out := e.out
-	for ox := cx - 2; ox <= cx+1; ox++ {
-		for oz := cz - 2; oz <= cz+1; oz++ {
-			tr := &featureTrace{pos: [3]int32{x, y, z}}
-			o.originFeaturesTraced(ox, oz, t.phaseView(originPhase(ox, oz)), tr)
-			for _, w := range tr.writes {
-				w.Step = fmt.Sprintf("%s (from chunk %d %d)", w.Step, ox, oz)
-				out = append(out, w)
+	origins := func(run func(ox, oz int32, tr *featureTrace)) {
+		for ox := cx - originsBefore; ox <= cx+originsAfter; ox++ {
+			for oz := cz - originsBefore; oz <= cz+originsAfter; oz++ {
+				tr := &featureTrace{pos: [3]int32{x, y, z}}
+				run(ox, oz, tr)
+				for _, w := range tr.writes {
+					w.Step = fmt.Sprintf("%s (from chunk %d %d)", w.Step, ox, oz)
+					out = append(out, w)
+				}
 			}
 		}
 	}
+	origins(func(ox, oz int32, tr *featureTrace) { o.stageFeatures(ox, oz, t.Raw, t.withPieces, tr) })
+	origins(func(ox, oz int32, tr *featureTrace) {
+		o.originFeaturesTraced(ox, oz, t.phaseView(originPhase(ox, oz)), tr)
+	})
 	var final Chunk
 	t.Generate(cx, cz, &final)
 	out = append(out, Explanation{Step: "finished chunk", Block: o.blockName(final.Block(e.x, e.y, e.z))})

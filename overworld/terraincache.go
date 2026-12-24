@@ -20,6 +20,10 @@ type TerrainCache struct {
 	terrain    lru.LRU[*PackedChunk]
 	structured lru.LRU[*PackedChunk]
 	features   lru.LRU[*featureWrites]
+	// pieces holds chunks with their structures' pieces only and stageOrigins
+	// the placements of village features: what structured is made from.
+	pieces       lru.LRU[*PackedChunk]
+	stageOrigins lru.LRU[*featureWrites]
 	// stages holds chunks as the origins of phases 1 and up find them.
 	stages [originPhases - 1]lru.LRU[*PackedChunk]
 }
@@ -49,9 +53,11 @@ func stageCount(size int) int { return size / 12 }
 // follows what is asked for (lru.NewForPlayers).
 func NewTerrainCache(gen *Overworld, size int) *TerrainCache {
 	t := &TerrainCache{gen: gen,
-		terrain:    lru.NewForPlayers[*PackedChunk](terrainCount(size), lru.GrowCostly),
-		structured: lru.NewForPlayers[*PackedChunk](terrainCount(size), lru.GrowCostly),
-		features:   lru.NewForPlayers[*featureWrites](size*cacheScale, lru.GrowCostly)}
+		terrain:      lru.NewForPlayers[*PackedChunk](terrainCount(size), lru.GrowCostly),
+		structured:   lru.NewForPlayers[*PackedChunk](terrainCount(size), lru.GrowCostly),
+		features:     lru.NewForPlayers[*featureWrites](size*cacheScale, lru.GrowCostly),
+		pieces:       lru.NewForPlayers[*PackedChunk](stageCount(size), lru.GrowCheap),
+		stageOrigins: lru.NewForPlayers[*featureWrites](terrainCount(size), lru.GrowCostly)}
 	for i := range t.stages {
 		t.stages[i] = lru.NewForPlayers[*PackedChunk](stageCount(size), lru.GrowCheap)
 	}
@@ -59,39 +65,60 @@ func NewTerrainCache(gen *Overworld, size int) *TerrainCache {
 }
 
 // Get returns the undecorated chunk at (chunkX, chunkZ) with the structures
-// that reach it (villages) placed: what features see, as in BDS, which
-// places structures first. The chunk is shared: callers must not modify it.
+// that reach it (villages) and their features placed: what decoration sees, as
+// in BDS, which places structures first. The chunk is shared: callers must not modify it.
 // A chunk no structure reaches is the raw terrain itself.
 func (t *TerrainCache) Get(chunkX, chunkZ int32) *PackedChunk {
 	return t.structured.Get([2]int32{chunkX, chunkZ}, func() *PackedChunk {
+		return structureStage{o: t.gen, pieces: t.withPieces, writes: t.stageWrites}.chunk(chunkX, chunkZ, t.takeScratch, t.giveScratch)
+	})
+}
+
+// withPieces returns the undecorated chunk at (chunkX, chunkZ) with the pieces
+// of the structures that reach it, before any feature of theirs.
+func (t *TerrainCache) withPieces(chunkX, chunkZ int32) *PackedChunk {
+	return t.pieces.Get([2]int32{chunkX, chunkZ}, func() *PackedChunk {
 		raw := t.Raw(chunkX, chunkZ)
 		height := surfaceHeights{t.gen, t.Raw}.at
 		if !t.gen.structuresReach(chunkX, chunkZ, t.Raw) {
 			return raw
 		}
-		full, _ := t.scratch.Get().(*Chunk)
-		if full == nil {
-			full = new(Chunk)
-		}
+		full := t.takeScratch()
 		raw.Unpack(full)
 		t.gen.placeStructures(chunkX, chunkZ, full, height, t.Raw, nil)
 		p := Pack(full)
 		p.terrain = raw
-		t.scratch.Put(full)
+		t.giveScratch(full)
 		return p
 	})
 }
 
+// stageWrites returns the cached placements of the village features of origin
+// chunk (ox, oz).
+func (t *TerrainCache) stageWrites(ox, oz int32) *featureWrites {
+	return t.stageOrigins.Get([2]int32{ox, oz}, func() *featureWrites {
+		return t.gen.stageFeatures(ox, oz, t.Raw, t.withPieces, nil)
+	})
+}
+
+// takeScratch returns a full chunk to generate into, with any contents.
+func (t *TerrainCache) takeScratch() *Chunk {
+	if c, _ := t.scratch.Get().(*Chunk); c != nil {
+		return c
+	}
+	return new(Chunk)
+}
+
+// giveScratch takes back a chunk from takeScratch.
+func (t *TerrainCache) giveScratch(c *Chunk) { t.scratch.Put(c) }
+
 // Raw returns the terrain of chunk (chunkX, chunkZ) without structures.
 func (t *TerrainCache) Raw(chunkX, chunkZ int32) *PackedChunk {
 	return t.terrain.Get([2]int32{chunkX, chunkZ}, func() *PackedChunk {
-		full, _ := t.scratch.Get().(*Chunk)
-		if full == nil {
-			full = new(Chunk)
-		}
+		full := t.takeScratch()
 		t.gen.GenerateChunk(chunkX, chunkZ, full)
 		p := Pack(full)
-		t.scratch.Put(full)
+		t.giveScratch(full)
 		return p
 	})
 }
@@ -110,11 +137,8 @@ func (t *TerrainCache) phaseView(phase int) func(cx, cz int32) *PackedChunk {
 	}
 	return func(cx, cz int32) *PackedChunk {
 		return t.stages[phase-1].Get([2]int32{cx, cz}, func() *PackedChunk {
-			scratch, _ := t.scratch.Get().(*Chunk)
-			if scratch == nil {
-				scratch = new(Chunk)
-			}
-			defer t.scratch.Put(scratch)
+			scratch := t.takeScratch()
+			defer t.giveScratch(scratch)
 			return t.gen.stageChunk(cx, cz, phase, t.Get(cx, cz), scratch, t.originFeatures)
 		})
 	}

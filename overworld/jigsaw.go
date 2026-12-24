@@ -308,10 +308,7 @@ func (o *Overworld) placeVillages(cx, cz int32, c *Chunk, height func(x, z int32
 			}
 			for _, p := range v.pieces {
 				if p.Element.Feature == "" && p.BB.Intersects(chunkBox) {
-					o.placePiece(p, c, chunkBox, height)
-					if o.opts.houseChests {
-						o.placeHouseChest(p, c, chunkBox)
-					}
+					o.placePiece(p, chunkWorld{o, c}, chunkBox, height)
 				}
 			}
 		}
@@ -333,9 +330,12 @@ func (o *Overworld) villagePick(rx, rz int32) (int32, int32) {
 	return x, z
 }
 
-// placePiece writes the blocks of a piece that fall in chunkBox into c.
-func (o *Overworld) placePiece(p *structure.Piece, c *Chunk, chunkBox structure.Box, height func(x, z int32) int32) {
-	o.st.PlacePiece(p, chunkWorld{o, c}, chunkBox, height)
+// placePiece writes the blocks of a village piece that fall in chunkBox into w.
+func (o *Overworld) placePiece(p *structure.Piece, w structure.World, chunkBox structure.Box, height func(x, z int32) int32) {
+	o.st.PlacePiece(p, w, chunkBox, height)
+	if o.opts.houseChests {
+		o.placeHouseChest(p, w, chunkBox)
+	}
 }
 
 // chunkWorld places into an overworld chunk.
@@ -372,6 +372,48 @@ func (w chunkWorld) Mob(m structure.EntitySpawn) {
 	w.c.Entities = append(w.c.Entities, m)
 }
 
+// originWorld places the pieces of structures as an origin's features do.
+// Their block entities and mobs are not kept: the chunk with only the pieces
+// has them (see structureStage).
+type originWorld struct {
+	w *featureWorld
+	// swap is what WithConfig places instead of a block of the structure, nil
+	// for no change (see swapped).
+	swap map[uint32]uint32
+}
+
+// Bounds is the overworld's lowest y and the y above its highest.
+func (originWorld) Bounds() (minY, maxY int32) { return MinY, MaxY }
+
+// Block returns the block at a position as the origin finds it.
+func (w originWorld) Block(x, y, z int32) uint32 {
+	b, _ := w.w.block(x, y, z)
+	return b
+}
+
+// Set places a block and reports whether it did (never over the bottom
+// bedrock).
+func (w originWorld) Set(x, y, z int32, id uint32, water bool) bool {
+	was := w.Block(x, y, z)
+	if w.w.o.floorBedrock(was, y) {
+		return false
+	}
+	if to, ok := w.swap[id]; ok && was != id {
+		id = to
+	}
+	w.w.set(x, y, z, id)
+	if water {
+		w.w.setWet(x, y, z)
+	}
+	return true
+}
+
+// Entity does nothing (see originWorld).
+func (originWorld) Entity(structure.BlockEntity) {}
+
+// Mob does nothing (see originWorld).
+func (originWorld) Mob(structure.EntitySpawn) {}
+
 // isDwelling reports whether a houses-pool template is a building one lives
 // or works in: the pools also hold farms, animal pens, lamp posts and
 // decorations, which get no extra chest.
@@ -385,9 +427,9 @@ func isDwelling(template string) bool {
 	return true
 }
 
-// placeHouseChest puts the WithHouseChests chest of a house piece into the
-// chunk, if its spot is inside it.
-func (o *Overworld) placeHouseChest(p *structure.Piece, c *Chunk, chunkBox structure.Box) {
+// placeHouseChest puts the WithHouseChests chest of a house piece into w, if
+// its spot is inside chunkBox.
+func (o *Overworld) placeHouseChest(p *structure.Piece, w structure.World, chunkBox structure.Box) {
 	i := strings.Index(p.Element.Template, "/houses/")
 	if i < 0 || !isDwelling(p.Element.Template) {
 		return
@@ -408,17 +450,15 @@ func (o *Overworld) placeHouseChest(p *structure.Piece, c *Chunk, chunkBox struc
 	if !ok {
 		return
 	}
-	idx := int(y-MinY)<<8 | int(z&15)<<4 | int(x&15)
-	if o.floorBedrock(uint32(c.Blocks[idx]), y) {
+	if !w.Set(x, y, z, cs, false) {
 		return
 	}
-	c.Blocks[idx] = uint16(cs)
 	kind := strings.TrimPrefix(p.Element.Template[:i], "village/")
 	d := o.st.BlockEntityFor(cs, blockname.Chest, x, y, z)
 	be := structure.BlockEntity{X: x, Y: y, Z: z, Data: d, LootTable: "loot_tables/chests/village/village_" + kind + "_house.json"}
 	d[nbtkey.LootTable] = be.LootTable
 	d[nbtkey.LootTableSeed] = int32(structure.PositionSeed(o.seed, x, y, z))
-	c.BlockEntities = append(c.BlockEntities, be)
+	w.Entity(be)
 }
 
 // surfaceHeight is the y above the highest non-air block of a column in the
@@ -517,28 +557,42 @@ func (o *Overworld) villagesReach(cx, cz int32) bool {
 	return false
 }
 
-// structuredView wraps a raw terrain source with the structures placed, for
-// Decorate without a TerrainCache. It keeps what it builds for its own
-// lifetime and is not safe for concurrent use.
+// structuredView wraps a raw terrain source with the structures placed (see
+// structureStage), for Decorate without a TerrainCache. It keeps what it
+// builds for its own lifetime and is not safe for concurrent use.
 func (o *Overworld) structuredView(raw func(cx, cz int32) *PackedChunk) func(cx, cz int32) *PackedChunk {
-	done := map[[2]int32]*PackedChunk{}
 	height := surfaceHeights{o, raw}.at
-	return func(cx, cz int32) *PackedChunk {
-		k := [2]int32{cx, cz}
-		if p, ok := done[k]; ok {
+	st := structureStage{o: o}
+	st.pieces = remember(func(cx, cz int32) *PackedChunk {
+		p := raw(cx, cz)
+		if p == nil || !o.structuresReach(cx, cz, raw) {
 			return p
 		}
-		p := raw(cx, cz)
-		if p != nil && o.structuresReach(cx, cz, raw) {
-			full := new(Chunk)
-			p.Unpack(full)
-			o.placeStructures(cx, cz, full, height, raw, nil)
-			terrain := p
-			p = Pack(full)
-			p.terrain = terrain
+		full := new(Chunk)
+		p.Unpack(full)
+		o.placeStructures(cx, cz, full, height, raw, nil)
+		s := Pack(full)
+		s.terrain = p
+		return s
+	})
+	st.writes = remember(func(ox, oz int32) *featureWrites { return o.stageFeatures(ox, oz, raw, st.pieces, nil) })
+	return remember(func(cx, cz int32) *PackedChunk {
+		return st.chunk(cx, cz, func() *Chunk { return new(Chunk) }, func(*Chunk) {})
+	})
+}
+
+// remember wraps build so that it runs once for each chunk position. It is not
+// safe for concurrent use.
+func remember[T any](build func(cx, cz int32) T) func(cx, cz int32) T {
+	done := map[[2]int32]T{}
+	return func(cx, cz int32) T {
+		k := [2]int32{cx, cz}
+		v, ok := done[k]
+		if !ok {
+			v = build(cx, cz)
+			done[k] = v
 		}
-		done[k] = p
-		return p
+		return v
 	}
 }
 
@@ -595,15 +649,17 @@ func (o *Overworld) NearestVillage(x, z int32, kind string, maxRings int32) (vx,
 	return vx, vy, vz, best >= 0
 }
 
-// villageFeatures places the feature pieces of the villages standing in
-// origin chunk (ox, oz) (hay, melon and pumpkin piles, trees, berry bushes),
-// in piece order, with the structure post-process random: a Mersenne
-// Twister seeded with the chunk's population seed. A template piece before
-// them draws one number per chest it places in the chunk, for the chest's
-// loot seed, as dataJigsawFeatures does for camps, then fills its foundation
-// (foundationFill) with the same random.
+// villagePieces places the pieces of the villages standing in origin chunk
+// (ox, oz) in piece order, the template pieces and the feature ones (hay, melon
+// and pumpkin piles, trees, berry bushes), with the structure post-process
+// random: a Mersenne Twister seeded with the chunk's population seed. A
+// feature finds only the pieces before it, and a later house goes over what it
+// placed. A template piece draws one number per chest it places in the chunk,
+// for the chest's loot seed, as dataJigsawFeatures does for camps, then fills
+// its foundation (foundationFill) with the same random. height gives surface
+// heights from the undecorated terrain.
 // VERIFY: the order of villages against other structures in the chunk.
-func (o *Overworld) villageFeatures(w *featureWorld, ox, oz int32, pop uint32) {
+func (o *Overworld) villagePieces(w *featureWorld, ox, oz int32, pop uint32, height func(x, z int32) int32) {
 	if o.jigsaw == nil {
 		return
 	}
@@ -626,6 +682,7 @@ func (o *Overworld) villageFeatures(w *featureWorld, ox, oz int32, pop uint32) {
 					if r == nil {
 						r = rand.NewMT(pop)
 					}
+					o.placePiece(p, originWorld{w, o.swaps[skVillage]}, chunkBox, height)
 					for range chestsInChunk(p, ox, oz) {
 						r.Uint32()
 					}
