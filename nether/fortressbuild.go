@@ -60,11 +60,7 @@ var nbWeirdo = [4][4]int32{{0, 1, 3, 2}, {2, 3, 0, 1}, {0, 1, 2, 3}, {2, 3, 1, 0
 func (n *Nether) placeFortresses(cx, cz int32, c *Chunk) {
 	cbox := box{cx * 16, 0, cz * 16, cx*16 + 15, Height - 1, cz*16 + 15}
 	var b *nbBuild
-	for _, s := range n.fortressStarts(cx, cz) {
-		f := n.fortressAt(s[0], s[1])
-		if f == nil || !f.bb.intersects(cbox) {
-			continue
-		}
+	n.fortressesReach(cx, cz, cbox, func(f *fortress) {
 		if b == nil {
 			b = &nbBuild{n: n, c: c, cbox: cbox}
 			b.r.Seed(populationSeed(n.seed, cx, cz))
@@ -74,6 +70,16 @@ func (n *Nether) placeFortresses(cx, cz int32, c *Chunk) {
 				b.p = p
 				b.build()
 			}
+		}
+	})
+}
+
+// fortressesReach calls f for every fortress whose box reaches cbox, the box
+// of chunk (cx, cz), by start chunk: x, then z.
+func (n *Nether) fortressesReach(cx, cz int32, cbox box, f func(*fortress)) {
+	for _, s := range n.fortressStarts(cx, cz) {
+		if ft := n.fortressAt(s[0], s[1]); ft != nil && ft.bb.intersects(cbox) {
+			f(ft)
 		}
 	}
 }

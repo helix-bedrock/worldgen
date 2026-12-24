@@ -2,6 +2,7 @@ package nether
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/helix-bedrock/worldgen/blocks"
 
@@ -67,14 +68,24 @@ const (
 // air). As in BDS a fence joins another nether brick fence (fences join
 // only fences of their own material) and any block whose face toward it
 // gives full support: the support table's face, such as a full block or
-// the back of stairs.
+// the back of stairs. Only fences inside a fortress's box are joined: a blaze
+// spawner room at the very top of its fortress has its highest fences one block
+// above every piece, and those stay without arms.
 func (n *Nether) connectFences(c *Chunk, cx, cz int32, near func(cx, cz int32) *Chunk) {
 	v := fenceView{n: n, c: c, cx: cx, cz: cz, near: near}
+	var boxes []box
+	n.fortressesReach(cx, cz, box{cx * 16, 0, cz * 16, cx*16 + 15, Height - 1, cz*16 + 15}, func(f *fortress) { boxes = append(boxes, f.bb) })
+	if len(boxes) == 0 {
+		return
+	}
 	for i, b := range c.Blocks {
 		if int(b) >= len(n.fenceJoin) || n.fenceJoin[b] != joinNetherFence {
 			continue
 		}
 		x, y, z := cx*16+int32(i&15), int32(i>>8), cz*16+int32(i>>4&15)
+		if !slices.ContainsFunc(boxes, func(b box) bool { return b.contains(x, y, z) }) {
+			continue
+		}
 		mask := 0
 		for s, side := range fenceSides() {
 			nb := v.at(x+side.dx, y, z+side.dz)
