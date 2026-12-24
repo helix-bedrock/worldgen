@@ -77,3 +77,29 @@ func TestTemplateOwnFacing(t *testing.T) {
 		}
 	}
 }
+
+// javaSnow is Java's own name of a snow layer.
+const javaSnow = "minecraft:snow"
+
+// TestTemplateSnowIsOneLayer checks that a template's snow lies one layer high,
+// however many layers the template gives it.
+func TestTemplateSnowIsOneLayer(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(1, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, layers := range []string{"1", "5", "8"} {
+		cs, _, ok := o.st.ConvertJavaState(structure.TemplateState{Name: javaSnow, Props: map[string]string{"layers": layers}})
+		if !ok {
+			t.Fatalf("%s layers: not converted", layers)
+		}
+		st, _ := reg.State(cs)
+		if st.Name != blockname.SnowLayer {
+			t.Fatalf("%s layers: became %s, want %s", layers, st.Name, blockname.SnowLayer)
+		}
+		if got := structure.NBTInt(st.Props[statename.Height]); got != 0 {
+			t.Errorf("%s layers: height %d, want 0", layers, got)
+		}
+	}
+}

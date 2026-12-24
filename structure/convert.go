@@ -588,7 +588,10 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		// A template's farmland moisture is left out: BDS places it dry and
 		// lets random ticks wet it (checked in a village and a mansion made
 		// with random ticks off).
-		case "age", "level", "layers", "rotation", "pickles", "bites", "candles":
+		// Snow's layers are left out too: BDS places every template snow one
+		// layer high, however deep the template has it (checked in the camps of
+		// a snowy taiga).
+		case "age", "level", "rotation", "pickles", "bites", "candles":
 			if n64, err := strconv.ParseInt(v, 10, 32); err == nil {
 				n := int32(n64)
 				switch k {
@@ -597,8 +600,6 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 					setProp(props, statename.Growth, n)
 				case "level":
 					setProp(props, statename.FillLevel, n*fillPerJavaLevel)
-				case "layers":
-					setProp(props, statename.Height, n-1)
 				case "rotation":
 					setProp(props, statename.GroundSignDirection, n)
 					// Only a head on the floor has a rotation. Bedrock keeps the
