@@ -370,6 +370,10 @@ func withJavaProp(p map[string]string, k, v string) map[string]string {
 	return out
 }
 
+// fillPerJavaLevel is how many of Bedrock's six cauldron fill levels one of
+// Java's three levels is.
+const fillPerJavaLevel = 2
+
 // ConvertJavaState returns the registry index of the Bedrock block for a
 // Java template state and whether it is waterlogged.
 func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
@@ -592,7 +596,7 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 					setProp(props, statename.Age, n)
 					setProp(props, statename.Growth, n)
 				case "level":
-					setProp(props, statename.FillLevel, n)
+					setProp(props, statename.FillLevel, n*fillPerJavaLevel)
 				case "layers":
 					setProp(props, statename.Height, n-1)
 				case "rotation":

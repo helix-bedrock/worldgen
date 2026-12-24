@@ -37,3 +37,26 @@ func TestTemplateFacing(t *testing.T) {
 		}
 	}
 }
+
+// TestTemplateCauldronFill checks that a full Java cauldron (level 3) is a full
+// Bedrock one, and a partly filled one is filled by the same share.
+func TestTemplateCauldronFill(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(1, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for level, want := range map[string]int32{"1": 2, "2": 4, "3": 6} {
+		cs, _, ok := o.st.ConvertJavaState(structure.TemplateState{Name: javaWaterCauldron, Props: map[string]string{"level": level}})
+		if !ok {
+			t.Fatalf("level %s: not converted", level)
+		}
+		st, _ := reg.State(cs)
+		if got := structure.NBTInt(st.Props[statename.FillLevel]); got != want {
+			t.Errorf("level %s: fill %d, want %d", level, got, want)
+		}
+	}
+}
+
+// javaWaterCauldron is Java's own name of a cauldron with water in it.
+const javaWaterCauldron = "minecraft:water_cauldron"
