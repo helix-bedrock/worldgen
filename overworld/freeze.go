@@ -4,7 +4,6 @@ import (
 	"github.com/helix-bedrock/worldgen/blocks"
 
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The freeze pass BDS runs at the end of decoration:
@@ -117,10 +116,9 @@ func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk, biomes interface{ Bio
 }
 
 // snowCanStand is the snow layer's placement rule for the block below, as
-// BDS's: leaves, or a block whose top face gives full support and that is
-// not ice, a fence, a wall or a fence gate. A path, a bottom-half stair and
-// a bottom slab have no full top; an upside-down stair and a top slab do.
-// VERIFY: other full-top blocks are approximated by the solid-material list.
+// BDS's: leaves, or a block whose whole top face holds what stands on it and
+// that is neither ice nor a fence gate. Only plain ice has the ice material:
+// packed and blue ice take snow.
 func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 	if y-1 < MinY {
 		return false
@@ -129,51 +127,7 @@ func (o *Overworld) snowCanStand(c *Chunk, x, y, z int) bool {
 	if o.hasBlockTag(b, blocks.TagLeaves) {
 		return true
 	}
-	// Only plain ice has the ice material; packed and blue ice take snow
-	// (BDS snow on the frozen peaks' packed ice at 3864 164 -1325 on the
-	// comparison seed).
-	if b == o.ids.ice {
-		return false
-	}
-	// A campfire's top is not full: BDS leaves the abandoned camp's
-	// campfire at -846 70 2226 bare on the comparison seed.
-	name := o.blockName(b)
-	switch name {
-	case blockname.Campfire, blockname.SoulCampfire, blockname.GrassPath:
-		return false
-	// Powder snow takes no snow layer on top (matches BDS: none on the
-	// grove's powder snow at 3567 94 5794 on the comparison seed).
-	case blockname.PowderSnow:
-		return false
-	}
-	switch {
-	case o.hasProperty(b, blocks.PropertyFence|blocks.PropertyFenceGate):
-		return false
-	case o.hasProperty(b, blocks.PropertyStairs):
-		return o.stateTrue(b, statename.UpsideDownBit)
-	case o.hasProperty(b, blocks.PropertyHalfSlab):
-		st, ok := o.reg.State(b)
-		return ok && st.Props[statename.VerticalHalf] == statename.ValueTop
-	}
-	return o.solidMaterial(b)
-}
-
-// stateTrue reports whether a block's boolean state prop is set; BDS keeps
-// such states as a byte, older tables as a bool or an int.
-func (o *Overworld) stateTrue(b uint32, prop string) bool {
-	st, ok := o.reg.State(b)
-	if !ok {
-		return false
-	}
-	switch v := st.Props[prop].(type) {
-	case bool:
-		return v
-	case uint8:
-		return v != 0
-	case int32:
-		return v != 0
-	}
-	return false
+	return b != o.ids.ice && !o.hasProperty(b, blocks.PropertyFenceGate) && o.fullFace(b, blocks.FaceUp)
 }
 
 // snowReplaces reports whether a snow layer may take a block's place: air,
