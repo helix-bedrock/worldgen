@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"math"
-	"strings"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/blocktable"
@@ -149,14 +148,10 @@ func (j *Joins) covers(above uint32, facing int32) bool {
 		st, _ := j.reg.State(above)
 		half, _ := st.Props[statename.VerticalHalf].(string)
 		return half == statename.ValueBottom
-	case blocks.ShapeWall:
+	case blocks.ShapeWall, blocks.ShapeTorch:
 		return facing == wallMiddle
-	}
-	switch name := j.name(above); {
-	case strings.HasSuffix(name, "_carpet"):
+	case blocks.ShapeCarpet:
 		return true
-	case strings.HasSuffix(name, "torch"):
-		return facing == wallMiddle
 	}
 	return j.full(above)
 }

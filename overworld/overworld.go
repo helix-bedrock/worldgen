@@ -509,7 +509,11 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	if err != nil {
 		return nil, err
 	}
-	o.kinds = reg.Shapes(flags)
+	rules, err := blocks.ShapeRules()
+	if err != nil {
+		return nil, err
+	}
+	o.kinds = reg.Shapes(flags, rules)
 	if o.joins, err = structure.NewJoins(reg, o.kinds, o.fullBlock); err != nil {
 		return nil, err
 	}
@@ -760,11 +764,14 @@ func (o *Overworld) blockingBlock(b uint32) bool {
 	return int(b) < len(o.waterPlant) && o.waterPlant[b]&solidBlocking != 0
 }
 
+// coralSuffix ends the name of every coral that stands on the ground, alive or
+// dead: helix-data has no property that tells them from other plants.
+const coralSuffix = "_coral"
+
 // coralPlant reports whether b is a coral or a coral fan, alive or dead, but
 // not a coral block.
 func (o *Overworld) coralPlant(b uint32) bool {
-	name := o.blockName(b)
-	return strings.HasSuffix(name, "_coral") || strings.HasSuffix(name, "_coral_fan") || strings.HasSuffix(name, "_coral_wall_fan")
+	return o.kindOf(b) == blocks.ShapeCoralFan || strings.HasSuffix(o.blockName(b), coralSuffix)
 }
 
 // hasBlockTag reports whether a state's block has a tag (without the

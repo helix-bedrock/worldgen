@@ -189,7 +189,11 @@ func New(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, opts ...O
 	if err != nil {
 		return nil, fmt.Errorf("worldgen: read block type flags: %w", err)
 	}
-	shapes := reg.Shapes(flags)
+	rules, err := blocks.ShapeRules()
+	if err != nil {
+		return nil, err
+	}
+	shapes := reg.Shapes(flags, rules)
 	if n.joins, err = structure.NewJoins(reg, shapes, func(b uint32) bool { return int(b) < len(n.support) && n.support[b] == blocks.AllFaces }); err != nil {
 		return nil, err
 	}

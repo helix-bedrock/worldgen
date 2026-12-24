@@ -465,13 +465,18 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 	for k, v := range ds.Props {
 		props[k] = v
 	}
+	// The states a block has tell doors and trapdoors from other blocks.
+	_, door := ds.Props[statename.DoorHingeBit]
+	_, opens := ds.Props[statename.OpenBit]
+	_, hangs := ds.Props[statename.UpsideDownBit]
+	trapdoor := opens && hangs
 	water := false
 	for k, v := range st.Props {
 		switch k {
 		case "waterlogged":
 			water = v == "true"
 		case "facing":
-			if strings.HasSuffix(target, "_door") && !isCopperDoor(target) {
+			if door && !isCopperDoor(target) {
 				// Wooden and iron doors: the legacy direction 0 was Java east and became
 				// "south" (block upgrade schema 1.21.60), a quarter turn.
 				setProp(props, statename.CardinalDirection, RotateFacing(v, 1))
@@ -489,12 +494,11 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			// A wall torch's Java facing points away from its wall; Bedrock
 			// names the side it hangs on.
 			setProp(props, statename.TorchFacingDirection, Opposite(v))
+			setProp(props, statename.WeirdoDirection, dirEWSN(v))
 			switch {
-			case strings.HasSuffix(target, "_door"):
+			case door:
 				setProp(props, statename.Direction, dirESWN(v))
-			case strings.HasSuffix(target, "stairs"):
-				setProp(props, statename.WeirdoDirection, dirEWSN(v))
-			case strings.Contains(target, "trapdoor"):
+			case trapdoor:
 				setProp(props, statename.Direction, dirEWSN(v))
 			default:
 				setProp(props, statename.Direction, dirSWNE(v))
@@ -612,7 +616,7 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 		setProp(props, statename.TorchFacingDirection, statename.ValueTop)
 	}
 	// Floor and ceiling buttons point up and down; facing only turns them.
-	if strings.HasSuffix(target, "button") {
+	if _, button := ds.Props[statename.ButtonPressedBit]; button {
 		switch st.Props["face"] {
 		case "floor":
 			setProp(props, statename.FacingDirection, facingUp)
@@ -634,7 +638,7 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 	// half only; BDS leaves the other state of each half at its default
 	// (upper halves face south, lower halves have hinge 0). A copper door's
 	// upper half turns with its piece (see copperFacing).
-	if strings.HasSuffix(target, "_door") && !strings.Contains(target, "trapdoor") {
+	if door {
 		if st.Props["half"] == "upper" && !isCopperDoor(target) {
 			props[statename.CardinalDirection] = ds.Props[statename.CardinalDirection]
 		} else if st.Props["half"] != "upper" {

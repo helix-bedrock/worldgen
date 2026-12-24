@@ -2,11 +2,11 @@ package overworld
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -75,8 +75,7 @@ func (f *partiallyExposedBlobFeature) buried(w *featureWorld, x, y, z int32) boo
 	}
 	// VERIFY: the second layer is not stored while features run; the
 	// blocks that keep water in it are taken to be holding water.
-	name := w.o.blockName(b)
-	return !(strings.HasSuffix(name, "_coral_fan") || strings.HasSuffix(name, "_coral_wall_fan") || name == blockname.SeaPickle)
+	return w.o.kindOf(b) != blocks.ShapeCoralFan && w.o.blockName(b) != blockname.SeaPickle
 }
 
 func (f *partiallyExposedBlobFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (blockPos, bool) {

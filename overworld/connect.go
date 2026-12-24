@@ -1,8 +1,6 @@
 package overworld
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/structure"
 
@@ -100,6 +98,12 @@ func (o *Overworld) joinIn(w *featureWorld, box structure.Box) {
 	}
 }
 
+// piston reports whether id is a piston of either kind.
+func (o *Overworld) piston(id uint32) bool {
+	name := o.blockName(id)
+	return name == blockname.Piston || name == blockname.StickyPiston
+}
+
 // joinWire is wire id at (x, y, z) with its sides worked out from the blocks
 // around it. Wire joins wire next to it, up to wire a block higher unless a
 // full block above it is in the way, down to wire a block lower unless a full
@@ -125,7 +129,7 @@ func (o *Overworld) joinWire(at func(x, y, z int32) uint32, id uint32, x, y, z i
 		switch {
 		case open && wire(at(x+s.DX, y+1, z+s.DZ)):
 			joined[i] = statename.ValueUp
-		case wire(b), strings.HasSuffix(o.blockName(b), "piston"), !full(b) && wire(at(x+s.DX, y-1, z+s.DZ)):
+		case wire(b), o.piston(b), !full(b) && wire(at(x+s.DX, y-1, z+s.DZ)):
 			joined[i] = statename.ValueSide
 		}
 	}
