@@ -142,6 +142,8 @@ type Overworld struct {
 
 	// overlays pools featureWorld overlay arrays (about 500 KB each).
 	overlays sync.Pool
+	// writeBufs holds *writeBuf of finished origins.
+	writeBufs sync.Pool
 
 	seed    int64
 	reg     *blocks.Registry

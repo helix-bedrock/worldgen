@@ -770,6 +770,14 @@ type writeList struct {
 	blk []uint16
 }
 
+// writeBuf is the memory an origin's placements are gathered in, used again for the next one.
+type writeBuf struct {
+	// slots are featureWorld's, empty.
+	slots [16]writeList
+	// packed is where they are packed as featureWrites.blocks, before that is cut to size.
+	packed []byte
+}
+
 // featureWrites is everything one origin chunk's features place, for the
 // chunks around it, kept as 4x4 slots from one chunk west/north of the
 // origin to two east/south; only the 3x3 view (inView) is ever written.
@@ -847,12 +855,14 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 	w := &featureWorld{o: o, ox: ox, oz: oz, neighbour: neighbour, lastX: math.MaxInt32,
 		overlay: map[[2]int32]*overlayChunk{}, trace: tr}
 	defer w.release()
-	o.decorateFrom(w, ox, oz, origin)
-	n := 0
-	for i := range w.slots {
-		n += len(w.slots[i].pos)
+	buf, _ := o.writeBufs.Get().(*writeBuf)
+	if buf == nil {
+		buf = new(writeBuf)
 	}
-	fw, list := &featureWrites{}, make([]byte, 0, 3*n)
+	defer o.writeBufs.Put(buf)
+	w.slots = buf.slots
+	o.decorateFrom(w, ox, oz, origin)
+	fw, list := &featureWrites{}, buf.packed[:0]
 	for i := range w.slots {
 		s := &w.slots[i]
 		fw.count[i] = int32(len(s.pos))
@@ -862,7 +872,9 @@ func (o *Overworld) originFeaturesTraced(ox, oz int32, neighbour func(cx, cz int
 			fw.subs[i].add(int(p))
 		}
 		fw.off[i+1] = int32(len(list))
+		buf.slots[i] = writeList{pos: s.pos[:0], blk: s.blk[:0]}
 	}
+	buf.packed = list
 	fw.blocks = append([]byte(nil), list...)
 	if e := (featureExtras{entities: w.entities, ticks: w.ticks, wet: w.wet}); !e.empty() {
 		fw.extras = &e
@@ -1349,9 +1361,12 @@ func (o *Overworld) runRule(w *featureWorld, r *featureRule, rule, feat *rand.MT
 	feat.Seed(w.featSeed)
 	base := [3]int32{w.ox * 16, 0, w.oz * 16}
 	slow := r.axes[0].molang() || r.axes[1].molang() || r.axes[2].molang()
-	// env is the Molang environment of distMolang axes.
-	env := molangEnv{originX: float32(base[0]), originY: float32(base[1]), originZ: float32(base[2]),
-		heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid, random: w.pop.Float}
+	// env is the Molang environment of distMolang axes, nil without one.
+	var env *molangEnv
+	if slow {
+		env = &molangEnv{originX: float32(base[0]), originY: float32(base[1]), originZ: float32(base[2]),
+			heightmap: w.heightmap, aboveTopSolid: w.aboveTopSolid, random: w.pop.Float}
+	}
 	for i := n - 1; i >= 0; i-- {
 		var pos [3]int32
 		idx := uint32(i)
@@ -1363,7 +1378,7 @@ func (o *Overworld) runRule(w *featureWorld, r *featureRule, rule, feat *rand.MT
 				pos[a] = w.aboveTopSolid(world[0], world[2])
 			case distMolang:
 				env.worldX, env.worldY, env.worldZ = float32(world[0]), float32(world[1]), float32(world[2])
-				pos[a] = base[a] + int32(math.Round(float64(r.axes[a].expr.eval(&env))))
+				pos[a] = base[a] + int32(math.Round(float64(r.axes[a].expr.eval(env))))
 			default:
 				pos[a] = base[a] + r.axes[a].draw(&idx, rule)
 			}
