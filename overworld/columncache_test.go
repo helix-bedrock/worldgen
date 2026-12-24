@@ -3,6 +3,8 @@ package overworld
 import (
 	"sync"
 	"testing"
+
+	"github.com/helix-bedrock/worldgen/internal/mathx"
 )
 
 // TestColumnCache checks that the columns kept are those worked out anew, for several goroutines
@@ -62,5 +64,45 @@ func TestAquiferReuse(t *testing.T) {
 			}
 		}
 		got.release()
+	}
+}
+
+// TestNearestTwo checks the two nearest distances against those of the full search, also right
+// after another column was asked for.
+func TestNearestTwo(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(1234, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newAquifer(o, 3, -5)
+	for i := range int32(16 * 16 * 150) {
+		// Column by column, and x and z changing in turn.
+		x, z, y := 3*16+i/150%16, -5*16+i/150/16, i%150-54
+		cx, cy, cz := mathx.FloorDiv(x-5, 16), mathx.FloorDiv(y+1, 12), mathx.FloorDiv(z-5, 16)
+		g := a.group(cx, cy, cz)
+		if g == nil {
+			t.Fatalf("no group at %d %d %d", x, y, z)
+		}
+		d1, d2 := g.nearestTwo(x, y, z)
+		if _, _, _, w1, w2, _ := a.nearest(g, cx, cy, cz, x, y, z); uint64(d1) != w1 || uint64(d2) != w2 {
+			t.Fatalf("at %d %d %d: %d and %d, want %d and %d", x, y, z, d1, d2, w1, w2)
+		}
+	}
+}
+
+// BenchmarkNeedsTick is the test of each water block of a chunk under the sea.
+func BenchmarkNeedsTick(b *testing.B) {
+	reg, ids := testRegistry(b)
+	o, err := NewOverworld(1234, reg, ids)
+	if err != nil {
+		b.Fatal(err)
+	}
+	a := newAquifer(o, 3, -5)
+	b.ReportAllocs()
+	for i := range b.N {
+		a.sx, a.sy, a.sz = int32(3*16+i/8%16), int32(40+i%8), int32(-5*16+i/128%16)
+		a.tickKnown = false
+		a.needsTick()
 	}
 }

@@ -1,6 +1,8 @@
 package overworld
 
 import (
+	"math"
+
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 	"github.com/helix-bedrock/worldgen/noise"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -96,7 +98,39 @@ type aquiferGroup struct {
 	uniform bool
 	level   int32
 	lava    bool
-	cells   [12]*aquiferCenter
+	cells   [groupCells]*aquiferCenter
+	// y is the height of each cell's centre.
+	y [groupCells]int32
+	// side is the squared distance on x and z of each centre from column (sideX, sideZ), the
+	// last one asked for; hasSide is false before the first.
+	side         [groupCells]int32
+	sideX, sideZ int32
+	hasSide      bool
+}
+
+// groupCells is how many cells a sample searches: 2 on x, 3 on y and 2 on z.
+const groupCells = 12
+
+// sides returns side for column (x, z). The blocks of a column are asked for one after another.
+func (g *aquiferGroup) sides(x, z int32) *[groupCells]int32 {
+	if !g.hasSide || g.sideX != x || g.sideZ != z {
+		for i, c := range g.cells {
+			g.side[i] = (c.x-x)*(c.x-x) + (c.z-z)*(c.z-z)
+		}
+		g.sideX, g.sideZ, g.hasSide = x, z, true
+	}
+	return &g.side
+}
+
+// nearestTwo returns the squared distances of block (x, y, z) from the two nearest centres.
+func (g *aquiferGroup) nearestTwo(x, y, z int32) (d1, d2 int32) {
+	d1, d2 = math.MaxInt32, math.MaxInt32
+	side := g.sides(x, z)
+	for i, cy := range &g.y {
+		d := side[i] + (cy-y)*(cy-y)
+		d1, d2 = min(d1, d), min(d2, max(d1, d))
+	}
+	return d1, d2
 }
 
 // group returns the cell group whose search starts at (cx, cy, cz), or nil
@@ -115,6 +149,7 @@ func (a *aquifer) group(cx, cy, cz int32) *aquiferGroup {
 		for dy := int32(-1); dy <= 1; dy++ {
 			for dz := int32(0); dz <= 1; dz++ {
 				g.cells[n] = a.center(cx+dx, cy+dy, cz+dz)
+				g.y[n] = g.cells[n].y
 				n++
 			}
 		}
@@ -325,8 +360,15 @@ func (a *aquifer) needsTick() bool {
 	}
 	x, y, z := a.sx, a.sy, a.sz
 	cx, cy, cz := mathx.FloorDiv(x-5, 16), mathx.FloorDiv(y+1, 12), mathx.FloorDiv(z-5, 16)
-	_, _, _, d1, d2, _ := a.nearest(a.group(cx, cy, cz), cx, cy, cz, x, y, z)
-	a.tick = float32(absDiff(d2, d1))*-0.04+1 > fluidTickSpread
+	var apart uint64
+	if g := a.group(cx, cy, cz); g != nil {
+		d1, d2 := g.nearestTwo(x, y, z)
+		apart = uint64(d2 - d1)
+	} else {
+		_, _, _, d1, d2, _ := a.nearest(nil, cx, cy, cz, x, y, z)
+		apart = absDiff(d2, d1)
+	}
+	a.tick = float32(apart)*-0.04+1 > fluidTickSpread
 	a.tickKnown = true
 	return a.tick
 }
