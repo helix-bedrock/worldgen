@@ -166,9 +166,8 @@ type Overworld struct {
 	features     *featureSet
 	// names is each block state's block name, for feature replace rules.
 	names []string
-	// joinKind sorts each block state for connectBlocks (joinFence,
-	// joinPane, or 0 for blocks that take no connections).
-	joinKind []uint8
+	// kinds is the kind of each block state, for the blocks that join others.
+	kinds []blocks.Shape
 	// joins is what each block state lets join it.
 	joins *structure.Joins
 	// villageBiome marks the biomes with a minecraft:village_type;
@@ -491,7 +490,6 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 	o.soilPlant = make([]bool, reg.Len())
 	o.plantHalf = make([]uint8, reg.Len())
 	o.names = make([]string, reg.Len())
-	o.joinKind = make([]uint8, reg.Len())
 	for i := range o.names {
 		st, _ := reg.State(uint32(i))
 		o.names[i] = st.Name
@@ -499,9 +497,13 @@ func NewOverworld(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, 
 		if o.soilPlant[i] {
 			o.plantHalf[i] = halfOf(st.Props)
 		}
-		o.joinKind[i] = joinKindOf(st.Name)
 	}
-	if o.joins, err = structure.NewJoins(reg, o.fullBlock); err != nil {
+	flags, err := blockTypeFlags()
+	if err != nil {
+		return nil, err
+	}
+	o.kinds = reg.Shapes(flags)
+	if o.joins, err = structure.NewJoins(reg, o.kinds, o.fullBlock); err != nil {
 		return nil, err
 	}
 	var precipitation struct {

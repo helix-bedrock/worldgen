@@ -18,6 +18,9 @@ const (
 	FaceEast
 )
 
+// AllFaces is the support of a block with six full faces.
+const AllFaces = 1<<6 - 1
+
 // Support takes helix-data's support rules (blocktable.SupportRules: each
 // block's rule by block name) and returns, for every
 // state, a bit set of the faces (1<<face) that hold a block attached to them

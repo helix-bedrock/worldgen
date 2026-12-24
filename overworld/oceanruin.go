@@ -3,7 +3,6 @@ package overworld
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/biome"
@@ -298,7 +297,7 @@ func (o *Overworld) loadWaterPlantRules() error {
 		}
 		switch {
 		case s.Name == blockname.Magma, s.Name == blockname.SoulSand,
-			strings.HasSuffix(s.Name, "_fence") && s.Name != blockname.NetherBrickFence:
+			o.isFence(uint32(i)) && s.Name != blockname.NetherBrickFence:
 			continue
 		}
 		if top {

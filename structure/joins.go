@@ -15,11 +15,11 @@ import (
 // Joins works out what fences, panes and walls join, from helix-data's connection table, and
 // the arms and post of walls.
 type Joins struct {
-	reg   *blocks.Registry
-	names []string
-	walls []bool
-	rules []joinRule
-	full  func(uint32) bool
+	reg    *blocks.Registry
+	names  []string
+	shapes []blocks.Shape
+	rules  []joinRule
+	full   func(uint32) bool
 }
 
 // NoBlock is what a block reader given to Joins returns where it cannot see: an arm toward it
@@ -89,8 +89,16 @@ func (j *Joins) arm(id uint32, side string) string {
 	return arm
 }
 
+// shape is the kind of block id, ShapeOther for an unknown one.
+func (j *Joins) shape(id uint32) blocks.Shape {
+	if int(id) < len(j.shapes) {
+		return j.shapes[id]
+	}
+	return blocks.ShapeOther
+}
+
 // isWall reports whether id is a wall.
-func (j *Joins) isWall(id uint32) bool { return int(id) < len(j.walls) && j.walls[id] }
+func (j *Joins) isWall(id uint32) bool { return j.shape(id) == blocks.ShapeWall }
 
 // name is the name of block id, "" for an unknown one.
 func (j *Joins) name(id uint32) string {
@@ -130,21 +138,24 @@ const wallMiddle = -1
 // arm that touches facing (see joinSide), or onto its middle for
 // wallMiddle.
 func (j *Joins) covers(above uint32, facing int32) bool {
-	name := j.name(above)
-	switch {
-	case strings.HasSuffix(name, "_stairs"):
+	switch j.shape(above) {
+	case blocks.ShapeStairs:
 		st, _ := j.reg.State(above)
 		if up, _ := st.Props[statename.UpsideDownBit].(uint8); up == 0 {
 			return true
 		}
 		return j.faceSturdy(above, facing^1) || !j.faceSturdy(above, facing)
-	case strings.HasSuffix(name, "_slab"):
+	case blocks.ShapeHalfSlab:
 		st, _ := j.reg.State(above)
 		half, _ := st.Props[statename.VerticalHalf].(string)
 		return half == statename.ValueBottom
+	case blocks.ShapeWall:
+		return facing == wallMiddle
+	}
+	switch name := j.name(above); {
 	case strings.HasSuffix(name, "_carpet"):
 		return true
-	case strings.HasSuffix(name, "_wall"), strings.HasSuffix(name, "torch"):
+	case strings.HasSuffix(name, "torch"):
 		return facing == wallMiddle
 	}
 	return j.full(above)
@@ -174,9 +185,8 @@ func JoinSides() [4]JoinSide {
 // a full face. Stairs have one: their back, on the side weirdo_direction
 // names (0 east, 1 west, 2 south, 3 north). A bell has none.
 func (j *Joins) faceSturdy(nb uint32, facing int32) bool {
-	name := j.name(nb)
 	switch {
-	case strings.HasSuffix(name, "_stairs"):
+	case j.shape(nb) == blocks.ShapeStairs:
 		st, ok := j.reg.State(nb)
 		if !ok {
 			return false
@@ -188,7 +198,7 @@ func (j *Joins) faceSturdy(nb uint32, facing int32) bool {
 			return int32(d) == facing
 		}
 		return false
-	case name == blockname.Bell:
+	case j.name(nb) == blockname.Bell:
 		return false
 	}
 	return j.full(nb)
@@ -214,13 +224,13 @@ type joinRule struct {
 	groups, faces uint8
 }
 
-// NewJoins reads the connection table for every state of reg; full reports whether a block is a
+// NewJoins reads the connection table for every state of reg; shapes holds their kinds (blocks.Registry.Shapes) and full reports whether a block is a
 // full cube.
-func NewJoins(reg *blocks.Registry, full func(uint32) bool) (*Joins, error) {
-	j := &Joins{reg: reg, full: full, names: make([]string, reg.Len()), walls: make([]bool, reg.Len())}
+func NewJoins(reg *blocks.Registry, shapes []blocks.Shape, full func(uint32) bool) (*Joins, error) {
+	j := &Joins{reg: reg, shapes: shapes, full: full, names: make([]string, reg.Len())}
 	for i := range j.names {
 		if st, ok := reg.State(uint32(i)); ok {
-			j.names[i], j.walls[i] = st.Name, strings.HasSuffix(st.Name, "_wall")
+			j.names[i] = st.Name
 		}
 	}
 	var doc struct {

@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/blocktable"
 )
 
 // Nether dimensions.
@@ -184,7 +185,12 @@ func New(seed int64, reg *blocks.Registry, biomeIDs map[string]uint32, opts ...O
 		return nil, err
 	}
 	n.stairs = structure.NewStairs(reg)
-	if n.joins, err = structure.NewJoins(reg, func(b uint32) bool { return int(b) < len(n.support) && n.support[b] == allFaces }); err != nil {
+	flags, err := blocktable.AllTypeFlags()
+	if err != nil {
+		return nil, fmt.Errorf("worldgen: read block type flags: %w", err)
+	}
+	shapes := reg.Shapes(flags)
+	if n.joins, err = structure.NewJoins(reg, shapes, func(b uint32) bool { return int(b) < len(n.support) && n.support[b] == blocks.AllFaces }); err != nil {
 		return nil, err
 	}
 	n.st.SetPacks(o.cfg.packs, o.cfg.Structures.templates)

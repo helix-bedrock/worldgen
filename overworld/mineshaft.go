@@ -1097,8 +1097,6 @@ func (b *msBuild) pillar(x, y, z int32) {
 // holdsChain reports whether block s can hang a chain from its bottom face
 // for a pillar's upward scan (matches BDS): a block with a sturdy bottom,
 // a fence or a wall, but never a fence gate or a block that falls.
-// VERIFY: BDS asks each block for center support on its bottom face; told
-// apart by name here (see sturdyFace).
 func (b *msBuild) holdsChain(s uint32) bool {
 	name := b.o.blockName(s)
 	switch name {
@@ -1106,13 +1104,7 @@ func (b *msBuild) holdsChain(s uint32) bool {
 		blockname.DamagedAnvil, blockname.DragonEgg, blockname.Scaffolding:
 		return false
 	}
-	switch {
-	case strings.HasSuffix(name, "_fence_gate"), strings.HasSuffix(name, "_concrete_powder"):
-		return false
-	case strings.HasSuffix(name, "_fence"), strings.HasSuffix(name, "_wall"):
-		return true
-	}
-	return b.o.fullBlock(s)
+	return !strings.HasSuffix(name, "_concrete_powder") && b.o.holdsBelow(s)
 }
 
 // Mineshaft is where a mineshaft is: its start room and the box around

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 
@@ -1128,8 +1129,7 @@ func (o *Overworld) placeMansions(cx, cz int32, c *Chunk, raw func(cx, cz int32)
 
 // isPane reports whether a block is a glass pane or iron bars.
 func (o *Overworld) isPane(id uint32) bool {
-	n := o.blockName(id)
-	return strings.HasSuffix(n, "glass_pane") || n == blockname.IronBars
+	return o.kindOf(id) == blocks.ShapePane
 }
 
 // Chest marker sides, as quarter turns before the piece's own turn.

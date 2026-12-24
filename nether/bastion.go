@@ -220,9 +220,6 @@ func (w chunkWorld) Mob(m structure.EntitySpawn) {
 	w.c.Entities = append(w.c.Entities, m)
 }
 
-// allFaces is the support of a block with six full faces.
-const allFaces = 1<<6 - 1
-
 // wallWorld is a chunkWorld that keeps the positions of the blocks placed, for the walls
 // among and beside them to join.
 type wallWorld struct {

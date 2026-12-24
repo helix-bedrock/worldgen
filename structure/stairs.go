@@ -1,8 +1,6 @@
 package structure
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/worldgen/blocks"
@@ -43,10 +41,11 @@ type templateStair struct {
 	up  any
 }
 
-// stairOf reports the stair facts of state id, if it is a stair.
+// stairOf reports the stair facts of state id, if it is a stair: only stairs have
+// a weirdo_direction.
 func stairOf(reg *blocks.Registry, id uint32) (templateStair, bool) {
 	st, ok := reg.State(id)
-	if !ok || !strings.HasSuffix(st.Name, "_stairs") {
+	if !ok {
 		return templateStair{}, false
 	}
 	var d int32

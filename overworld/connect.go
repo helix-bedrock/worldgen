@@ -5,34 +5,9 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/structure"
 )
-
-// Connection kinds of joinKind.
-const (
-	joinFence = 1 + iota
-	joinPane
-	joinWall
-	joinStairs
-	joinWire
-)
-
-// joinKindOf sorts a block name for connectBlocks.
-func joinKindOf(name string) uint8 {
-	switch {
-	case strings.HasSuffix(name, "_fence"):
-		return joinFence
-	case strings.HasSuffix(name, "glass_pane"), name == blockname.IronBars:
-		return joinPane
-	case strings.HasSuffix(name, "_wall"):
-		return joinWall
-	case strings.HasSuffix(name, "_stairs"):
-		return joinStairs
-	case name == blockname.RedstoneWire:
-		return joinWire
-	}
-	return 0
-}
 
 // connectBlocks sets the connections of every fence, pane, iron bar and wall,
 // the corner of every stair and the sides of redstone wire in chunk (cx, cz). BDS sets them when a structure template is placed: it
@@ -49,22 +24,23 @@ func joinKindOf(name string) uint8 {
 func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32) *PackedChunk) {
 	n := neighbourChunks{cx: cx, cz: cz, near: near, air: o.ids.air}
 	for i, b := range c.Blocks {
-		if int(b) >= len(o.joinKind) || o.joinKind[b] == 0 {
+		kind := o.kindOf(uint32(b))
+		switch kind {
+		case blocks.ShapeOther, blocks.ShapeHalfSlab, blocks.ShapeFenceGate:
 			continue
 		}
 		id := uint32(b)
-		kind := o.joinKind[b]
 		x, y, z := cx*16+int32(i&15), int32(i>>8)+MinY, cz*16+int32(i>>4&15)
 		switch kind {
-		case joinWall:
+		case blocks.ShapeWall:
 			c.Blocks[i] = uint16(o.joins.Wall(n.at, id, x, y, z, false))
 			continue
-		case joinStairs:
+		case blocks.ShapeStairs:
 			c.Blocks[i] = uint16(structure.WithCorner(o.reg, id, structure.StairCorner(o.reg, id, func(dx, dz int32) uint32 {
 				return n.at(x+dx, y, z+dz)
 			})))
 			continue
-		case joinWire:
+		case blocks.ShapeWire:
 			c.Blocks[i] = uint16(o.joinWire(n.at, id, x, y, z))
 			continue
 		}
@@ -82,7 +58,7 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 // around it.
 func (o *Overworld) joinThin(at func(x, y, z int32) uint32, id uint32, x, y, z int32) uint32 {
 	group := uint8(structure.ThinGroup)
-	if o.joinKind[id] == joinFence {
+	if o.isFence(id) {
 		group = structure.WoodFenceGroup
 		if o.blockName(id) == blockname.NetherBrickFence {
 			group = structure.NetherFenceGroup
@@ -112,7 +88,7 @@ func (o *Overworld) joinIn(w *featureWorld, box structure.Box) {
 		for z := box.Z0; z <= box.Z1; z++ {
 			for x := box.X0; x <= box.X1; x++ {
 				b := at(x, y, z)
-				if int(b) >= len(o.joinKind) || o.joinKind[b] != joinFence && o.joinKind[b] != joinPane {
+				if !o.isFence(b) && !o.isPane(b) {
 					continue
 				}
 				if nid := o.joinThin(at, b, x, y, z); nid != b {
@@ -190,7 +166,15 @@ func (n *neighbourChunks) at(x, y, z int32) uint32 {
 	return n.air
 }
 
+// kindOf is the kind of block state id, ShapeOther when it is out of range.
+func (o *Overworld) kindOf(id uint32) blocks.Shape {
+	if int(id) < len(o.kinds) {
+		return o.kinds[id]
+	}
+	return blocks.ShapeOther
+}
+
 // isFence reports whether id is a fence of any kind.
 func (o *Overworld) isFence(id uint32) bool {
-	return strings.HasSuffix(o.blockName(id), "_fence")
+	return o.kindOf(id) == blocks.ShapeFence
 }

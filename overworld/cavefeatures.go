@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/worldgen/biome"
+	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -58,81 +59,16 @@ func (o *Overworld) fullFace(b uint32, face int) bool {
 	return int(b) < len(o.fullSupport) && o.fullSupport[b]&(1<<face) != 0
 }
 
-// fullBlock reports whether b is a full block.
-// VERIFY: full cubes are told apart from thin and partial blocks by name.
+// holdsBelow reports whether the middle of block b's bottom face holds something
+// that hangs from it, such as a chain.
+func (o *Overworld) holdsBelow(b uint32) bool {
+	return int(b) < len(o.support) && o.support[b]&(1<<blocks.FaceDown) != 0
+}
+
+// fullBlock reports whether b is a full block: each of its six faces holds a
+// block that needs the whole face.
 func (o *Overworld) fullBlock(b uint32) bool {
-	if b == o.ids.air || !o.solidMaterial(b) || o.isWater(b) {
-		return false
-	}
-	name := o.blockName(b)
-	if isThinBlock(name) {
-		return false
-	}
-	for _, s := range thinSuffixes() {
-		if strings.HasSuffix(name, s) {
-			return false
-		}
-	}
-	return true
-}
-
-func thinSuffixes() [27]string {
-	return [27]string{"_slab", "_stairs", "_fence", "_fence_gate", "_wall", "_pane", "_door", "_trapdoor",
-		"_carpet", "_button", "_pressure_plate", "_sign", "_hanging_sign", "_bud", "_candle", "candle", "_rail", "rail",
-		"_torch", "_lantern", "lantern", "_coral", "_coral_fan", "_wall_fan", "_head", "_skull", "_bars"}
-}
-
-// isThinBlock reports whether the block of a name is thin or partial and so gives no sturdy face.
-func isThinBlock(name string) bool {
-	switch name {
-	case blockname.GlowLichen,
-		blockname.SculkVein,
-		blockname.ShelfMushroom,
-		blockname.Vine,
-		blockname.PointedDripstone,
-		blockname.CaveVines,
-		blockname.CaveVinesBodyWithBerries,
-		blockname.CaveVinesHeadWithBerries,
-		blockname.SporeBlossom,
-		blockname.Azalea,
-		blockname.FloweringAzalea,
-		blockname.BigDripleaf,
-		blockname.SmallDripleafBlock,
-		blockname.HangingRoots,
-		blockname.MossCarpet,
-		blockname.PaleMossCarpet,
-		blockname.PaleHangingMoss,
-		blockname.AmethystCluster,
-		blockname.IronChain,
-		blockname.Web,
-		blockname.Ladder,
-		blockname.Lever,
-		blockname.SnowLayer,
-		blockname.Bed,
-		blockname.Cake,
-		blockname.FlowerPot,
-		blockname.EndRod,
-		blockname.LightningRod,
-		blockname.Scaffolding,
-		blockname.Bamboo,
-		blockname.Cactus,
-		blockname.Chest,
-		blockname.TrappedChest,
-		blockname.EnderChest,
-		blockname.EnchantingTable,
-		blockname.DaylightDetector,
-		blockname.DaylightDetectorInverted,
-		blockname.SculkSensor,
-		blockname.CalibratedSculkSensor,
-		blockname.SculkShrieker,
-		blockname.Farmland,
-		blockname.GrassPath,
-		blockname.Mud,
-		blockname.SoulSand,
-		blockname.HoneyBlock:
-		return true
-	}
-	return false
+	return int(b) < len(o.fullSupport) && o.fullSupport[b] == blocks.AllFaces
 }
 
 // withProp returns b with one property changed, or b when it has no such
