@@ -504,6 +504,9 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 				setProp(props, statename.Direction, dirESWN(v))
 			case trapdoor:
 				setProp(props, statename.Direction, dirEWSN(v))
+			case full == blockname.Loom:
+				// A loom's direction names its back.
+				setProp(props, statename.Direction, dirSWNE(Opposite(v)))
 			default:
 				setProp(props, statename.Direction, dirSWNE(v))
 			}
