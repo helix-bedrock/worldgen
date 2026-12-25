@@ -1,6 +1,7 @@
 package overworld
 
 import (
+	"iter"
 	"strings"
 
 	"github.com/helix-bedrock/worldgen/blocks"
@@ -292,23 +293,38 @@ func (o *Overworld) villageHeight(x, z int32) int32 {
 // placeVillages writes the parts of nearby villages inside chunk (cx, cz)
 // into c. height gives surface heights from the undecorated terrain.
 func (o *Overworld) placeVillages(cx, cz int32, c *Chunk, height func(x, z int32) int32) {
-	if o.jigsaw == nil {
-		return
+	for p := range o.villagePiecesIn(cx, cz) {
+		if p.Element.Feature == "" {
+			o.placePiece(p, chunkWorld{o, c}, wholeChunk(cx, cz), height)
+		}
 	}
-	// Villages reach up to 80 blocks from their start chunk.
-	r0x, r1x := structure.Region(cx-6, o.place[skVillage].spacing), structure.Region(cx+6, o.place[skVillage].spacing)
-	r0z, r1z := structure.Region(cz-6, o.place[skVillage].spacing), structure.Region(cz+6, o.place[skVillage].spacing)
-	chunkBox := structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)
-	for rx := r0x; rx <= r1x; rx++ {
-		for rz := r0z; rz <= r1z; rz++ {
-			sx, sz := o.villagePick(rx, rz)
-			v := o.villageAt(sx, sz)
-			if v == nil || !v.bb.Intersects(chunkBox) {
-				continue
-			}
-			for _, p := range v.pieces {
-				if p.Element.Feature == "" && p.BB.Intersects(chunkBox) {
-					o.placePiece(p, chunkWorld{o, c}, chunkBox, height)
+}
+
+// wholeChunk is the box of chunk (cx, cz).
+func wholeChunk(cx, cz int32) structure.Box {
+	return structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)
+}
+
+// villagePiecesIn yields the pieces of nearby villages that stand in chunk
+// (cx, cz), village by village in piece order. A feature piece has no blocks,
+// so its box ends one block before it starts: on the chunk border that way it
+// meets no chunk's box, and BDS never places it.
+func (o *Overworld) villagePiecesIn(cx, cz int32) iter.Seq[*structure.Piece] {
+	return func(yield func(*structure.Piece) bool) {
+		if o.jigsaw == nil {
+			return
+		}
+		chunkBox, spacing := wholeChunk(cx, cz), o.place[skVillage].spacing
+		for rx := structure.Region(cx-villageBoxReach, spacing); rx <= structure.Region(cx+villageBoxReach, spacing); rx++ {
+			for rz := structure.Region(cz-villageBoxReach, spacing); rz <= structure.Region(cz+villageBoxReach, spacing); rz++ {
+				v := o.villageAt(o.villagePick(rx, rz))
+				if v == nil || !v.bb.Intersects(chunkBox) {
+					continue
+				}
+				for _, p := range v.pieces {
+					if p.BB.Intersects(chunkBox) && !yield(p) {
+						return
+					}
 				}
 			}
 		}
@@ -536,23 +552,8 @@ func (o *Overworld) structuresReach(cx, cz int32, raw func(cx, cz int32) *Packed
 
 // villagesReach reports whether a village has a piece in chunk (cx, cz).
 func (o *Overworld) villagesReach(cx, cz int32) bool {
-	if o.jigsaw == nil {
-		return false
-	}
-	chunkBox := structure.NewBox(cx*16, MinY, cz*16, cx*16+15, MaxY-1, cz*16+15)
-	r0x, r1x := structure.Region(cx-6, o.place[skVillage].spacing), structure.Region(cx+6, o.place[skVillage].spacing)
-	r0z, r1z := structure.Region(cz-6, o.place[skVillage].spacing), structure.Region(cz+6, o.place[skVillage].spacing)
-	for rx := r0x; rx <= r1x; rx++ {
-		for rz := r0z; rz <= r1z; rz++ {
-			sx, sz := o.villagePick(rx, rz)
-			if v := o.villageAt(sx, sz); v != nil && v.bb.Intersects(chunkBox) {
-				for _, p := range v.pieces {
-					if p.BB.Intersects(chunkBox) {
-						return true
-					}
-				}
-			}
-		}
+	for range o.villagePiecesIn(cx, cz) {
+		return true
 	}
 	return false
 }
@@ -660,57 +661,28 @@ func (o *Overworld) NearestVillage(x, z int32, kind string, maxRings int32) (vx,
 // heights from the undecorated terrain.
 // VERIFY: the order of villages against other structures in the chunk.
 func (o *Overworld) villagePieces(w *featureWorld, ox, oz int32, pop uint32, height func(x, z int32) int32) {
-	if o.jigsaw == nil {
-		return
-	}
-	chunkBox := structure.NewBox(ox*16, MinY, oz*16, ox*16+15, MaxY-1, oz*16+15)
-	var r *rand.MT
-	r0x, r1x := structure.Region(ox-6, o.place[skVillage].spacing), structure.Region(ox+6, o.place[skVillage].spacing)
-	r0z, r1z := structure.Region(oz-6, o.place[skVillage].spacing), structure.Region(oz+6, o.place[skVillage].spacing)
-	for rx := r0x; rx <= r1x; rx++ {
-		for rz := r0z; rz <= r1z; rz++ {
-			sx, sz := o.villagePick(rx, rz)
-			v := o.villageAt(sx, sz)
-			if v == nil || !v.bb.Intersects(chunkBox) {
-				continue
+	chunkBox := wholeChunk(ox, oz)
+	r := rand.NewMT(pop)
+	for p := range o.villagePiecesIn(ox, oz) {
+		if p.Element.Feature == "" {
+			o.placePiece(p, originWorld{w, o.swaps[skVillage]}, chunkBox, height)
+			for range chestsInChunk(p, ox, oz) {
+				r.Uint32()
 			}
-			for _, p := range v.pieces {
-				if p.Element.Feature == "" {
-					if !p.BB.Intersects(chunkBox) {
-						continue
-					}
-					if r == nil {
-						r = rand.NewMT(pop)
-					}
-					o.placePiece(p, originWorld{w, o.swaps[skVillage]}, chunkBox, height)
-					for range chestsInChunk(p, ox, oz) {
-						r.Uint32()
-					}
-					bb := p.BB
-					o.joinIn(w, structure.NewBox(max(bb.X0-1, ox*16), bb.Y0-1, max(bb.Z0-1, oz*16), min(bb.X1+1, ox*16+15), bb.Y1+1, min(bb.Z1+1, oz*16+15)))
-					if !p.Element.TerrainMatching {
-						o.foundationFill(w, p, ox, oz, r)
-					}
-					continue
-				}
-				if !p.BB.Intersects(chunkBox) {
-					// A feature piece has no blocks, so its box ends one block before it
-					// starts. On the chunk border that way it meets no chunk's box, and BDS
-					// never places it.
-					continue
-				}
-				f, ok := o.features.get(p.Element.Feature)
-				if !ok {
-					continue
-				}
-				if r == nil {
-					r = rand.NewMT(pop)
-				}
-				f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], r)
-				at := p.Pos
-				o.joinIn(w, structure.NewBox(at[0]-pileReach, at[1]-pileReach, at[2]-pileReach, at[0]+pileReach, at[1]+pileReach, at[2]+pileReach))
+			bb := p.BB
+			o.joinIn(w, structure.NewBox(max(bb.X0-1, chunkBox.X0), bb.Y0-1, max(bb.Z0-1, chunkBox.Z0), min(bb.X1+1, chunkBox.X1), bb.Y1+1, min(bb.Z1+1, chunkBox.Z1)))
+			if !p.Element.TerrainMatching {
+				o.foundationFill(w, p, ox, oz, r)
 			}
+			continue
 		}
+		f, ok := o.features.get(p.Element.Feature)
+		if !ok {
+			continue
+		}
+		f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], r)
+		at := p.Pos
+		o.joinIn(w, structure.NewBox(at[0]-pileReach, at[1]-pileReach, at[2]-pileReach, at[0]+pileReach, at[1]+pileReach, at[2]+pileReach))
 	}
 }
 

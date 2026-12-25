@@ -1,6 +1,8 @@
 package overworld
 
 import (
+	"slices"
+
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/structure"
 
@@ -17,11 +19,15 @@ import (
 // chunk's terrain with its structures and without features (nil: air).
 // What a fence, pane or bar joins is helix-data's connection table: fences of
 // its kind, gates along their wall and most full blocks, but no pumpkin,
-// melon, chest or leaves.
+// melon, chest or leaves. Those of village pieces are left as they are:
+// villagePieces joined them piece by piece, before the foundations of later
+// pieces went under and beside them.
 // VERIFY: blocks code-built pieces (strongholds, mineshafts) set without a
 // template are joined the same way here; their placement path was not read.
 func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32) *PackedChunk) {
 	n := neighbourChunks{cx: cx, cz: cz, near: near, air: o.ids.air}
+	var villages []structure.Box
+	asked := false
 	for i, b := range c.Blocks {
 		kind := o.kindOf(uint32(b))
 		switch kind {
@@ -43,14 +49,31 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 			c.Blocks[i] = uint16(o.joinWire(n.at, id, x, y, z))
 			continue
 		}
-		if n.at(x, y, z) != id {
-			// A later village piece joined it to a village feature.
+		if !asked {
+			villages, asked = o.villageBlocks(cx, cz), true
+		}
+		if slices.ContainsFunc(villages, func(b structure.Box) bool { return b.Contains([3]int32{x, y, z}) }) {
 			continue
 		}
 		if nid := o.joinThin(n.at, id, x, y, z); nid != id {
 			c.Blocks[i] = uint16(nid)
 		}
 	}
+}
+
+// villageBlocks returns the boxes of the village pieces with blocks in chunk
+// (cx, cz).
+func (o *Overworld) villageBlocks(cx, cz int32) []structure.Box {
+	if o.skip.Structures {
+		return nil
+	}
+	var out []structure.Box
+	for p := range o.villagePiecesIn(cx, cz) {
+		if p.Element.Feature == "" {
+			out = append(out, p.BB)
+		}
+	}
+	return out
 }
 
 // joinThin is fence, pane or iron bar id at (x, y, z) joined to the blocks
