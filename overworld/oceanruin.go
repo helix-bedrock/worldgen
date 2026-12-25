@@ -648,6 +648,11 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 			b.c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
 		}
 		if d := o.st.BlockEntityFor(id, st.Name, pos[0], pos[1], pos[2]); d != nil {
+			if d[nbtkey.ID] == nbtkey.BlockEntityChest {
+				// Like every legacy template placement, a chest without a loot
+				// seed draws one.
+				d[nbtkey.LootTableSeed] = structure.LegacyLootSeed(&b.r)
+			}
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
@@ -733,7 +738,7 @@ func (b *scBuild) ruinChest(p ruinPiece, pos [3]int32) {
 	}
 	if d := o.st.BlockEntityFor(chest, "", pos[0], cy, pos[2]); d != nil {
 		d[nbtkey.LootTable] = table
-		d[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
+		d[nbtkey.LootTableSeed] = structure.LegacyLootSeed(&b.r)
 		b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: cy, Z: pos[2], Data: d, LootTable: table})
 	}
 }
