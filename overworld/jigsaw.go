@@ -678,6 +678,7 @@ func (o *Overworld) villagePieces(w *featureWorld, ox, oz int32, pop uint32, hei
 			if !p.Element.TerrainMatching {
 				o.foundationFill(w, p, ox, oz, r)
 			}
+			o.holdHangingSand(w, p, chunkBox)
 			continue
 		}
 		f, ok := o.features.get(p.Element.Feature)
@@ -755,6 +756,54 @@ func (o *Overworld) foundationFill(w *featureWorld, p *structure.Piece, cx, cz i
 			}
 		}
 	}
+}
+
+// sandHoldReach is how far from the middle of a piece, along x and z, it holds up hanging sand.
+const sandHoldReach = 12
+
+// holdHangingSand puts stone under the sand and gravel that hangs level with the block below piece
+// p, over air or water, so nothing falls beside a village; matches BDS. It looks around the
+// middle of the part of p in chunkBox, so it also reaches past the piece, but not past the chunk.
+// VERIFY: BDS holds up a little sand of the chunks around as well, some of it only; which chunk
+// comes first seems to decide that, and its order is not known.
+func (o *Overworld) holdHangingSand(w *featureWorld, p *structure.Piece, chunkBox structure.Box) {
+	x0, x1 := max(p.BB.X0, chunkBox.X0), min(p.BB.X1, chunkBox.X1)
+	z0, z1 := max(p.BB.Z0, chunkBox.Z0), min(p.BB.Z1, chunkBox.Z1)
+	mx, mz := x0+(x1-x0+1)/2, z0+(z1-z0+1)/2
+	top := max(p.BB.Y0, MinY) - 1
+	for x := max(mx-sandHoldReach, chunkBox.X0); x <= min(mx+sandHoldReach, chunkBox.X1); x++ {
+		for z := max(mz-sandHoldReach, chunkBox.Z0); z <= min(mz+sandHoldReach, chunkBox.Z1); z++ {
+			b, _ := w.block(x, top, z)
+			hold, ok := o.sandHolder(b)
+			if !ok {
+				continue
+			}
+			for y := top - 1; y > MinY; y-- {
+				b, _ = w.block(x, y, z)
+				if _, ok := o.sandHolder(b); ok {
+					continue
+				}
+				if b == o.ids.air || b == o.ids.water {
+					w.set(x, y, z, hold)
+				}
+				break
+			}
+		}
+	}
+}
+
+// sandHolder is the block that holds up b where it hangs: sandstone of its colour under sand,
+// stone under gravel. ok is false for a block that does not fall.
+func (o *Overworld) sandHolder(b uint32) (hold uint32, ok bool) {
+	switch b {
+	case o.ids.sand:
+		return o.ids.sandstone, true
+	case o.ids.redSand:
+		return o.ids.redSandstone, true
+	case o.ids.gravel:
+		return o.ids.stone, true
+	}
+	return 0, false
 }
 
 // supportBlock is the block foundationFill places in a biome: its surface
