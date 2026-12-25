@@ -976,6 +976,9 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 		// BDS's template placement.
 		wet := cs.Water || l.IsWater(world) && l.HoldsWater(cs.ID)
 		d := l.BlockEntityFor(cs.ID, st.Name, x, y, z)
+		if d[nbtkey.ID] == nbtkey.BlockEntityBrewingStand {
+			cs.ID = FillBrewingStand(l.reg, cs.ID, d, b.NBT)
+		}
 		if !w.Set(x, y, z, cs.ID, wet) {
 			continue
 		}

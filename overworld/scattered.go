@@ -1054,6 +1054,9 @@ func (b *scBuild) template(path string, origin [3]int32, rot int) []structure.Ma
 			continue
 		}
 		d := o.st.BlockEntityFor(cs.ID, st.Name, p[0], p[1], p[2])
+		if d[nbtkey.ID] == nbtkey.BlockEntityBrewingStand {
+			cs.ID = structure.FillBrewingStand(o.reg, cs.ID, d, tb.NBT)
+		}
 		if !b.setWorld(p[0], p[1], p[2], cs.ID) {
 			continue
 		}

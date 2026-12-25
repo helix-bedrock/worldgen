@@ -171,8 +171,7 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 				be["Type"] = int32(0)
 			}
 		case nbtkey.BlockEntityBrewingStand:
-			be[nbtkey.Items] = brewingItems(tb.NBT["Items"])
-			be["CookTime"], be["FuelAmount"], be["FuelTotal"] = int16(0), int16(0), int16(0)
+			cs.ID = structure.FillBrewingStand(e.reg, cs.ID, be, tb.NBT)
 		}
 		e.setStructureBlock(c, pos, cs.ID, be)
 	}
@@ -232,35 +231,6 @@ func (e *End) placeSkull(c *Chunk, pos [3]int32, st structure.TemplateState, nbt
 		nbtkey.ID: nbtkey.BlockEntitySkull, nbtkey.X: pos[0], nbtkey.Y: pos[1], nbtkey.Z: pos[2], "SkullType": t,
 		nbtkey.Rotation: float32(0), "DoingAnimation": uint8(0), "MouthTickCount": int32(0),
 	})
-}
-
-// potionIDs are Bedrock's potion damage values by Java potion name.
-var potionIDs = map[string]int16{"minecraft:strong_healing": 22}
-
-// brewingItems converts a 1.12 template brewing stand's items: Java's
-// bottle slots 0 to 2 are Bedrock's 1 to 3, and a potion's kind is its
-// damage value.
-func brewingItems(v any) []any {
-	list, _ := v.([]any)
-	out := make([]any, 0, len(list))
-	for _, it := range list {
-		m, ok := it.(map[string]any)
-		if !ok {
-			continue
-		}
-		slot, _ := m["Slot"].(uint8)
-		count, _ := m["Count"].(uint8)
-		name, _ := m["id"].(string)
-		item := map[string]any{nbtkey.Name: name, nbtkey.Count: count, nbtkey.Slot: slot + 1, nbtkey.Damage: int16(0), nbtkey.WasPickedUp: uint8(0)}
-		if tag, ok := m["tag"].(map[string]any); ok {
-			item[nbtkey.Tag] = tag
-			if p, _ := tag["Potion"].(string); p != "" {
-				item[nbtkey.Damage] = potionIDs[p]
-			}
-		}
-		out = append(out, item)
-	}
-	return out
 }
 
 // setStructureBlock places a structure's block in c, replacing the block
