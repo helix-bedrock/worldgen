@@ -28,7 +28,9 @@ const NoBlock = math.MaxUint32
 // Wall is wall id at (x, y, z) with its arms and post worked out from
 // the blocks around it. An arm reaches a wall, pane or bars, a gate along
 // it and a full face; it is tall under a block that covers it. The post
-// goes only from a straight wall, unless the block above holds it up.
+// goes only from a straight wall, unless the block above holds it up. A corner
+// or crossing whose arms are right already gets no post it does not have, as
+// in BDS.
 //
 // placing is set while a piece is being placed (see PieceWalls): then the
 // arms of the wall above count. Afterwards an arm made tall that way stays
@@ -45,6 +47,7 @@ func (j *Joins) Wall(at func(x, y, z int32) uint32, id uint32, x, y, z int32, pl
 		return id
 	}
 	props := maps.Clone(st.Props)
+	changed := false
 	for i, side := range JoinSides() {
 		nb := at(x+side.DX, y, z+side.DZ)
 		arms[i] = statename.ValueNone
@@ -58,13 +61,15 @@ func (j *Joins) Wall(at func(x, y, z int32) uint32, id uint32, x, y, z int32, pl
 				arms[i] = statename.ValueTall
 			}
 		}
+		changed = changed || arms[i] != j.arm(id, side.Name)
 		props[wallArmState+side.Name] = arms[i]
 	}
 	north, east, south, west := arms[0], arms[1], arms[2], arms[3]
 	none := statename.ValueNone
 	straight := north != none && north == south && east == none && west == none ||
 		east != none && east == west && north == none && south == none
-	post := !straight
+	had, _ := st.Props[statename.WallPostBit].(uint8)
+	post := !straight && (changed || had != 0)
 	if straight && j.covers(above, wallMiddle) {
 		post = north == statename.ValueShort || east == statename.ValueShort
 	}
