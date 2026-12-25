@@ -204,12 +204,12 @@ func LegacyLootSeed(r *rand.MT) int32 { return int32(r.Uint32() >> 1) }
 // drawsLootSeed reports whether a piece draws a loot seed for a container it
 // places without a loot table: chests always, and the other containers that
 // can have one in pieces that are not legacy ones. Hoppers never do.
-// VERIFY: seen for barrels and chests, assumed for dispensers and droppers.
+// VERIFY: seen for barrels, chests and pots, assumed for dispensers and droppers.
 func drawsLootSeed(d map[string]any, legacy bool) bool {
 	switch d[nbtkey.ID] {
 	case nbtkey.BlockEntityChest:
 		return true
-	case nbtkey.BlockEntityBarrel, nbtkey.BlockEntityDispenser, nbtkey.BlockEntityDropper:
+	case nbtkey.BlockEntityBarrel, nbtkey.BlockEntityDispenser, nbtkey.BlockEntityDropper, nbtkey.BlockEntityDecoratedPot:
 		return !legacy
 	}
 	return false
