@@ -38,6 +38,11 @@ func (o *Overworld) connectBlocks(c *Chunk, cx, cz int32, near func(cx, cz int32
 		x, y, z := cx*16+int32(i&15), int32(i>>8)+MinY, cz*16+int32(i>>4&15)
 		switch kind {
 		case blocks.ShapeWall:
+			if def, _ := o.reg.Default(o.blockName(id)); def == id {
+				// Without arms and post: a wall the ageing of a ruined portal put
+				// there. BDS joined the portal's walls before that.
+				continue
+			}
 			c.Blocks[i] = uint16(o.joins.Wall(n.at, id, x, y, z, false))
 			continue
 		case blocks.ShapeStairs:
