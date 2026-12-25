@@ -41,6 +41,15 @@ func TestTemplateItems(t *testing.T) {
 	}
 }
 
+// TestCampStatue checks that a copper golem statue of a camp keeps its block entity, without which
+// nobody can turn it or let its golem out.
+func TestCampStatue(t *testing.T) {
+	d := blockEntityAt(t, 77001234567, [3]int32{-1107, 99, 3236}).Data
+	if d[nbtkey.ID] != nbtkey.BlockEntityCopperGolemStatue || d["Pose"] != int32(0) {
+		t.Errorf("statue saved as %v", d)
+	}
+}
+
 // blockEntityAt generates the chunk of a position and returns the block entity there.
 func blockEntityAt(t *testing.T, seed int64, pos [3]int32) BlockEntity {
 	t.Helper()

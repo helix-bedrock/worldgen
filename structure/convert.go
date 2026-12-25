@@ -232,6 +232,8 @@ func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[stri
 			// Every copper chest stage, waxed or not, keeps a chest's block
 			// entity; without it the client draws no chest at all.
 			beID = nbtkey.BlockEntityChest
+		case strings.HasSuffix(name, "copper_golem_statue"):
+			beID = nbtkey.BlockEntityCopperGolemStatue
 		default:
 			return nil
 		}
@@ -240,6 +242,11 @@ func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[stri
 	if beID == "Bed" {
 		color := strings.TrimSuffix(strings.TrimPrefix(javaName, "minecraft:"), "_bed")
 		d["color"] = bedColor(color)
+	}
+	if beID == nbtkey.BlockEntityCopperGolemStatue {
+		// BDS stands every generated statue up, whatever pose its template has. It also saves a
+		// golem without any data inside, which means the same as none.
+		d["Pose"] = int32(0)
 	}
 	if beID == "Banner" {
 		d["Base"] = bannerBase(javaName)
