@@ -478,16 +478,16 @@ func (o *Overworld) placeHouseChest(p *structure.Piece, w structure.World, chunk
 }
 
 // surfaceHeight is the y above the highest non-air block of a column in the
-// undecorated terrain (Java's WORLD_SURFACE_WG), below what the surface builders
-// raised there.
+// noise terrain (Java's WORLD_SURFACE_WG), whatever the surface builders and the
+// carvers did to it.
 func (o *Overworld) surfaceHeight(terrain func(cx, cz int32) *PackedChunk, x, z int32) int32 {
 	c := terrain(x>>4, z>>4)
 	if c == nil {
 		return SeaLevel + 1
 	}
 	lx, lz := int(x&15), int(z&15)
-	if c.raised != nil && c.raised[lz<<4|lx] != 0 {
-		return int32(c.raised[lz<<4|lx]) + MinY
+	if c.ground != nil {
+		return int32(c.ground[lz<<4|lx]) + MinY
 	}
 	for sub := len(c.subs) - 1; sub >= 0; sub-- {
 		// Whole sub-chunks of air (the sky) are skipped at once.

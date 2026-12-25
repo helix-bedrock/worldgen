@@ -28,8 +28,8 @@ type PackedChunk struct {
 	blockEntities []structure.BlockEntity
 	// entities are the mobs structures placed in the chunk.
 	entities []structure.EntitySpawn
-	// raised is the chunk's (see Chunk); nil in nearly every chunk.
-	raised *raisedGround
+	// ground is the chunk's (see Chunk).
+	ground *groundHeights
 	// ticks are the tickCount pending fluid ticks of the terrain still on their
 	// block, packed (see packTicks) in their order: the block of each is the
 	// one at its spot, and tickX, tickZ are the world block coordinates of the
@@ -181,7 +181,7 @@ func (s *packedSub) at(i int) uint16 {
 // Pack returns a compact copy of c, with its water bits and block entities
 // when it has any.
 func Pack(c *Chunk) *PackedChunk {
-	p := &PackedChunk{biomeList: chunkBiomes(c), biomes: new([Height / subChunkHeight]packedSub), water: packWater(&c.Water, nil), raised: c.raised}
+	p := &PackedChunk{biomeList: chunkBiomes(c), biomes: new([Height / subChunkHeight]packedSub), water: packWater(&c.Water, nil), ground: c.ground}
 	if len(c.BlockEntities) > 0 {
 		p.blockEntities = append([]structure.BlockEntity(nil), c.BlockEntities...)
 	}

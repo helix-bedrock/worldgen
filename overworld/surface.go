@@ -362,7 +362,7 @@ func prelimSurface(col column) int32 {
 // builder of the biome at its height-map level, walking down from its top to
 // the preliminary surface level minus 8 (exclusive). Subsurface builders
 // (sulfur_caves) then run over their own biome runs.
-func (o *Overworld) surface(chunkX, chunkZ int32, c *Chunk, mt *rand.MT) {
+func (o *Overworld) surface(chunkX, chunkZ int32, c *Chunk, ground *groundHeights, mt *rand.MT) {
 	var depthNoise [256]float32
 	x0, z0 := chunkX*16, chunkZ*16
 	o.surfNoise.depth.SurfaceDepth(&depthNoise, x0, z0)
@@ -375,9 +375,8 @@ func (o *Overworld) surface(chunkX, chunkZ int32, c *Chunk, mt *rand.MT) {
 	}
 	for x := range 16 {
 		for z := range 16 {
-			top := c.columnTop(x, z, o.ids.air)
-			// The height map is the block above the top block.
-			hm := top + 1
+			hm := int32(ground[z<<4|x])
+			top := hm - 1
 			col := surfaceColumn{
 				x: x, z: z, wx: x0 + int32(x), wz: z0 + int32(z),
 				ySample: surfaceNoiseY, noise: depthNoise[x+16*z], top: top,
@@ -386,28 +385,27 @@ func (o *Overworld) surface(chunkX, chunkZ int32, c *Chunk, mt *rand.MT) {
 			b := uint32(c.Biomes[int(min(hm, Height-1))<<8|z<<4|x])
 			if int(b) < len(o.surfaces) && o.surfaces[b] != nil {
 				o.buildSurface(c, mt, &col, o.surfaces[b])
-				if o.surfaces[b].raises() && c.columnTop(x, z, o.ids.air) > top {
-					if c.raised == nil {
-						c.raised = new(raisedGround)
-					}
-					c.raised[z<<4|x] = int16(hm)
-				}
 			}
 		}
 	}
 	o.subsurface(c, x0, z0, &floors)
 }
 
-// raisedGround is, by column (z<<4 | x), the height as a local index the
-// ground had before a surface builder raised it (badlands spikes, icebergs),
-// or 0 where none did. BDS lays a village's streets at that height, inside the
-// spike.
-type raisedGround [16 * 16]int16
+// groundHeights is, by column (z<<4 | x), the height of the noise terrain as a
+// local index: the y above its top block, before the surface builders heap up
+// badlands spikes and icebergs and before caves and canyons open the ground.
+// BDS lays a village's streets at that height: inside the spike, and as a
+// bridge over the cave.
+type groundHeights [16 * 16]int16
 
-// raises reports whether the biome's surface builder may build above the
-// ground.
-func (b *biomeSurface) raises() bool {
-	return b.kind == builderFrozenOcean || b.kind == builderMesa && b.pillars
+// groundHeights reads the heights of the noise terrain in c.
+func (o *Overworld) groundHeights(c *Chunk) (g groundHeights) {
+	for z := range 16 {
+		for x := range 16 {
+			g[z<<4|x] = int16(c.columnTop(x, z, o.ids.air) + 1)
+		}
+	}
+	return g
 }
 
 // surfaceNoiseY is the y BDS passes for a column's adjustment noise and

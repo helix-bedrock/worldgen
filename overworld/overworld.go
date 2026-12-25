@@ -60,8 +60,9 @@ type Chunk struct {
 	// (near a cell edge, and the top layer of the lava sea), so they flow
 	// once the world runs. A server runs them in its own block ticks.
 	Ticks []Tick
-	// raised holds the ground under what the surface builders heaped up.
-	raised *raisedGround
+	// ground is the height of the noise terrain, nil where it is still the
+	// height of the chunk.
+	ground *groundHeights
 }
 
 // Tick is a block tick generation left pending: the block at X, Y, Z, as
@@ -625,6 +626,7 @@ func (o *Overworld) generateChunk(chunkX, chunkZ int32, c *Chunk, trace func(ste
 	aq := o.bareTerrain(chunkX, chunkZ, c)
 	defer aq.release()
 	traceStep(trace, "terrain (noise, aquifers, ore veins)")
+	ground := o.groundHeights(c)
 	mt := rand.NewMT(rand.ChunkSeed(chunkX, chunkZ))
 	if !o.skip.BedrockFloor {
 		o.bedrockFloor(mt, c)
@@ -637,7 +639,7 @@ func (o *Overworld) generateChunk(chunkX, chunkZ int32, c *Chunk, trace func(ste
 	traceStep(trace, "bedrock floor")
 	o.fillBiomes(chunkX, chunkZ, c)
 	if !o.skip.Surface {
-		o.surface(chunkX, chunkZ, c, mt)
+		o.surface(chunkX, chunkZ, c, &ground, mt)
 	}
 	traceStep(trace, "biome surface")
 	if !o.skip.Caves {
@@ -648,6 +650,10 @@ func (o *Overworld) generateChunk(chunkX, chunkZ int32, c *Chunk, trace func(ste
 	traceStep(trace, "cave carvers")
 	if !o.skip.Canyons {
 		o.canyons(c, aq, chunkX, chunkZ)
+	}
+	if o.groundHeights(c) != ground {
+		c.ground = new(groundHeights)
+		*c.ground = ground
 	}
 	traceStep(trace, "canyons")
 }
@@ -665,7 +671,7 @@ func (o *Overworld) bareTerrain(chunkX, chunkZ int32, c *Chunk) *aquifer {
 	c.BlockEntities = c.BlockEntities[:0]
 	c.Entities = c.Entities[:0]
 	c.Ticks = c.Ticks[:0]
-	c.raised = nil
+	c.ground = nil
 	g := new(grids)
 	o.fillDensity(chunkX, chunkZ, &cols, g)
 	aq := newAquifer(o, chunkX, chunkZ)
