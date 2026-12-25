@@ -611,6 +611,13 @@ func NewCache(n *Nether, size int) *Cache {
 	return &Cache{n: n, terrain: lru.NewForPlayers[*Chunk](size+size/2, lru.GrowCheap), writes: lru.NewForPlayers[*originWrites](size*writesScale, lru.GrowCheap)}
 }
 
+// Shrink drops what players who stand still do not need to walk on: their views are across
+// chunks wide together. A chunk comes out the same after it.
+func (c *Cache) Shrink(across int) {
+	c.terrain.Shrink(across)
+	c.writes.Shrink(across)
+}
+
 // Terrain returns the undecorated chunk at (chunkX, chunkZ). It is shared:
 // callers must not modify it.
 func (c *Cache) Terrain(chunkX, chunkZ int32) *Chunk {

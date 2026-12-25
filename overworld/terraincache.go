@@ -64,6 +64,19 @@ func NewTerrainCache(gen *Overworld, size int) *TerrainCache {
 	return t
 }
 
+// Shrink drops what players who stand still do not need to walk on: their views are across
+// chunks wide together. A chunk comes out the same after it.
+func (t *TerrainCache) Shrink(across int) {
+	t.terrain.Shrink(across)
+	t.structured.Shrink(across)
+	t.features.Shrink(across)
+	t.pieces.Shrink(across)
+	t.stageOrigins.Shrink(across)
+	for i := range t.stages {
+		t.stages[i].Shrink(across)
+	}
+}
+
 // Get returns the undecorated chunk at (chunkX, chunkZ) with the structures
 // that reach it (villages) and their features placed: what decoration sees, as
 // in BDS, which places structures first. The chunk is shared: callers must not modify it.

@@ -880,6 +880,13 @@ func NewCache(e *End, size int) *Cache {
 	return &Cache{e: e, built: lru.NewForPlayers[*builtChunk](size, lru.GrowCheap), writes: lru.NewForPlayers[*originWrites](size*writesScale, lru.GrowCheap)}
 }
 
+// Shrink drops what players who stand still do not need to walk on: their views are across
+// chunks wide together. A chunk comes out the same after it.
+func (c *Cache) Shrink(across int) {
+	c.built.Shrink(across)
+	c.writes.Shrink(across)
+}
+
 // at returns the built chunk (cx, cz). It is shared: callers must not modify
 // it.
 func (c *Cache) at(cx, cz int32) *builtChunk {

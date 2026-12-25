@@ -50,6 +50,36 @@ func TestRangeGrows(t *testing.T) {
 	}
 }
 
+// TestShrink checks that a cache of players who stand still goes back to what their views need, the
+// values used last, never to more than it had nor less than its least, and grows again after.
+func TestShrink(t *testing.T) {
+	l := NewRange[int32](16, 256)
+	for range 20 {
+		builds(&l, 0, 200)
+	}
+	had := l.size
+	if l.Shrink(1000); l.size != had {
+		t.Errorf("size %d for wide views, want %d as before", l.size, had)
+	}
+	const across = 5
+	l.Shrink(across)
+	if want := across * keptRows; l.size != want || l.order.Len() != want {
+		t.Errorf("size %d and %d values, want %d", l.size, l.order.Len(), want)
+	}
+	if n := builds(&l, 200-across*keptRows, across*keptRows); n != 0 {
+		t.Errorf("made %d of the values used last again", n)
+	}
+	if l.Shrink(0); l.size != 16 || l.order.Len() != 16 {
+		t.Errorf("size %d and %d values with no view, want 16", l.size, l.order.Len())
+	}
+	for range 20 {
+		builds(&l, 0, 200)
+	}
+	if n := builds(&l, 0, 200); n != 0 {
+		t.Errorf("made %d of 200 values read again and again after it shrank", n)
+	}
+}
+
 // TestRangeBounded checks that reading more by turns than the cache may ever hold does not make
 // it grow: it would make every value again all the same.
 func TestRangeBounded(t *testing.T) {

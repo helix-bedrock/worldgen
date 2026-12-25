@@ -26,6 +26,11 @@ const (
 	leastShare = 6
 	// leastSize is the least such a cache keeps, enough to make a few chunks side by side.
 	leastSize = 64
+	// keptRows is how many rows of chunks across a player's view Shrink keeps: about what the
+	// next chunks are made of when they walk on. Replaying a walk of ten players after a flight
+	// and a rest, in views 17 chunks wide, 13 rows made 10% more terrain than keeping all of it,
+	// in 40 of 150 MB less; 10 rows made 34% more, and 7 rows 61%.
+	keptRows = 13
 )
 
 // LRU is a least-recently-used cache of values made on first request. It
@@ -107,6 +112,16 @@ func (l *LRU[V]) Get(pos [2]int32, build func() V) V {
 	e.v = build()
 	close(e.ready)
 	return e.v
+}
+
+// Shrink takes the cache back to what players who stand still need to walk on: their views are
+// across chunks wide together. It never makes it larger, nor smaller than its least; when they
+// need more it grows again.
+func (l *LRU[V]) Shrink(across int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.size, l.fresh = min(max(across*keptRows, l.least), l.size), 0
+	l.trim()
 }
 
 // resize counts a value about to be made: again is whether it was dropped
