@@ -1012,7 +1012,7 @@ func (w *featureWorld) heightmap(x, z int32) int32 {
 		}
 		lx, lz := int(x&15), int(z&15)
 		for y := MaxY - 1; y >= MinY; y-- {
-			if b := c.at((y-MinY)<<8 | lz<<4 | lx); b != w.o.ids.air && (b == w.o.ids.water || w.o.reg.LightDampening(b) >= 15) {
+			if w.o.topsHeightMap(c.at((y-MinY)<<8 | lz<<4 | lx)) {
 				h = int32(y + 1)
 				break
 			}

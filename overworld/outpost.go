@@ -73,9 +73,6 @@ const (
 	outpostSpotJitter = 8
 	// outpostFeatureChance is the chance a feature spot is kept.
 	outpostFeatureChance = 0.9
-	// outpostProbeY is the placeholder height BDS checks for liquid under
-	// a feature's samples, plus one.
-	outpostProbeY = 90
 	// outpostFeatureSpread is the most the samples under a feature may
 	// differ.
 	outpostFeatureSpread = 8
@@ -229,14 +226,15 @@ func (o *Overworld) outpostY(p outpostPiece, raw func(cx, cz int32) *PackedChunk
 	var hs [5]int32
 	lo, hi := int32(MaxY), int32(MinY)
 	for i, s := range samples {
-		hs[i] = o.opaqueTop(raw, s[0], s[1])
+		hs[i] = o.rawHeight(raw, s[0], s[1])
 		lo, hi = min(lo, hs[i]), max(hi, hs[i])
 	}
 	lo = max(lo, SeaLevel)
 	if p.feature {
-		// BDS looks under the samples at its placeholder height.
+		// A piece waits for its height at sea level, so a feature with water
+		// under a sample is left out.
 		for _, s := range samples {
-			if o.liquidMaterial(o.rawBlock(raw, s[0], outpostProbeY-1, s[1])) {
+			if o.liquidMaterial(o.rawBlock(raw, s[0], SeaLevel-1, s[1])) {
 				return 0, false
 			}
 		}
@@ -432,15 +430,21 @@ func (o *Overworld) rawBlock(raw func(cx, cz int32) *PackedChunk, x, y, z int32)
 	return c.at(int(y-MinY)<<8 | int(z&15)<<4 | int(x&15))
 }
 
-// opaqueTop is one above the highest block of column (x, z) that is not air
-// and blocks all light, or MinY.
-func (o *Overworld) opaqueTop(raw func(cx, cz int32) *PackedChunk, x, z int32) int32 {
+// rawHeight is the height map of undecorated terrain at column (x, z): one
+// above its highest block that counts (topsHeightMap), or MinY.
+func (o *Overworld) rawHeight(raw func(cx, cz int32) *PackedChunk, x, z int32) int32 {
 	for y := int32(MaxY - 1); y >= MinY; y-- {
-		if s := o.rawBlock(raw, x, y, z); s != o.ids.air && o.reg.LightDampening(s) >= fullLightDampening {
+		if o.topsHeightMap(o.rawBlock(raw, x, y, z)) {
 			return y + 1
 		}
 	}
 	return MinY
+}
+
+// topsHeightMap reports whether BDS's height map can end on block b: one no
+// light passes, or still water.
+func (o *Overworld) topsHeightMap(b uint32) bool {
+	return b != o.ids.air && (b == o.ids.water || o.reg.LightDampening(b) >= fullLightDampening)
 }
 
 // fullLightDampening is the light dampening of a block no light passes.
