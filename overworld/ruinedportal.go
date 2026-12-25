@@ -81,6 +81,25 @@ func (o *Overworld) placePortals(cx, cz int32, c *Chunk, raw func(cx, cz int32) 
 	})
 }
 
+// portalLeft reports whether a ruined portal left block id at (x, y, z). near
+// gives the chunks around it.
+func (o *Overworld) portalLeft(near func(cx, cz int32) *PackedChunk, id uint32, x, y, z int32) bool {
+	raw := func(cx, cz int32) *PackedChunk {
+		c := near(cx, cz)
+		if c != nil && c.terrain != nil {
+			return c.terrain
+		}
+		return c
+	}
+	left := false
+	o.portalsReach(x>>4, z>>4, func(sx, sz int32) {
+		if p := o.portalAt(sx, sz, raw); p != nil && p.BlockAt(x, y, z, o.ids.air) == id {
+			left = true
+		}
+	})
+	return left
+}
+
 // portalAt returns the ruined portal starting in chunk (cx, cz), nil if
 // none does. It is built once per start.
 func (o *Overworld) portalAt(cx, cz int32, raw func(cx, cz int32) *PackedChunk) *structure.RuinedPortal {
