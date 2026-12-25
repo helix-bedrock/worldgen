@@ -1216,7 +1216,8 @@ func (l *Lib) jigsawFinal(t *Template, b TemplateBlock, rot int) ConvertedState 
 	return ConvertedState{id, false, true}
 }
 
-// ParseFinalState converts a jigsaw block's final_state ("minecraft:x[a=b]").
+// ParseFinalState converts a jigsaw block's final_state ("minecraft:x[a=b]"),
+// turned rot with its piece.
 func (l *Lib) ParseFinalState(s string, rot int) ConvertedState {
 	if s == "" {
 		return ConvertedState{l.air, false, true}
@@ -1231,7 +1232,7 @@ func (l *Lib) ParseFinalState(s string, rot int) ConvertedState {
 			}
 		}
 	}
-	st.Props = RotateProps(st.Props, rot)
+	st.Props = RotateProps(l.ownFacing(st, st.Props), rot)
 	id, w, ok := l.ConvertJavaState(st)
 	return ConvertedState{id, w, ok}
 }
