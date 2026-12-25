@@ -29,8 +29,8 @@ import (
 //   - a piece's height is the height map at its corner, lowered to the
 //     lowest floor under it when most of its columns are more than 3 blocks
 //     deeper;
-//   - air in a template turns to water below sea level, and blocks that
-//     can hold water there are waterlogged;
+//   - air in a template changes nothing, and blocks that can hold water
+//     are waterlogged below sea level;
 //   - a chest marker puts the chest one block under it and fills the marker
 //     with water (warm: sandstone; a few templates: gravel or stone bricks).
 //
@@ -38,9 +38,6 @@ import (
 // chunk's world, so a later chunk can see the parts placed before it. Here
 // every chunk uses the undecorated terrain.
 // VERIFY: heights against BDS ruins that cross chunks.
-// REFINE: the archaeology processor (up to 5 sand or gravel blocks turned
-// suspicious, StructurePoolBlockPredicateCappedArcheologyBlockReplacement,
-// Xoroshiro seeded from the piece corner) is not applied.
 
 // Ocean ruin placement: linear spread. Worlds with the legacy
 // flag use 12 and 7.
@@ -635,8 +632,8 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 			loose = append(loose, pos)
 		}
 		below := pos[1] < SeaLevel
-		if id == o.ids.air && below {
-			// Air leaves the ground and the water under the sea alone.
+		if id == o.ids.air {
+			// Air leaves the ground, the water and the layers under it alone.
 			continue
 		}
 		if !b.setWorld(pos[0], pos[1], pos[2], id) {
