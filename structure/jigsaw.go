@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"maps"
 	"math"
 	"strconv"
@@ -137,7 +138,8 @@ func (p *Pool) AppendExpanded(dst []*Element) []*Element {
 // by block index: computed once per piece from the whole template, in an
 // order shuffled with a Java random of the world seed at the piece's
 // position. Every processor shuffles the same way, so a second one goes on
-// where the first stopped (matches BDS).
+// where the first stopped. A jigsaw block takes part as its final state
+// (matches BDS).
 func (l *Lib) CappedPicks(p *Piece) map[int]CappedRule {
 	p.cappedOnce.Do(func() {
 		t := p.Template.Template
@@ -145,6 +147,9 @@ func (l *Lib) CappedPicks(p *Piece) map[int]CappedRule {
 		names := make([]string, len(t.Blocks))
 		for i, b := range t.Blocks {
 			cs := conv[b.State]
+			if t.Palette[b.State].Name == blockname.Jigsaw {
+				cs = l.jigsawFinal(t, b, p.Rotation)
+			}
 			if !cs.OK {
 				continue
 			}
@@ -889,8 +894,9 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 }
 
 // PlacePieceLoot is PlacePiece with the random the piece draws each
-// container's loot seed from, in the order the template lists its blocks, as
-// BDS does. Without one (nil) a container gets the seed PositionSeed gives.
+// container's loot seed from, in the order the template lists its blocks and
+// then its jigsaws, as BDS does. Without one (nil) a container gets the seed
+// PositionSeed gives.
 func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z int32) int32, loot *LootRandom) {
 	t := p.Template.Template
 	// top is the highest template layer placed. A built-in element leaves out the
@@ -917,7 +923,7 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 		rr = rand.NewMT(ruleSeed)
 	}
 	minY, maxY := w.Bounds()
-	for bi, b := range t.Blocks {
+	for bi, b := range t.jigsawsLast() {
 		if b.Pos[1] > top {
 			continue
 		}
@@ -1205,6 +1211,20 @@ const javaFacingProp = "facing"
 
 // isCopperDoor reports whether a block is a copper door, waxed or not.
 func isCopperDoor(name string) bool { return strings.HasSuffix(name, "copper_door") }
+
+// jigsawsLast yields the template's blocks with their index in the order BDS
+// places them: the jigsaws' final states after all other blocks.
+func (t *Template) jigsawsLast() iter.Seq2[int, TemplateBlock] {
+	return func(yield func(int, TemplateBlock) bool) {
+		for _, jigsaws := range [...]bool{false, true} {
+			for i, b := range t.Blocks {
+				if (t.Palette[b.State].Name == blockname.Jigsaw) == jigsaws && !yield(i, b) {
+					return
+				}
+			}
+		}
+	}
+}
 
 // jigsawFinal is the block jigsaw block b of template t turned rot places:
 // its final state.
