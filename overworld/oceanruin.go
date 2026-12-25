@@ -117,13 +117,13 @@ const (
 
 // ruinWarmSmall, ruinWarmBig, ruinColdSmall and ruinColdBig are the ruin
 // templates in BDS's table order; the index is drawn.
-func ruinWarmSmall() [8]string {
-	return [...]string{"ruin_warm1", "ruin_warm2", "ruin_warm3", "ruin_warm4", "ruin_warm5", "ruin_warm6",
+func ruinWarmSmall() []string {
+	return []string{"ruin_warm1", "ruin_warm2", "ruin_warm3", "ruin_warm4", "ruin_warm5", "ruin_warm6",
 		"ruin_warm7", "ruin_warm8"}
 }
 
-func ruinWarmBig() [4]string {
-	return [...]string{"big_ruin_warm4", "big_ruin_warm5", "big_ruin_warm6", "big_ruin_warm7"}
+func ruinWarmBig() []string {
+	return []string{"big_ruin_warm4", "big_ruin_warm5", "big_ruin_warm6", "big_ruin_warm7"}
 }
 
 func ruinColdSmall() []string {
@@ -460,12 +460,11 @@ func (o *Overworld) ruinPieces(cx, cz int32, cfg ruinBiome) []ruinPiece {
 // one in three layers (brick, cracked at 0.7, mossy at 0.5).
 func addRuin(pieces []ruinPiece, r *rand.MT, x, z int32, rot int, integrity float32, big, warm bool) []ruinPiece {
 	if warm {
-		small, large := ruinWarmSmall(), ruinWarmBig()
-		path := small[r.IntN(int32(len(small)))]
+		group := ruinWarmSmall()
 		if big {
-			path = large[r.IntN(int32(len(large)))]
+			group = ruinWarmBig()
 		}
-		return append(pieces, ruinPiece{"ruin/" + path, x, z, rot, integrity, big, warm})
+		return append(pieces, ruinPiece{"ruin/" + group[r.IntN(int32(len(group)))], x, z, rot, integrity, big, warm})
 	}
 	group := ruinColdSmall()
 	if big {
