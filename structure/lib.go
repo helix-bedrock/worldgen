@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/itemupgrader"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -35,7 +36,9 @@ type Lib struct {
 	air, water    uint32
 	bedrock, lava uint32
 	holdsLiquid   map[string]bool
-	templates     sync.Map
+	// oldItems brings the items of old templates up to date.
+	oldItems  *itemupgrader.Upgrader
+	templates sync.Map
 	// popA and popB are the population seed's chunk multipliers.
 	popA, popB uint32
 	// packs are behaviour packs whose structures folder replaces vanilla
@@ -93,6 +96,9 @@ func NewLib(seed int64, reg *blocks.Registry) (*Lib, error) {
 	var err error
 	if l.holdsLiquid, err = LoadLiquidHolders(); err != nil {
 		return nil, err
+	}
+	if l.oldItems, err = itemupgrader.New(); err != nil {
+		return nil, fmt.Errorf("worldgen: read old item names: %w", err)
 	}
 	return l, nil
 }

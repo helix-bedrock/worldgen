@@ -172,9 +172,8 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 			if _, ok := be["Type"]; !ok {
 				be["Type"] = int32(0)
 			}
-		case nbtkey.BlockEntityBrewingStand:
-			cs.ID = structure.FillBrewingStand(e.reg, cs.ID, be, tb.NBT)
 		}
+		cs.ID = e.st.FillFromTemplate(cs.ID, be, tb.NBT)
 		e.setStructureBlock(c, pos, cs.ID, be)
 	}
 	for _, m := range structure.OrderMarkers(markers) {

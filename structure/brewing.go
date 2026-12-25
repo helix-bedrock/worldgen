@@ -5,7 +5,6 @@ import (
 
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/nbtkey"
-	"github.com/helix-bedrock/worldgen/blocks"
 )
 
 // The damage values of Bedrock's potion items for the potions that
@@ -29,15 +28,23 @@ const oldBrewingStandID = "Cauldron"
 // brewingSlots are the state bits of a brewing stand's bottle slots 1 to 3.
 var brewingSlots = [...]string{statename.BrewingStandSlotABit, statename.BrewingStandSlotBBit, statename.BrewingStandSlotCBit}
 
-// FillBrewingStand puts the items of a template's brewing stand (nbt) into
-// the block entity data and returns block state id with the bits of the
-// bottle slots that hold one.
-func FillBrewingStand(reg *blocks.Registry, id uint32, data, nbt map[string]any) uint32 {
+// itemCountKeys are the names templates give a stack's count: the newest ones write it small.
+var itemCountKeys = [...]string{nbtkey.Count, "count"}
+
+// FillFromTemplate puts the items a template's container holds (nbt) into the block entity data
+// of the placed one, under the names and data values they go by now, and returns block state id,
+// for a brewing stand with the bits of the bottle slots that hold one. A block without items
+// comes back as it is, without a change to data.
+func (l *Lib) FillFromTemplate(id uint32, data, nbt map[string]any) uint32 {
+	stand := data[nbtkey.ID] == nbtkey.BlockEntityBrewingStand
+	list, _ := nbt[nbtkey.Items].([]any)
+	if data == nil || len(list) == 0 && !stand {
+		return id
+	}
 	first := uint8(0)
-	if old, _ := nbt["id"].(string); old == oldBrewingStandID {
+	if old, _ := nbt["id"].(string); stand && old == oldBrewingStandID {
 		first = 1
 	}
-	list, _ := nbt[nbtkey.Items].([]any)
 	items := make([]any, 0, len(list))
 	var full [len(brewingSlots)]bool
 	for _, it := range list {
@@ -45,25 +52,20 @@ func FillBrewingStand(reg *blocks.Registry, id uint32, data, nbt map[string]any)
 		if !ok {
 			continue
 		}
-		slot, _ := m[nbtkey.Slot].(uint8)
-		slot += first
-		count, _ := m[nbtkey.Count].(uint8)
-		name, _ := m["id"].(string)
-		item := map[string]any{nbtkey.Name: name, nbtkey.Count: count, nbtkey.Slot: slot, nbtkey.Damage: int16(0), nbtkey.WasPickedUp: uint8(0)}
-		if tag, ok := m["tag"].(map[string]any); ok {
-			item[nbtkey.Tag] = tag
-			potion, _ := tag["Potion"].(string)
-			item[nbtkey.Damage] = potionDamage[potion]
-		}
+		item := l.templateItem(m)
+		slot := uint8(NBTInt(m[nbtkey.Slot])) + first //nolint:gosec // a container's slot
+		item[nbtkey.Slot] = slot
 		items = append(items, item)
 		if i := int(slot) - 1; i >= 0 && i < len(full) {
 			full[i] = true
 		}
 	}
 	data[nbtkey.Items] = items
+	if !stand {
+		return id
+	}
 	data["CookTime"], data["FuelAmount"], data["FuelTotal"] = int16(0), int16(0), int16(0)
-
-	st, ok := reg.State(id)
+	st, ok := l.reg.State(id)
 	if !ok {
 		return id
 	}
@@ -71,8 +73,28 @@ func FillBrewingStand(reg *blocks.Registry, id uint32, data, nbt map[string]any)
 	for i, bit := range brewingSlots {
 		setProp(props, bit, full[i])
 	}
-	if filled, ok := reg.Lookup(st.Name, props); ok {
+	if filled, ok := l.reg.Lookup(st.Name, props); ok {
 		return filled
 	}
 	return id
+}
+
+// templateItem is an item stack of a template as the game saves it, without its slot.
+func (l *Lib) templateItem(m map[string]any) map[string]any {
+	var count int32
+	for _, k := range itemCountKeys {
+		if v, ok := m[k]; ok {
+			count = NBTInt(v)
+		}
+	}
+	old, _ := m["id"].(string)
+	name, damage := l.oldItems.Upgrade(old, int16(NBTInt(m[nbtkey.Damage])))                                                   //nolint:gosec // an item's data value
+	item := map[string]any{nbtkey.Name: name, nbtkey.Count: uint8(count), nbtkey.Damage: damage, nbtkey.WasPickedUp: uint8(0)} //nolint:gosec // a stack's count
+	if tag, ok := m["tag"].(map[string]any); ok {
+		item[nbtkey.Tag] = tag
+		if potion, ok := tag["Potion"].(string); ok {
+			item[nbtkey.Damage] = potionDamage[potion]
+		}
+	}
+	return item
 }

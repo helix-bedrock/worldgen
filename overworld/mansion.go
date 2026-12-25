@@ -1176,6 +1176,7 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 			b.c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
 		}
 		if d := o.st.BlockEntityFor(cs.ID, st.Name, pos[0], pos[1], pos[2]); d != nil {
+			o.st.FillFromTemplate(cs.ID, d, tb.NBT)
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
