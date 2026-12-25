@@ -441,10 +441,11 @@ func (o *Overworld) rawHeight(raw func(cx, cz int32) *PackedChunk, x, z int32) i
 	return MinY
 }
 
-// topsHeightMap reports whether BDS's height map can end on block b: one no
-// light passes, or still water.
+// topsHeightMap reports whether BDS's height map can end on block b: one that
+// dims light at all, so water, ice and powder snow count and a snow layer does
+// not.
 func (o *Overworld) topsHeightMap(b uint32) bool {
-	return b != o.ids.air && (b == o.ids.water || o.reg.LightDampening(b) >= fullLightDampening)
+	return b != o.ids.air && o.reg.LightDampening(b) > 0
 }
 
 // fullLightDampening is the light dampening of a block no light passes.

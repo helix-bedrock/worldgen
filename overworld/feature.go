@@ -986,10 +986,10 @@ func (o *Overworld) takenByEarlierOrigin(c *Chunk, base *PackedChunk, i uint32) 
 	return cur != o.ids.air && base != nil && base.at(int(i)) != cur
 }
 
-// heightmap is the y above the highest block of a column that is fully
-// opaque (light dampening 15) or still water, as BDS's height map: air,
-// plants, snow layers and leaves do not count, but a lake or river surface
-// does (BDS's rules over water start on top of it). It is the undecorated
+// heightmap is the y above the highest block of a column that dims light, as
+// BDS's height map: air, plants and snow layers do not count, but powder snow
+// and a lake or river surface do (BDS's rules over water start on top of it).
+// It is the undecorated
 // terrain's, without structures (villages) as well:
 // BDS updates a chunk's height map on block changes only once the chunk is
 // fully loaded, so blocks placed while decorating (tree trunks, fallen

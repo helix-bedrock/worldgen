@@ -44,3 +44,20 @@ func TestOutpostAtSea(t *testing.T) {
 		t.Errorf("features %v, want %v", placed, want)
 	}
 }
+
+// TestOutpostOnPowderSnow checks that a cage on snowy slopes stands on the powder snow, as BDS 1.26.70
+// builds it.
+func TestOutpostOnPowderSnow(t *testing.T) {
+	reg, ids := testRegistry(t)
+	o, err := NewOverworld(31415926535, reg, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := newRawChunks(o)
+	for _, p := range o.outpostAt(103, -277) {
+		if y, ok := o.outpostY(p, raw.get); ok && p.path == "pillageroutpost/feature_cage2" && y == 97 {
+			return
+		}
+	}
+	t.Error("no cage at y 97")
+}
