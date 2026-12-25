@@ -517,7 +517,7 @@ func (l *Lib) portalIDs() portalIDs {
 		netherrack: l.vanillaDefault(blockname.Netherrack), magma: l.vanillaDefault(blockname.Magma), cracked: l.vanillaDefault(blockname.CrackedStoneBricks),
 		mossyBricks: l.vanillaDefault(blockname.MossyStoneBricks), crying: l.vanillaDefault(blockname.CryingObsidian), lava: l.vanillaDefault(blockname.Lava),
 		slabMossy: l.vanillaDefault(blockname.MossyStoneBrickSlab), wallMossy: l.vanillaDefault(blockname.MossyStoneBrickWall),
-		stoneSlab: l.vanillaDefault(blockname.SmoothStoneSlab), brickSlab: l.vanillaDefault(blockname.StoneBrickSlab),
+		stoneSlab: l.vanillaDefault(blockname.NormalStoneSlab), brickSlab: l.vanillaDefault(blockname.StoneBrickSlab),
 		blackstone: l.vanillaDefault(blockname.PolishedBlackstone), chiseledBlackstone: l.vanillaDefault(blockname.ChiseledPolishedBlackstone),
 		blackBricks: l.vanillaDefault(blockname.PolishedBlackstoneBricks), crackedBlackBricks: l.vanillaDefault(blockname.CrackedPolishedBlackstoneBricks),
 		blackSlab: l.vanillaDefault(blockname.PolishedBlackstoneBrickSlab), blackWall: l.vanillaDefault(blockname.PolishedBlackstoneBrickWall),
