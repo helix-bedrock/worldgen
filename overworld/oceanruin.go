@@ -653,10 +653,12 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
-	b.ruinArchaeology(p, y0, loose)
+	// The chests stand before the loose blocks are picked, so a chest's spot
+	// is not one of them.
 	for _, m := range markers {
 		b.ruinChest(p, m.Pos)
 	}
+	b.ruinArchaeology(p, y0, loose)
 }
 
 // ruinArchaeology hides loot in up to ruinSuspicious of the gravel or sand
