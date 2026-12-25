@@ -578,7 +578,9 @@ func (l *Lib) ConvertJavaState(st TemplateState) (uint32, bool, bool) {
 			// Lanterns and chains hung from a ceiling.
 			setProp(props, statename.Hanging, v == "true")
 		case "attached":
-			setProp(props, statename.AttachedBit, v == "true")
+			// Hooks keep it; a template's wire is never attached in BDS, also
+			// between two attached hooks (checked in trial chambers).
+			setProp(props, statename.AttachedBit, v == "true" && full != blockname.TripWire)
 		case "has_bottle_0":
 			setProp(props, statename.BrewingStandSlotABit, v == "true")
 		case "has_bottle_1":
