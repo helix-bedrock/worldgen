@@ -603,7 +603,7 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 	// or not, from a random seeded with the chunk's population seed.
 	var ir rand.MT
 	ir.Seed(populationSeed(o.seed, b.cbox.X0>>4, b.cbox.Z0>>4))
-	var markers []templateMarker
+	var markers []structure.Marker
 	var loose [][3]int32
 	cover := blockname.Gravel
 	if p.warm {
@@ -617,7 +617,7 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 		case blockname.StructureBlock:
 			// Structure blocks and jigsaws are ignored before the draw.
 			if m, _ := tb.NBT["metadata"].(string); m == "chest" {
-				markers = append(markers, templateMarker{pos, m})
+				markers = append(markers, structure.Marker{Pos: pos, Name: m})
 			}
 			continue
 		case blockname.Jigsaw, blockname.StructureVoid:
@@ -653,7 +653,7 @@ func (b *scBuild) ruinPiece(p ruinPiece, raw func(cx, cz int32) *PackedChunk) {
 	}
 	b.ruinArchaeology(p, y0, loose)
 	for _, m := range markers {
-		b.ruinChest(p, m.pos)
+		b.ruinChest(p, m.Pos)
 	}
 }
 

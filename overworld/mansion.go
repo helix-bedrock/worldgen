@@ -1150,7 +1150,7 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 		return
 	}
 	conv := o.st.TemplateStatesMirror(jt, p.rot, p.mirror)
-	var markers []templateMarker
+	var markers []structure.Marker
 	var set [][3]int32
 	for _, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
@@ -1159,7 +1159,7 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 		switch st.Name {
 		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
-				markers = append(markers, templateMarker{pos, m})
+				markers = append(markers, structure.Marker{Pos: pos, Name: m})
 			}
 			continue
 		case blockname.Jigsaw, blockname.StructureVoid:
@@ -1187,41 +1187,41 @@ func (b *scBuild) mansionPiece(p mansionPiece) {
 		// faces north.
 		side := chestNone
 		switch {
-		case m.name == "ChestEast":
+		case m.Name == "ChestEast":
 			side = chestEast
 			if p.mirror == structure.MirrorX {
 				side = chestWest
 			}
-		case m.name == "ChestSouth":
+		case m.Name == "ChestSouth":
 			side = chestSouth
 			if p.mirror == structure.MirrorZ {
 				side = chestNorth
 			}
-		case m.name == "ChestWest":
+		case m.Name == "ChestWest":
 			side = chestWest
 			if p.mirror == structure.MirrorX {
 				side = chestEast
 			}
-		case strings.HasPrefix(m.name, "Chest"):
+		case strings.HasPrefix(m.Name, "Chest"):
 			side = chestNorth
 			if p.mirror == structure.MirrorZ {
 				side = chestSouth
 			}
-		case m.name == "Group of Allays":
-			if b.setWorld(m.pos[0], m.pos[1], m.pos[2], b.air) {
-				b.dropEntity(m.pos)
+		case m.Name == "Group of Allays":
+			if b.setWorld(m.Pos[0], m.Pos[1], m.Pos[2], b.air) {
+				b.dropEntity(m.Pos)
 			}
 			for range b.r.IntN(mansionAllayDraws) + 1 {
-				b.mob(m.pos, structureMob{entityname.Allay, eventEntitySpawned})
+				b.mob(m.Pos, structureMob{entityname.Allay, eventEntitySpawned})
 			}
-		case m.name == "Warrior":
-			b.mob(m.pos, structureMob{entityname.Vindicator, eventEntitySpawned})
-		case m.name == "Mage":
-			b.mob(m.pos, structureMob{entityname.EvocationIllager, eventEntitySpawned})
+		case m.Name == "Warrior":
+			b.mob(m.Pos, structureMob{entityname.Vindicator, eventEntitySpawned})
+		case m.Name == "Mage":
+			b.mob(m.Pos, structureMob{entityname.EvocationIllager, eventEntitySpawned})
 		}
 		if side != chestNone {
 			facing := [4]int32{dirNorth, dirEast, dirSouth, dirWest}[(p.rot+side)&3]
-			b.chest(m.pos[0], m.pos[1], m.pos[2], facing, "woodland_mansion")
+			b.chest(m.Pos[0], m.Pos[1], m.Pos[2], facing, "woodland_mansion")
 		}
 	}
 }

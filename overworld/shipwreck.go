@@ -131,6 +131,13 @@ const (
 	shipReachChunks = 2
 )
 
+// The chest markers of the ship templates.
+const (
+	shipTreasure = "treasureChest"
+	shipSupply   = "supplyChest"
+	shipMap      = "mapChest"
+)
+
 // shipwreck is a laid-out ship.
 type shipwreck struct {
 	path    string
@@ -138,10 +145,9 @@ type shipwreck struct {
 	rot     int
 	beached bool
 	woods   [2]uint8
-	// keep says, per chest marker in template order, whether its chest
-	// stays; seeds are the kept chests' loot seeds.
-	keep  []bool
-	seeds []int32
+	// loot is the ship's random after the draws of its layout: the chests
+	// go on with it (ship).
+	loot rand.MT
 	// corners is the corner of each stair, by template block index.
 	corners map[int]string
 	// area is the ship's footprint (all heights); mid is the part of it
@@ -258,21 +264,7 @@ func (o *Overworld) layShip(sx, sz int32) *shipwreck {
 	s.corners = o.st.StairCorners(jt, s.rot)
 	e := structure.RotatePos([3]int32{jt.Template.Size[0] - 1, 0, jt.Template.Size[2] - 1}, s.rot)
 	s.area = structure.NewBox(min(s.x, s.x+e[0]), MinY, min(s.z, s.z+e[2]), max(s.x, s.x+e[0]), MaxY-1, max(s.z, s.z+e[2]))
-	// The chest rolls and loot seeds follow the placement.
-	for _, tb := range jt.Template.Blocks {
-		m, _ := tb.NBT["metadata"].(string)
-		switch m {
-		case "treasureChest", "supplyChest":
-			keep := r.IntN(shipChestRolls) >= shipChestKeep
-			s.keep = append(s.keep, keep)
-			if keep {
-				s.seeds = append(s.seeds, int32(r.Uint32()>>1))
-			}
-		case "mapChest":
-			s.keep = append(s.keep, true)
-			s.seeds = append(s.seeds, int32(r.Uint32()>>1))
-		}
-	}
+	s.loot = r
 	return s
 }
 
@@ -328,12 +320,6 @@ func (o *Overworld) placeShips(cx, cz int32, c *Chunk, raw func(cx, cz int32) *P
 	})
 }
 
-// shipMarker is a structure block data marker of a shipwreck template.
-type shipMarker struct {
-	pos  [3]int32
-	name string
-}
-
 // ship places a shipwreck's template (: integrity 1, below sea
 // level air turns to water and liquid holders are waterlogged unless the
 // ship is beached), then its chest markers.
@@ -341,21 +327,27 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 	o := b.o
 	jt := o.st.Template(s.path)
 	conv := o.st.TemplateStates(jt, s.rot)
-	var markers []shipMarker
+	var markers []structure.Marker
+	loot := s.loot
 	for i, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		rp := structure.RotatePos(tb.Pos, s.rot)
 		pos := [3]int32{s.x + rp[0], y + rp[1], s.z + rp[2]}
 		switch st.Name {
 		case blockname.StructureBlock:
-			if m, _ := tb.NBT["metadata"].(string); m == "treasureChest" || m == "supplyChest" || m == "mapChest" {
-				markers = append(markers, shipMarker{pos, m})
+			if m, _ := tb.NBT["metadata"].(string); m == shipTreasure || m == shipSupply || m == shipMap {
+				markers = append(markers, structure.Marker{Pos: pos, Name: m})
 			}
 			continue
 		case blockname.Jigsaw, blockname.StructureVoid:
 			continue
 		}
 		cs := conv[tb.State]
+		if cs.OK && o.blockName(cs.ID) == blockname.Chest {
+			// A template's chest draws a loot seed as it is placed; its
+			// marker gives it another.
+			structure.LegacyLootSeed(&loot)
+		}
 		if !cs.OK || !b.cbox.Contains(pos) {
 			continue
 		}
@@ -380,15 +372,13 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
-	seed := 0
-	for i, m := range markers {
-		keep := i < len(s.keep) && s.keep[i]
-		var ls int32
-		if keep && seed < len(s.seeds) {
-			ls = s.seeds[seed]
-			seed++
+	for _, m := range structure.OrderMarkers(markers) {
+		keep := m.Name == shipMap || loot.IntN(shipChestRolls) >= shipChestKeep
+		var seed int32
+		if keep {
+			seed = structure.LegacyLootSeed(&loot)
 		}
-		b.shipChest(m.pos, m.name, keep, ls)
+		b.shipChest(m.Pos, m.Name, keep, seed)
 	}
 }
 
@@ -418,8 +408,7 @@ func (b *scBuild) shipChest(pos [3]int32, name string, keep bool, seed int32) {
 		}
 		return
 	}
-	table := map[string]string{"treasureChest": "shipwrecktreasure", "supplyChest": "shipwrecksupply",
-		"mapChest": "shipwreck"}[name]
+	table := map[string]string{shipTreasure: "shipwrecktreasure", shipSupply: "shipwrecksupply", shipMap: "shipwreck"}[name]
 	for i := range b.c.BlockEntities {
 		be := &b.c.BlockEntities[i]
 		if be.X == cp[0] && be.Y == cp[1] && be.Z == cp[2] && o.blockName(b.c.Block(int(cp[0]&15), int(cp[1]), int(cp[2]&15))) == blockname.Chest {

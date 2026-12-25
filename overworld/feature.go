@@ -890,6 +890,12 @@ func (o *Overworld) runOrigin(ox, oz int32, neighbour func(cx, cz int32) *Packed
 	return fw
 }
 
+// hasEntities reports whether the origin leaves block entities in the chunk of
+// slot.
+func (fw *featureWrites) hasEntities(slot int) bool {
+	return fw.extras != nil && len(fw.extras.entities[slot]) > 0
+}
+
 // applyWrites applies the placements an origin made in chunk slot to c,
 // whose undecorated terrain is base.
 func (o *Overworld) applyWrites(c *Chunk, base *PackedChunk, fw *featureWrites, slot int) {
@@ -945,7 +951,14 @@ func (o *Overworld) applyWrites(c *Chunk, base *PackedChunk, fw *featureWrites, 
 	}
 	// A later origin may replace the block; dropOverwrittenBlockEntities
 	// then removes its entity.
-	c.BlockEntities = append(c.BlockEntities, fw.extras.entities[slot]...)
+	for _, be := range fw.extras.entities[slot] {
+		at := slices.IndexFunc(c.BlockEntities, func(b structure.BlockEntity) bool { return b.X == be.X && b.Y == be.Y && b.Z == be.Z })
+		if at >= 0 {
+			c.BlockEntities[at] = be
+			continue
+		}
+		c.BlockEntities = append(c.BlockEntities, be)
+	}
 	c.Ticks = append(c.Ticks, fw.extras.ticks[slot]...)
 }
 

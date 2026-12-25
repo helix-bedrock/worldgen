@@ -74,7 +74,7 @@ func (s structureStage) chunk(cx, cz int32, scratch func() *Chunk, give func(*Ch
 	for ox := cx - originsBefore; ox <= cx+originsAfter; ox++ {
 		for oz := cz - originsBefore; oz <= cz+originsAfter; oz++ {
 			fw, slot := s.writes(ox, oz), originSlot(cx-ox, cz-oz)
-			if fw == nil || fw.count[slot] == 0 {
+			if fw == nil || fw.count[slot] == 0 && !fw.hasEntities(slot) {
 				continue
 			}
 			if c == nil {

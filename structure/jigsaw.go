@@ -888,12 +888,10 @@ func (l *Lib) PlacePiece(p *Piece, w World, chunkBox Box, height func(x, z int32
 	l.PlacePieceLoot(p, w, chunkBox, height, nil)
 }
 
-// PlacePieceLoot is PlacePiece with the chunk's container random (see
-// ChunkLootRandom), lootRand: a template piece that is not a legacy one draws each
-// container's loot seed from it, in the order the template lists its
-// blocks, as BDS does. A nil lootRand, or a legacy piece, keeps the seed
-// PositionSeed gives.
-func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z int32) int32, lootRand *rand.Xoroshiro) {
+// PlacePieceLoot is PlacePiece with the random the piece draws each
+// container's loot seed from, in the order the template lists its blocks, as
+// BDS does. Without one (nil) a container gets the seed PositionSeed gives.
+func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z int32) int32, loot *LootRandom) {
 	t := p.Template.Template
 	// top is the highest template layer placed. A built-in element leaves out the
 	// last layer of a Bedrock template: the block at the height of a bastion mob's
@@ -970,26 +968,31 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 		default:
 			cs = l.ApplyRules(p.Element.Rules, cs, x, y, z, world, p.Pos)
 		}
-		loot := ""
+		table := ""
 		if cr, ok := picks[bi]; ok {
-			cs, loot = ConvertedState{cr.Output, false, true}, cr.Loot
+			cs, table = ConvertedState{cr.Output, false, true}, cr.Loot
 		}
 		// A block that can hold water keeps the water it replaces, as in
 		// BDS's template placement.
 		wet := cs.Water || l.IsWater(world) && l.HoldsWater(cs.ID)
+		d := l.BlockEntityFor(cs.ID, st.Name, x, y, z)
 		if !w.Set(x, y, z, cs.ID, wet) {
 			continue
 		}
-		if d := l.BlockEntityFor(cs.ID, st.Name, x, y, z); d != nil {
+		if d != nil {
 			be := BlockEntity{X: x, Y: y, Z: z, Data: d}
-			lt := loot
+			lt := table
 			if lt == "" {
 				lt = TemplateLootTable(b.NBT)
 			}
-			if lt != "" {
+			switch {
+			case lt != "":
 				be.LootTable = lt
 				d[nbtkey.LootTable] = lt
-				d[nbtkey.LootTableSeed] = l.containerLootSeed(p, lootRand, x, y, z)
+				d[nbtkey.LootTableSeed] = l.containerLootSeed(p, loot, x, y, z)
+			case loot != nil && drawsLootSeed(d, p.Element.Legacy):
+				// A container without a table draws a seed all the same.
+				l.containerLootSeed(p, loot, x, y, z)
 			}
 			TemplateSpawnerConfigs(b.NBT, d)
 			TemplateVaultConfig(b.NBT, d)

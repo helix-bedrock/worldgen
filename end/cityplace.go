@@ -112,13 +112,6 @@ func (e *End) citiesNear(cx, cz int32) iter.Seq[*city] {
 	}
 }
 
-// cityMarker is a data structure block of a template: its world position
-// and name.
-type cityMarker struct {
-	pos  [3]int32
-	name string
-}
-
 // elytraFacing is the item frame's facing_direction by the piece's turn:
 // south, west, north, east.
 var elytraFacing = [4]int32{3, 4, 2, 5}
@@ -134,7 +127,7 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 	}
 	conv := e.st.TemplateStates(jt, p.rot)
 	corners := e.st.StairCorners(jt, p.rot)
-	var markers []cityMarker
+	var markers []structure.Marker
 	for i, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		rp := structure.RotatePos(tb.Pos, p.rot)
@@ -142,7 +135,7 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		switch st.Name {
 		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
-				markers = append(markers, cityMarker{pos, m})
+				markers = append(markers, structure.Marker{Pos: pos, Name: m})
 			}
 			continue
 		case blockname.Jigsaw, blockname.StructureVoid:
@@ -167,7 +160,7 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		case nbtkey.BlockEntityChest:
 			// Like every legacy template placement, a chest without a loot
 			// seed draws one.
-			be[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)
+			be[nbtkey.LootTableSeed] = structure.LegacyLootSeed(r)
 		case nbtkey.BlockEntityBanner:
 			for _, k := range []string{"Base", "Patterns"} {
 				if v, ok := tb.NBT[k]; ok {
@@ -184,9 +177,9 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		e.setStructureBlock(c, pos, cs.ID, be)
 	}
 	for _, m := range markers {
-		switch m.name {
+		switch m.Name {
 		case "Chest":
-			below := [3]int32{m.pos[0], m.pos[1] - 1, m.pos[2]}
+			below := [3]int32{m.Pos[0], m.Pos[1] - 1, m.Pos[2]}
 			if !box.Contains(below) {
 				continue
 			}
@@ -197,18 +190,18 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 				}
 				be.LootTable = "loot_tables/chests/end_city_treasure.json"
 				be.Data[nbtkey.LootTable] = be.LootTable
-				be.Data[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)
+				be.Data[nbtkey.LootTableSeed] = structure.LegacyLootSeed(r)
 			}
 		case "Sentry":
-			if box.Contains(m.pos) {
-				c.Entities = append(c.Entities, structure.MobAt(m.pos[0], m.pos[1], m.pos[2], entityname.Shulker, "", structure.SourceStructure))
+			if box.Contains(m.Pos) {
+				c.Entities = append(c.Entities, structure.MobAt(m.Pos[0], m.Pos[1], m.Pos[2], entityname.Shulker, "", structure.SourceStructure))
 			}
 		case "Elytra":
-			if !box.Contains(m.pos) {
+			if !box.Contains(m.Pos) {
 				continue
 			}
-			e.setStructureBlock(c, m.pos, e.deco.frames[elytraFacing[p.rot&3]], map[string]any{
-				nbtkey.ID: nbtkey.BlockEntityItemFrame, nbtkey.X: m.pos[0], nbtkey.Y: m.pos[1], nbtkey.Z: m.pos[2],
+			e.setStructureBlock(c, m.Pos, e.deco.frames[elytraFacing[p.rot&3]], map[string]any{
+				nbtkey.ID: nbtkey.BlockEntityItemFrame, nbtkey.X: m.Pos[0], nbtkey.Y: m.Pos[1], nbtkey.Z: m.Pos[2],
 				nbtkey.Item:      map[string]any{nbtkey.Name: itemname.Elytra, nbtkey.Count: uint8(1), nbtkey.Damage: int16(0), nbtkey.WasPickedUp: uint8(0)},
 				"ItemRotation":   float32(0),
 				"ItemDropChance": float32(1),

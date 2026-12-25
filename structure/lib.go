@@ -174,14 +174,50 @@ func (l *Lib) ChunkLootRandom(cx, cz int32) rand.Xoroshiro {
 	return rand.NewXoroshiro(rand.Seed128(l.seed ^ int64(a*uint64(int64(cx))+b*uint64(int64(cz))))) //nolint:gosec // wrapping 64-bit seed arithmetic, as BDS
 }
 
-// containerLootSeed is the LootTableSeed of a container piece p places at
-// (x, y, z): the low 32 bits of the next number of the chunk's loot random
-// for a template piece that is not a legacy one, else PositionSeed.
-// VERIFY: BDS may also draw for a container the template gives no loot
-// table; every container checked had one.
-func (l *Lib) containerLootSeed(p *Piece, lootRand *rand.Xoroshiro, x, y, z int32) int32 {
-	if lootRand != nil && !p.Element.Legacy {
-		return int32(uint32(lootRand.Uint64())) //nolint:gosec // the low 32 bits, as BDS keeps them
+// LootRandom is where the template pieces of one structure type draw the loot
+// seeds of their containers from while a chunk is built.
+type LootRandom struct {
+	// Chunk is the chunk's loot random (ChunkLootRandom), shared by every
+	// structure type of the chunk. Pieces that are not legacy ones use it.
+	Chunk *rand.Xoroshiro
+	// Legacy is the random the structure type is placed with, seeded with the
+	// chunk's population seed for each type. Legacy pieces use it.
+	Legacy *rand.MT
+}
+
+// LootRandom is the loot random of one structure type in chunk (cx, cz);
+// chunk is the chunk's own loot random.
+func (l *Lib) LootRandom(cx, cz int32, chunk *rand.Xoroshiro) *LootRandom {
+	return &LootRandom{Chunk: chunk, Legacy: rand.NewMT(l.populationSeed(cx, cz))}
+}
+
+// LegacyLootSeed draws the LootTableSeed of a container that a legacy
+// template places.
+func LegacyLootSeed(r *rand.MT) int32 { return int32(r.Uint32() >> 1) }
+
+// drawsLootSeed reports whether a piece draws a loot seed for a container it
+// places without a loot table: chests always, and the other containers that
+// can have one in pieces that are not legacy ones. Hoppers never do.
+// VERIFY: seen for barrels and chests, assumed for dispensers and droppers.
+func drawsLootSeed(d map[string]any, legacy bool) bool {
+	switch d[nbtkey.ID] {
+	case nbtkey.BlockEntityChest:
+		return true
+	case nbtkey.BlockEntityBarrel, nbtkey.BlockEntityDispenser, nbtkey.BlockEntityDropper:
+		return !legacy
 	}
-	return int32(PositionSeed(l.seed, x, y, z)) //nolint:gosec // the hash's bits as saved
+	return false
+}
+
+// containerLootSeed is the LootTableSeed of a container piece p places at
+// (x, y, z): the next number of the random its kind of piece uses, or
+// PositionSeed without one.
+func (l *Lib) containerLootSeed(p *Piece, loot *LootRandom, x, y, z int32) int32 {
+	switch {
+	case loot == nil:
+		return int32(PositionSeed(l.seed, x, y, z)) //nolint:gosec // the hash's bits as saved
+	case p.Element.Legacy:
+		return LegacyLootSeed(loot.Legacy)
+	}
+	return int32(uint32(loot.Chunk.Uint64())) //nolint:gosec // the low 32 bits, as BDS keeps them
 }

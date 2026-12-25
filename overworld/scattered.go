@@ -464,7 +464,7 @@ func (b *scBuild) chest(x, y, z, dir int32, table string) {
 	}
 	b.put(b.o.state(blockname.Chest, map[string]any{statename.CardinalDirection: cardinalOf[dir]}), x, y, z)
 	if d := b.entity(x, y, z, "loot_tables/chests/"+table+".json"); d != nil {
-		d[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
+		d[nbtkey.LootTableSeed] = structure.LegacyLootSeed(&b.r)
 	}
 }
 
@@ -476,7 +476,7 @@ func (b *scBuild) dispenser(x, y, z, facing int32, table string) {
 	}
 	b.put(b.o.state(blockname.Dispenser, map[string]any{statename.FacingDirection: facing}), x, y, z)
 	if d := b.entity(x, y, z, "loot_tables/chests/"+table+".json"); d != nil {
-		d[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
+		d[nbtkey.LootTableSeed] = structure.LegacyLootSeed(&b.r)
 	}
 }
 
@@ -952,22 +952,22 @@ func (b *scBuild) igloo(y int32) {
 	bottom := iglooSection(origin, rot, [3]int32{3, -3*n - 1, 5}, [3]int32{3, 5, 7})
 	markers := b.template("igloo/igloo_bottom", bottom, rot)
 	for _, m := range markers {
-		switch m.name {
+		switch m.Name {
 		case "Villager":
 			// BDS's igloo still places the old villager and zombie
 			// villager (1.26.60: types, 0x30B2C).
-			b.mob(m.pos, structureMob{entityname.Villager, ""})
+			b.mob(m.Pos, structureMob{entityname.Villager, ""})
 			continue
 		case "Zombie Villager":
-			b.mob(m.pos, structureMob{entityname.ZombieVillager, ""})
+			b.mob(m.Pos, structureMob{entityname.ZombieVillager, ""})
 			continue
 		case "chest":
 		default:
 			continue
 		}
 		// The chest under the marker gets its loot.
-		seed := int32(b.r.Uint32() >> 1)
-		p := [3]int32{m.pos[0], m.pos[1] - 1, m.pos[2]}
+		seed := structure.LegacyLootSeed(&b.r)
+		p := [3]int32{m.Pos[0], m.Pos[1] - 1, m.Pos[2]}
 		for i := range b.c.BlockEntities {
 			if be := &b.c.BlockEntities[i]; be.X == p[0] && be.Y == p[1] && be.Z == p[2] {
 				be.LootTable = "loot_tables/chests/igloo_chest.json"
@@ -1024,24 +1024,18 @@ func (b *scBuild) mobMid(pos [3]int32, m structureMob) {
 	b.c.Entities = append(b.c.Entities, e)
 }
 
-// templateMarker is a data structure block of a placed template.
-type templateMarker struct {
-	pos  [3]int32
-	name string
-}
-
 // template places a template with its corner at origin, turned rot
 // quarter turns about it, writing the blocks inside the chunk. Structure
 // voids and anvils (the settings' ignored block) are skipped; data markers
 // become air and are returned.
-func (b *scBuild) template(path string, origin [3]int32, rot int) []templateMarker {
+func (b *scBuild) template(path string, origin [3]int32, rot int) []structure.Marker {
 	o := b.o
 	jt := o.st.Template(path)
 	if jt == nil {
 		return nil
 	}
 	conv := o.st.TemplateStates(jt, rot)
-	var markers []templateMarker
+	var markers []structure.Marker
 	for _, tb := range jt.Template.Blocks {
 		rp := structure.RotatePos(tb.Pos, rot)
 		p := [3]int32{origin[0] + rp[0], origin[1] + rp[1], origin[2] + rp[2]}
@@ -1052,18 +1046,27 @@ func (b *scBuild) template(path string, origin [3]int32, rot int) []templateMark
 			continue
 		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
-				markers = append(markers, templateMarker{p, m})
+				markers = append(markers, structure.Marker{Pos: p, Name: m})
 			}
 			cs = structure.ConvertedState{ID: o.ids.air, Water: false, OK: true}
 		}
-		if !cs.OK || !b.setWorld(p[0], p[1], p[2], cs.ID) {
+		if !cs.OK {
+			continue
+		}
+		d := o.st.BlockEntityFor(cs.ID, st.Name, p[0], p[1], p[2])
+		if !b.setWorld(p[0], p[1], p[2], cs.ID) {
 			continue
 		}
 		if cs.Water {
 			i := (p[1]-MinY)<<8 | (p[2]&15)<<4 | p[0]&15
 			b.c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
 		}
-		if d := o.st.BlockEntityFor(cs.ID, st.Name, p[0], p[1], p[2]); d != nil {
+		if d != nil {
+			if d[nbtkey.ID] == nbtkey.BlockEntityChest {
+				// Every chest of a template draws a seed when it is placed; its
+				// marker draws the one it keeps.
+				structure.LegacyLootSeed(&b.r)
+			}
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: p[0], Y: p[1], Z: p[2], Data: d})
 		}
 	}

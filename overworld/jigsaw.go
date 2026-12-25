@@ -292,10 +292,11 @@ func (o *Overworld) villageHeight(x, z int32) int32 {
 
 // placeVillages writes the parts of nearby villages inside chunk (cx, cz)
 // into c. height gives surface heights from the undecorated terrain.
+// villagePieces gives its containers their loot seeds.
 func (o *Overworld) placeVillages(cx, cz int32, c *Chunk, height func(x, z int32) int32) {
 	for p := range o.villagePiecesIn(cx, cz) {
 		if p.Element.Feature == "" {
-			o.placePiece(p, chunkWorld{o, c}, wholeChunk(cx, cz), height)
+			o.placePiece(p, chunkWorld{o, c}, wholeChunk(cx, cz), height, nil)
 		}
 	}
 }
@@ -347,8 +348,8 @@ func (o *Overworld) villagePick(rx, rz int32) (int32, int32) {
 }
 
 // placePiece writes the blocks of a village piece that fall in chunkBox into w.
-func (o *Overworld) placePiece(p *structure.Piece, w structure.World, chunkBox structure.Box, height func(x, z int32) int32) {
-	o.st.PlacePiece(p, w, chunkBox, height)
+func (o *Overworld) placePiece(p *structure.Piece, w structure.World, chunkBox structure.Box, height func(x, z int32) int32, loot *structure.LootRandom) {
+	o.st.PlacePieceLoot(p, w, chunkBox, height, loot)
 	if o.opts.houseChests {
 		o.placeHouseChest(p, w, chunkBox)
 	}
@@ -389,8 +390,8 @@ func (w chunkWorld) Mob(m structure.EntitySpawn) {
 }
 
 // originWorld places the pieces of structures as an origin's features do.
-// Their block entities and mobs are not kept: the chunk with only the pieces
-// has them (see structureStage).
+// Of their block entities only containers with loot are kept, and no mobs: the
+// chunk with only the pieces has the others (see structureStage).
 type originWorld struct {
 	w *featureWorld
 	// swap is what WithConfig places instead of a block of the structure, nil
@@ -424,8 +425,13 @@ func (w originWorld) Set(x, y, z int32, id uint32, water bool) bool {
 	return true
 }
 
-// Entity does nothing (see originWorld).
-func (originWorld) Entity(structure.BlockEntity) {}
+// Entity keeps a container with loot, whose seed is known only here, where the
+// features between the pieces draw too. It replaces the one the chunk has.
+func (w originWorld) Entity(be structure.BlockEntity) {
+	if be.LootTable != "" {
+		w.w.setEntity(be)
+	}
+}
 
 // Mob does nothing (see originWorld).
 func (originWorld) Mob(structure.EntitySpawn) {}
@@ -663,12 +669,10 @@ func (o *Overworld) NearestVillage(x, z int32, kind string, maxRings int32) (vx,
 func (o *Overworld) villagePieces(w *featureWorld, ox, oz int32, pop uint32, height func(x, z int32) int32) {
 	chunkBox := wholeChunk(ox, oz)
 	r := rand.NewMT(pop)
+	loot := &structure.LootRandom{Legacy: r}
 	for p := range o.villagePiecesIn(ox, oz) {
 		if p.Element.Feature == "" {
-			o.placePiece(p, originWorld{w, o.swaps[skVillage]}, chunkBox, height)
-			for range chestsInChunk(p, ox, oz) {
-				r.Uint32()
-			}
+			o.placePiece(p, originWorld{w, o.swaps[skVillage]}, chunkBox, height, loot)
 			bb := p.BB
 			o.joinIn(w, structure.NewBox(max(bb.X0-1, chunkBox.X0), bb.Y0-1, max(bb.Z0-1, chunkBox.Z0), min(bb.X1+1, chunkBox.X1), bb.Y1+1, min(bb.Z1+1, chunkBox.Z1)))
 			if !p.Element.TerrainMatching {

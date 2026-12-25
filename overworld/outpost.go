@@ -327,7 +327,7 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 	conv := o.st.TemplateStates(jt, p.rot)
 	var ir rand.MT
 	ir.Seed(populationSeed(o.seed, b.cbox.X0>>4, b.cbox.Z0>>4))
-	var markers []templateMarker
+	var markers []structure.Marker
 	for _, tb := range jt.Template.Blocks {
 		st := jt.Template.Palette[tb.State]
 		rp := structure.RotatePos(tb.Pos, p.rot)
@@ -335,7 +335,7 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 		switch st.Name {
 		case blockname.StructureBlock:
 			if m, _ := tb.NBT["metadata"].(string); m != "" {
-				markers = append(markers, templateMarker{pos, m})
+				markers = append(markers, structure.Marker{Pos: pos, Name: m})
 			}
 			continue
 		case blockname.Jigsaw, blockname.StructureVoid:
@@ -354,34 +354,39 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 			b.c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
 		}
 		if d := o.st.BlockEntityFor(cs.ID, st.Name, pos[0], pos[1], pos[2]); d != nil {
+			if d[nbtkey.ID] == nbtkey.BlockEntityChest {
+				// Every chest of a template draws a seed when it is placed; its
+				// marker draws the one it keeps.
+				structure.LegacyLootSeed(&b.r)
+			}
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
 		}
 	}
 	for _, m := range markers {
-		if !b.cbox.Contains(m.pos) {
+		if !b.cbox.Contains(m.Pos) {
 			continue
 		}
-		switch m.name {
+		switch m.Name {
 		case "cage", "pillager", "captain":
-			if b.setWorld(m.pos[0], m.pos[1], m.pos[2], b.air) {
-				b.dropEntity(m.pos)
+			if b.setWorld(m.Pos[0], m.Pos[1], m.Pos[2], b.air) {
+				b.dropEntity(m.Pos)
 			}
-			b.mob(m.pos, outpostMob(m.name))
+			b.mob(m.Pos, outpostMob(m.Name))
 		case "Group of Allays":
-			if b.setWorld(m.pos[0], m.pos[1], m.pos[2], b.air) {
-				b.dropEntity(m.pos)
+			if b.setWorld(m.Pos[0], m.Pos[1], m.Pos[2], b.air) {
+				b.dropEntity(m.Pos)
 			}
 			for range b.r.IntN(outpostAllayDraws) + 1 {
-				b.mob(m.pos, structureMob{entityname.Allay, eventEntitySpawned})
+				b.mob(m.Pos, structureMob{entityname.Allay, eventEntitySpawned})
 			}
 		case "topChest":
-			cp := [3]int32{m.pos[0], m.pos[1] - 1, m.pos[2]}
+			cp := [3]int32{m.Pos[0], m.Pos[1] - 1, m.Pos[2]}
 			for i := range b.c.BlockEntities {
 				be := &b.c.BlockEntities[i]
 				if be.X == cp[0] && be.Y == cp[1] && be.Z == cp[2] && o.blockName(b.c.Block(int(cp[0]&15), int(cp[1]), int(cp[2]&15))) == blockname.Chest {
 					be.LootTable = "loot_tables/chests/pillager_outpost.json"
 					be.Data[nbtkey.LootTable] = be.LootTable
-					be.Data[nbtkey.LootTableSeed] = int32(b.r.Uint32() >> 1)
+					be.Data[nbtkey.LootTableSeed] = structure.LegacyLootSeed(&b.r)
 				}
 			}
 		}
