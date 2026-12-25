@@ -120,6 +120,8 @@ var elytraFacing = [4]int32{3, 4, 2, 5}
 // markers: a chest below a Chest marker gets the End city
 // loot table, an Elytra marker becomes an item frame holding an elytra.
 // A Sentry marker places a shulker at its block's corner (BDS 1.26.60).
+// The markers inside the chunk run in the order of structure.OrderMarkers,
+// which decides whose loot seed is drawn first.
 func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.MT) {
 	jt := e.st.Template("endcity/" + p.name)
 	if jt == nil {
@@ -134,7 +136,7 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		pos := [3]int32{p.pos[0] + rp[0], p.pos[1] + rp[1], p.pos[2] + rp[2]}
 		switch st.Name {
 		case blockname.StructureBlock:
-			if m, _ := tb.NBT["metadata"].(string); m != "" {
+			if m, _ := tb.NBT["metadata"].(string); m != "" && box.Contains(pos) {
 				markers = append(markers, structure.Marker{Pos: pos, Name: m})
 			}
 			continue
@@ -175,7 +177,7 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		}
 		e.setStructureBlock(c, pos, cs.ID, be)
 	}
-	for _, m := range markers {
+	for _, m := range structure.OrderMarkers(markers) {
 		switch m.Name {
 		case "Chest":
 			below := [3]int32{m.Pos[0], m.Pos[1] - 1, m.Pos[2]}
