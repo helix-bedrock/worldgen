@@ -890,8 +890,9 @@ func (b *scBuild) swampHut() {
 	b.put(air, 1, 3, 4)
 	b.put(air, 5, 3, 4)
 	b.put(air, 5, 3, 5)
-	pot, _ := o.reg.Default(blockname.FlowerPot)
-	if b.put(pot, 1, 3, 5) {
+	// A pot that got its plant from the game, not from a template, has its
+	// update bit set.
+	if b.put(o.state(blockname.FlowerPot, map[string]any{statename.UpdateBit: true}), 1, 3, 5) {
 		if d := b.entity(1, 3, 5, ""); d != nil {
 			d["PlantBlock"] = map[string]any{nbtkey.BlockName: blockname.RedMushroom, nbtkey.States: map[string]any{}}
 		}
