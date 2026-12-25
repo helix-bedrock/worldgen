@@ -163,10 +163,12 @@ func (n *Nether) bastionsReach(cx, cz int32, f func(b *bastion)) {
 	}
 }
 
-// placeBastions writes the bastion pieces that reach chunk (cx, cz) into c.
+// placeBastions writes the bastion pieces that reach chunk (cx, cz) into c. All of them draw
+// the loot seeds of their chests, in piece order, from one random of the chunk.
 func (n *Nether) placeBastions(cx, cz int32, c *Chunk) {
 	chunkBox := boxOf(cx, cz)
 	at, set := c.view(chunkBox)
+	loot := n.st.LootRandom(cx, cz, nil)
 	n.bastionsReach(cx, cz, func(b *bastion) {
 		if !b.bb.Intersects(chunkBox) {
 			return
@@ -174,7 +176,7 @@ func (n *Nether) placeBastions(cx, cz int32, c *Chunk) {
 		for _, p := range b.pieces {
 			if p.BB.Intersects(chunkBox) {
 				w := wallWorld{chunkWorld: chunkWorld{c}}
-				n.st.PlacePiece(p, &w, chunkBox, nil)
+				n.st.PlacePieceLoot(p, &w, chunkBox, nil, loot)
 				n.joins.PieceWalls(at, set, w.placed)
 			}
 		}
