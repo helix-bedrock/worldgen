@@ -908,9 +908,9 @@ func (b *scBuild) swampHut() {
 			n := b.r.IntN(100)
 			for _, p := range hutPotions {
 				if n < p.below {
-					// VERIFY: the PotionType BDS saves with it.
+					// The game leaves the kind of potion (splash, lingering) unset.
 					d["PotionId"] = p.id
-					d["PotionType"] = int16(0)
+					d["PotionType"] = int16(-1)
 					break
 				}
 			}
