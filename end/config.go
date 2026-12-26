@@ -164,8 +164,10 @@ func (e *End) isForced(cx, cz int32) bool {
 	return ok && at == [2]int32{cx, cz}
 }
 
-// finishChunk applies the loot table swaps to a finished chunk.
+// finishChunk joins the chests of templates to double chests and applies the
+// loot table swaps to a finished chunk.
 func (e *End) finishChunk(c *Chunk) {
+	e.st.JoinChests(c.BlockEntities, func(x, y, z int32) uint32 { return c.Block(int(x&15), int(y), int(z&15)) })
 	if len(e.loot) == 0 {
 		return
 	}

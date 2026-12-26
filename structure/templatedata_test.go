@@ -102,3 +102,41 @@ func TestTemplateEntity(t *testing.T) {
 		}
 	}
 }
+
+// TestJoinChests checks which chests of a row become a double chest and which half leads.
+func TestJoinChests(t *testing.T) {
+	l, reg := testLib(t)
+	facing := func(side string) uint32 {
+		id, ok := reg.Lookup(blockname.Chest, map[string]any{statename.CardinalDirection: side})
+		if !ok {
+			t.Fatal("no chest facing", side)
+		}
+		return id
+	}
+	north, east := facing("north"), facing("east")
+	at := map[[3]int32]uint32{
+		{0, 0, 0}: north, {1, 0, 0}: north, {2, 0, 0}: north, // a pair and one over
+		{0, 0, 5}: north, {0, 0, 6}: north, // in front of each other
+		{5, 0, 5}: east, {5, 0, 6}: east, // beside each other
+		{9, 0, 0}: north, {10, 0, 0}: north, // of a dungeon
+	}
+	entities := make([]BlockEntity, 0, len(at))
+	for _, pos := range [][3]int32{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {0, 0, 5}, {0, 0, 6}, {5, 0, 5}, {5, 0, 6}, {9, 0, 0}, {10, 0, 0}} {
+		be := TemplateBlockEntity(pos, map[string]any{nbtkey.ID: nbtkey.BlockEntityChest})
+		be.Joins = be.Joins && pos[0] < 9
+		entities = append(entities, be)
+	}
+	l.JoinChests(entities, func(x, y, z int32) uint32 { return at[[3]int32{x, y, z}] })
+	type half struct{ x, z, lead any }
+	want := []half{
+		{int32(1), int32(0), uint8(1)}, {int32(0), int32(0), uint8(0)}, {},
+		{}, {},
+		{int32(5), int32(6), uint8(1)}, {int32(5), int32(5), uint8(0)},
+		{}, {},
+	}
+	for i, be := range entities {
+		if got := (half{be.Data[nbtkey.PairX], be.Data[nbtkey.PairZ], be.Data[nbtkey.PairLead]}); got != want[i] {
+			t.Errorf("chest at %d %d: %v, want %v", be.X, be.Z, got, want[i])
+		}
+	}
+}

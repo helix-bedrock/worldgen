@@ -83,9 +83,10 @@ func (o *Overworld) swapped(k structKind, c *Chunk, trace func(step string), pla
 	o.snapshots.Put(before)
 }
 
-// finishChunk applies the Config's changes that act on a finished chunk:
-// the loot table swaps.
+// finishChunk joins the chests of templates to double chests and applies the
+// Config's changes that act on a finished chunk: the loot table swaps.
 func (o *Overworld) finishChunk(c *Chunk) {
+	o.st.JoinChests(c.BlockEntities, func(x, y, z int32) uint32 { return c.Block(int(x&15), int(y), int(z&15)) })
 	if len(o.loot) == 0 {
 		return
 	}

@@ -479,8 +479,10 @@ func (n *Nether) swapped(k int, c *Chunk, place func()) {
 	structure.SwapChanged(c.Blocks[:], before[:], n.swaps[k])
 }
 
-// finishChunk applies the loot table swaps to a finished chunk.
+// finishChunk joins the chests of templates to double chests and applies the
+// loot table swaps to a finished chunk.
 func (n *Nether) finishChunk(c *Chunk) {
+	n.st.JoinChests(c.BlockEntities, func(x, y, z int32) uint32 { return c.Block(int(x&15), int(y), int(z&15)) })
 	if len(n.loot) == 0 {
 		return
 	}

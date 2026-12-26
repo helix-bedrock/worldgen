@@ -25,6 +25,10 @@ type BlockEntity struct {
 	// fills the chest when it is first opened; a server that wants other
 	// loot can put its own Items in Data instead.
 	LootTable string
+	// Joins is set on a chest a template placed, which makes a double chest
+	// with one beside it (see [Lib.JoinChests]). Chests of features and of
+	// structures without templates stay single.
+	Joins bool
 }
 
 // Lib holds what structure templates need for one world: the block list

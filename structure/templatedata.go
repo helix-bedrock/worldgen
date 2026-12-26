@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -178,8 +179,62 @@ func templateSpawnerMob(nbt map[string]any) string {
 	return "minecraft:" + strings.ToLower(mob)
 }
 
+// JoinChests makes double chests of the chests templates placed in a chunk (those of entities with
+// Joins set, in the order they were placed): a chest joins an equal one beside it that is still
+// single, and the one that stood there first leads. block returns the block at a world position of
+// the chunk. A chest whose other half is in the next chunk stays single, as in the game, where the
+// half that was there first loses its partner again.
+func (l *Lib) JoinChests(entities []BlockEntity, block func(x, y, z int32) uint32) {
+	for i := range entities {
+		c := &entities[i]
+		if !c.Joins {
+			continue
+		}
+		id := block(c.X, c.Y, c.Z)
+		st, _ := l.reg.State(id)
+		facing, _ := st.Props[statename.CardinalDirection].(string)
+		for _, side := range besideChest(facing) {
+			lead := singleChest(entities[:i], c.X+side[0], c.Y, c.Z+side[1])
+			if lead == nil || block(lead.X, lead.Y, lead.Z) != id {
+				continue
+			}
+			c.pair(lead, false)
+			lead.pair(c, true)
+			break
+		}
+	}
+}
+
+// besideChest are the steps in x and z to the two places beside a chest that faces facing, in the
+// order the game looks at them.
+func besideChest(facing string) [2][2]int32 {
+	if facing == "north" || facing == "south" {
+		return [2][2]int32{{1, 0}, {-1, 0}}
+	}
+	return [2][2]int32{{0, -1}, {0, 1}}
+}
+
+// singleChest is the chest of entities at x, y, z that joins others and has no partner yet, nil if
+// there is none.
+func singleChest(entities []BlockEntity, x, y, z int32) *BlockEntity {
+	for i := range entities {
+		if e := &entities[i]; e.Joins && e.X == x && e.Y == y && e.Z == z {
+			if _, paired := e.Data[nbtkey.PairLead]; !paired {
+				return e
+			}
+		}
+	}
+	return nil
+}
+
+// pair makes other the second half of chest e, which leads the pair or follows.
+func (e *BlockEntity) pair(other *BlockEntity, lead bool) {
+	e.Data[nbtkey.PairX], e.Data[nbtkey.PairZ] = other.X, other.Z
+	e.Data[nbtkey.PairLead] = uint8(b2i(lead)) //nolint:gosec // 0 or 1
+}
+
 // TemplateBlockEntity is the block entity a template places at pos with the data of
 // [Lib.TemplateEntity].
 func TemplateBlockEntity(pos [3]int32, data map[string]any) BlockEntity {
-	return BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: data}
+	return BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: data, Joins: data[nbtkey.ID] == nbtkey.BlockEntityChest}
 }
