@@ -31,11 +31,13 @@ type PlacedBlock struct {
 }
 
 // Placed is what a feature placed into a live world, in placement order: blocks (a position
-// may appear more than once; the last write wins), block entities and pending block ticks.
+// may appear more than once; the last write wins), block entities, pending block ticks and, of a
+// structure, mobs.
 type Placed struct {
 	Blocks   []PlacedBlock
 	Entities []structure.BlockEntity
 	Ticks    []Tick
+	Mobs     []structure.EntitySpawn
 }
 
 // PlaceFeature places the feature id ("minecraft:" may be left out) at (x, y, z) into a live

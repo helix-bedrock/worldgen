@@ -60,7 +60,7 @@ func (w *featureWorld) undo(m worldMark) {
 		w.slots[i].pos, w.slots[i].blk = w.slots[i].pos[:m.slots[i]], w.slots[i].blk[:m.slots[i]]
 		w.entities[i], w.ticks[i], w.wet[i] = w.entities[i][:m.entities[i]], w.ticks[i][:m.ticks[i]], w.wet[i][:m.wet[i]]
 	}
-	w.placed = Placed{w.placed.Blocks[:m.liveBlocks], w.placed.Entities[:m.liveEntities], w.placed.Ticks[:m.liveTicks]}
+	w.placed = Placed{Blocks: w.placed.Blocks[:m.liveBlocks], Entities: w.placed.Entities[:m.liveEntities], Ticks: w.placed.Ticks[:m.liveTicks]}
 	w.commit()
 }
 

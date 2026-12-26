@@ -648,10 +648,57 @@ func largeFeatureSeed(r *rand.Java, seed int64, cx, cz int32) {
 func (d *djDef) assembleOne(o *Overworld, cx, cz int32) *djStructure {
 	var r rand.Java
 	largeFeatureSeed(&r, o.seed, cx, cz)
+	st := djStart{pos: [3]int32{cx * 16, d.startHeight(&r), cz * 16}, checkHeight: true}
+	if d.project {
+		st.surface = o.surfaceNoStructures
+	}
+	// The biome is checked at the start position, unless the Config
+	// placed the start.
+	if !o.isForced(d.sk, cx, cz) {
+		st.allowed = func(x, y, z int32) bool { return d.startsIn(o, o.BiomeAt(x, y, z)) }
+	}
+	return d.assembleAt(o, &r, st)
+}
+
+// startHeight draws the start height from the definition's range.
+func (d *djDef) startHeight(r *rand.Java) int32 {
 	y := d.minY0
 	if d.maxY0 > d.minY0 {
 		y += r.IntN(d.maxY0 - d.minY0 + 1)
 	}
+	return y
+}
+
+// startsIn reports whether the structure may start in biome b.
+func (d *djDef) startsIn(o *Overworld, b uint32) bool {
+	for _, t := range d.biomeTags {
+		if !o.biomeHas(b, t) {
+			return false
+		}
+	}
+	return d.biomes == nil || int(b) < len(d.biomes) && d.biomes[b]
+}
+
+// djStart is where an assembly starts and what must hold there.
+type djStart struct {
+	// pos is the start piece's corner, its y before surface raises it.
+	pos [3]int32
+	// jigsaw names the start piece's jigsaw that is put at pos instead of the
+	// corner, "" for none.
+	jigsaw string
+	// surface gives the height a column's start is raised by, nil for no raise.
+	surface func(x, z int32) int32
+	// checkHeight refuses a start piece outside the world or in its padding.
+	checkHeight bool
+	// allowed reports whether the structure may start at a position, nil for
+	// everywhere.
+	allowed func(x, y, z int32) bool
+}
+
+// assembleAt builds one structure from st, drawing from r; nil when it cannot
+// start there.
+func (d *djDef) assembleAt(o *Overworld, r *rand.Java, st djStart) *djStructure {
+	y := st.pos[1]
 	rot := int(r.IntN(4))
 	start := d.pools[d.start]
 	if start == nil {
@@ -662,38 +709,37 @@ func (d *djDef) assembleOne(o *Overworld, cx, cz int32) *djStructure {
 		return nil
 	}
 	el := list[r.IntN(int32(len(list)))]
-	tpl := o.st.Template(el.Template)
+	tpl := o.elementTemplate(el)
 	if tpl == nil {
 		return nil
 	}
-	p := &structure.Piece{Element: el, Template: tpl, Pos: [3]int32{cx * 16, y, cz * 16}, Rotation: rot, Ground: 1}
+	a := &djAssembly{o: o, d: d, r: r, pools: map[string]string{}}
+	p := &structure.Piece{Element: el, Template: tpl, Pos: st.pos, Rotation: rot, Ground: 1}
+	if st.jigsaw != "" {
+		off, ok := a.anchor(tpl, rot, st.jigsaw)
+		if !ok {
+			return nil
+		}
+		p.Pos = [3]int32{p.Pos[0] - off[0], p.Pos[1] - off[1], p.Pos[2] - off[2]}
+		y = p.Pos[1]
+	}
 	p.BB = structure.TemplateBox(tpl.Template, p.Pos, rot)
 	mx := p.BB.X0 + (p.BB.X1-p.BB.X0+1)>>1
 	mz := p.BB.Z0 + (p.BB.Z1-p.BB.Z0+1)>>1
-	if d.project {
-		y += o.surfaceNoStructures(mx, mz)
+	if st.surface != nil {
+		y += st.surface(mx, mz)
 	}
 	// The piece's ground (one above its bottom) goes to y.
 	dy := y - 1 - p.BB.Y0
 	p.Pos[1] += dy
 	p.BB = p.BB.Raise(dy)
-	if p.BB.Y0 < MinY+d.padBottom || p.BB.Y1 > MaxY-1-d.padTop {
+	if st.checkHeight && (p.BB.Y0 < MinY+d.padBottom || p.BB.Y1 > MaxY-1-d.padTop) {
 		return nil
 	}
-	// The biome is checked at the start position, unless the Config
-	// placed the start.
-	if !o.isForced(d.sk, cx, cz) {
-		b := o.BiomeAt(mx, y, mz)
-		for _, t := range d.biomeTags {
-			if !o.biomeHas(b, t) {
-				return nil
-			}
-		}
-		if d.biomes != nil && (int(b) >= len(d.biomes) || !d.biomes[b]) {
-			return nil
-		}
+	if st.allowed != nil && !st.allowed(mx, y, mz) {
+		return nil
 	}
-	a := &djAssembly{o: o, d: d, r: &r, pieces: []*structure.Piece{p}, pools: map[string]string{}}
+	a.pieces = []*structure.Piece{p}
 	if len(d.aliases) > 0 {
 		// The aliases are bound with Java's legacy positional random:
 		// Random(world seed), forked with one nextLong,
@@ -701,7 +747,7 @@ func (d *djDef) assembleOne(o *Overworld, cx, cz int32) *djStructure {
 		var jr, ar rand.Java
 		jr.Seed(o.seed)
 		fork := int64(jr.Next(32))<<32 + int64(jr.Next(32))
-		ar.Seed(rand.BlockSeed(cx*16, y, cz*16) ^ fork)
+		ar.Seed(rand.BlockSeed(st.pos[0], y, st.pos[2]) ^ fork)
 		for _, al := range d.aliases {
 			for _, pr := range al.groups[ar.IntN(int32(len(al.groups)))] {
 				a.pools[pr[0]] = pr[1]
@@ -734,6 +780,18 @@ func (d *djDef) assembleOne(o *Overworld, cx, cz int32) *djStructure {
 
 	}
 	return s
+}
+
+// anchor is the place, in the piece turned rot, of a jigsaw of tpl named name:
+// the first of them in a shuffled order.
+func (a *djAssembly) anchor(tpl *structure.JigsawTemplate, rot int, name string) ([3]int32, bool) {
+	a.order = a.sortedJigsaws(tpl, a.order)
+	for _, i := range a.order {
+		if tpl.Jigsaws[i].Name == name {
+			return tpl.PlacedJigsaw(int(i), [3]int32{}, rot).Pos, true
+		}
+	}
+	return [3]int32{}, false
 }
 
 // children tries every jigsaw of a placed piece.
@@ -1022,25 +1080,28 @@ func (o *Overworld) NearestDataJigsaw(kind string, x, z, maxRegions int32) (Scat
 // The trees may grow into the air of a template: a snowy taiga tent's
 // spruce stands in its own tent's cells.
 func (o *Overworld) dataJigsawFeatures(w *featureWorld, ox, oz int32) {
-	var r rand.MT
 	for _, d := range o.dataJigsaws {
 		d.near(o, ox, oz, func(s *djStructure) {
 			for _, p := range s.pieces {
-				if p.Element.Feature == "" {
-					continue
-				}
-				if p.Pos[0]>>4 != ox || p.Pos[2]>>4 != oz {
-					continue
-				}
-				f, ok := o.features.get(p.Element.Feature)
-				if !ok {
-					continue
-				}
-				r.Seed(uint32(rand.RuleSeed(p.Pos[0], p.Pos[1], p.Pos[2])))
-				f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], &r)
+				o.placeFeaturePiece(w, p, ox, oz)
 			}
 		})
 	}
+}
+
+// placeFeaturePiece places the feature of a feature piece standing in chunk
+// (ox, oz), and nothing for any other piece.
+func (o *Overworld) placeFeaturePiece(w *featureWorld, p *structure.Piece, ox, oz int32) {
+	if p.Element.Feature == "" || p.Pos[0]>>4 != ox || p.Pos[2]>>4 != oz {
+		return
+	}
+	f, ok := o.features.get(p.Element.Feature)
+	if !ok {
+		return
+	}
+	var r rand.MT
+	r.Seed(uint32(rand.RuleSeed(p.Pos[0], p.Pos[1], p.Pos[2])))
+	f.place(w, p.Pos[0], p.Pos[1], p.Pos[2], &r)
 }
 
 // chestsInChunk counts the chests template piece p places in chunk
