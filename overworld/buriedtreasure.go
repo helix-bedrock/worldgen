@@ -118,7 +118,7 @@ func (o *Overworld) placeTreasure(cx, cz int32, c *Chunk, raw *PackedChunk) {
 		return
 	}
 	b.dropEntity(p)
-	if d := o.st.BlockEntityFor(chest, "", p[0], p[1], p[2]); d != nil {
+	if d := o.st.BlockEntityFor(chest, p[0], p[1], p[2]); d != nil {
 		table := "loot_tables/chests/buriedtreasure.json"
 		d[nbtkey.LootTable] = table
 		d[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)

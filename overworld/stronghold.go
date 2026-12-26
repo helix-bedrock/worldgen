@@ -881,7 +881,7 @@ func (b *shBuild) chest(x, y, z, facing int32, table string) {
 		return
 	}
 	b.put(b.o.state(blockname.Chest, map[string]any{statename.CardinalDirection: cardinalOf[facing]}), x, y, z)
-	d := b.o.st.BlockEntityFor(b.c.Block(int(wx&15), int(wy), int(wz&15)), "", wx, wy, wz)
+	d := b.o.st.BlockEntityFor(b.c.Block(int(wx&15), int(wy), int(wz&15)), wx, wy, wz)
 	if d == nil {
 		return
 	}
@@ -1259,7 +1259,7 @@ func (b *shBuild) buildPortalRoom() {
 		sp := b.id(blockname.MobSpawner)
 		if b.setWorld(wx, wy, wz, sp) {
 			b.dropEntity([3]int32{wx, wy, wz})
-			if d := b.o.st.BlockEntityFor(sp, "", wx, wy, wz); d != nil {
+			if d := b.o.st.BlockEntityFor(sp, wx, wy, wz); d != nil {
 				d["EntityIdentifier"] = entityname.Silverfish
 				b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: wx, Y: wy, Z: wz, Data: d})
 			}

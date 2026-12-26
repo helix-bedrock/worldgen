@@ -476,7 +476,7 @@ func (o *Overworld) placeHouseChest(p *structure.Piece, w structure.World, chunk
 		return
 	}
 	kind := strings.TrimPrefix(p.Element.Template[:i], "village/")
-	d := o.st.BlockEntityFor(cs, blockname.Chest, x, y, z)
+	d := o.st.BlockEntityFor(cs, x, y, z)
 	be := structure.BlockEntity{X: x, Y: y, Z: z, Data: d, LootTable: "loot_tables/chests/village/village_" + kind + "_house.json"}
 	d[nbtkey.LootTable] = be.LootTable
 	d[nbtkey.LootTableSeed] = int32(structure.PositionSeed(o.seed, x, y, z))

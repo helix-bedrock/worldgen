@@ -360,6 +360,7 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 		if id == o.ids.air && below {
 			id, name = o.ids.water, blockname.Water
 		}
+		id, d := o.st.TemplateEntity(id, st, tb.NBT, pos)
 		if !b.setWorld(pos[0], pos[1], pos[2], id) {
 			continue
 		}
@@ -368,8 +369,8 @@ func (b *scBuild) ship(s *shipwreck, y int32) {
 			i := (pos[1]-MinY)<<8 | (pos[2]&15)<<4 | pos[0]&15
 			b.c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
 		}
-		if d := o.st.BlockEntityFor(id, st.Name, pos[0], pos[1], pos[2]); d != nil {
-			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
+		if d != nil {
+			b.c.BlockEntities = append(b.c.BlockEntities, structure.TemplateBlockEntity(pos, d))
 		}
 	}
 	for _, m := range structure.OrderMarkers(markers) {

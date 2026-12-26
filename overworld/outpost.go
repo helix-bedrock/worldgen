@@ -345,7 +345,11 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 			continue
 		}
 		cs := conv[tb.State]
-		if !cs.OK || !b.cbox.Contains(pos) || !b.setWorld(pos[0], pos[1], pos[2], cs.ID) {
+		if !cs.OK || !b.cbox.Contains(pos) {
+			continue
+		}
+		id, d := o.st.TemplateEntity(cs.ID, st, tb.NBT, pos)
+		if !b.setWorld(pos[0], pos[1], pos[2], id) {
 			continue
 		}
 		b.dropEntity(pos)
@@ -353,13 +357,13 @@ func (b *scBuild) outpostPiece(p outpostPiece, raw func(cx, cz int32) *PackedChu
 			i := (pos[1]-MinY)<<8 | (pos[2]&15)<<4 | pos[0]&15
 			b.c.Water[i>>waterWordShift] |= 1 << (i & waterBitMask)
 		}
-		if d := o.st.BlockEntityFor(cs.ID, st.Name, pos[0], pos[1], pos[2]); d != nil {
+		if d != nil {
 			if d[nbtkey.ID] == nbtkey.BlockEntityChest {
 				// Every chest of a template draws a seed when it is placed; its
 				// marker draws the one it keeps.
 				structure.LegacyLootSeed(&b.r)
 			}
-			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: d})
+			b.c.BlockEntities = append(b.c.BlockEntities, structure.TemplateBlockEntity(pos, d))
 		}
 	}
 	for _, m := range markers {

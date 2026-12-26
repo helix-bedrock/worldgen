@@ -494,7 +494,7 @@ func (l *Lib) portalTemplate(s *portalSim, r *rand.MT, jt *JigsawTemplate, ox, o
 			id, name = l.water, blockname.Water
 		}
 		water := l.holdsLiquid[name] && (below || cs.Water)
-		be := l.BlockEntityFor(id, st.Name, x, y, z)
+		id, be := l.TemplateEntity(id, st, tb.NBT, [3]int32{x, y, z})
 		if be != nil && be[nbtkey.ID] == nbtkey.BlockEntityChest {
 			if lt := TemplateLootTable(tb.NBT); lt != "" {
 				be[nbtkey.LootTable] = lt

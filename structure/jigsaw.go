@@ -981,13 +981,13 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 		// A block that can hold water keeps the water it replaces, as in
 		// BDS's template placement.
 		wet := cs.Water || l.IsWater(world) && l.HoldsWater(cs.ID)
-		d := l.BlockEntityFor(cs.ID, st.Name, x, y, z)
-		cs.ID = l.FillFromTemplate(cs.ID, d, b.NBT)
+		var d map[string]any
+		cs.ID, d = l.TemplateEntity(cs.ID, st, b.NBT, [3]int32{x, y, z})
 		if !w.Set(x, y, z, cs.ID, wet) {
 			continue
 		}
 		if d != nil {
-			be := BlockEntity{X: x, Y: y, Z: z, Data: d}
+			be := TemplateBlockEntity([3]int32{x, y, z}, d)
 			lt := table
 			if lt == "" {
 				lt = TemplateLootTable(b.NBT)
@@ -1044,7 +1044,7 @@ func templateCushion(e TemplateEntity, p *Piece, rot int) (EntitySpawn, bool) {
 	return EntitySpawn{
 		X: float64(bp[0]+p.Pos[0]) + fx, Y: float64(bp[1]+p.Pos[1]) + fy, Z: float64(bp[2]+p.Pos[2]) + fz,
 		Yaw: yaw, Identifier: entityname.Cushion, Persistent: true, Source: SourceJigsaw,
-		Variant: lastColor - int32(bedColor(color)),
+		Variant: lastColor - int32(colorIndex(color)),
 	}, true
 }
 

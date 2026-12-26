@@ -1453,7 +1453,7 @@ func (o *Overworld) dropOverwrittenBlockEntities(c *Chunk) {
 	kept := c.BlockEntities[:0]
 	for _, be := range c.BlockEntities {
 		b := c.Block(int(be.X&15), int(be.Y), int(be.Z&15))
-		if o.st.BlockEntityFor(b, "", be.X, be.Y, be.Z) != nil {
+		if o.st.BlockEntityFor(b, be.X, be.Y, be.Z) != nil {
 			kept = append(kept, be)
 		}
 	}

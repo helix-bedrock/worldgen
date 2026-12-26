@@ -92,7 +92,7 @@ func (f *desertWellFeature) place(w *featureWorld, x, y, z int32, r *rand.MT) (b
 	b := cross[r.IntN(5)]
 	for _, p := range [2][3]int32{{x + a[0], y - 1, z + a[1]}, {x + b[0], y - 2, z + b[1]}} {
 		w.set(p[0], p[1], p[2], f.sus)
-		if d := w.o.st.BlockEntityFor(f.sus, "", p[0], p[1], p[2]); d != nil {
+		if d := w.o.st.BlockEntityFor(f.sus, p[0], p[1], p[2]); d != nil {
 			table := "loot_tables/entities/desert_well_brushable_block.json"
 			d[nbtkey.LootTable] = table
 			d[nbtkey.LootTableSeed] = int32(r.Uint32() >> 1)

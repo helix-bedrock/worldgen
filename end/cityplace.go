@@ -157,24 +157,13 @@ func (e *End) placeCityPiece(c *Chunk, box structure.Box, p cityPiece, r *rand.M
 		if corner, ok := corners[i]; ok {
 			cs.ID = structure.WithCorner(e.reg, cs.ID, corner)
 		}
-		be := e.st.BlockEntityFor(cs.ID, st.Name, pos[0], pos[1], pos[2])
-		switch be[nbtkey.ID] {
-		case nbtkey.BlockEntityChest:
+		id, be := e.st.TemplateEntity(cs.ID, st, tb.NBT, pos)
+		if be[nbtkey.ID] == nbtkey.BlockEntityChest {
 			// Like every legacy template placement, a chest without a loot
 			// seed draws one.
 			be[nbtkey.LootTableSeed] = structure.LegacyLootSeed(r)
-		case nbtkey.BlockEntityBanner:
-			for _, k := range []string{"Base", "Patterns"} {
-				if v, ok := tb.NBT[k]; ok {
-					be[k] = v
-				}
-			}
-			if _, ok := be["Type"]; !ok {
-				be["Type"] = int32(0)
-			}
 		}
-		cs.ID = e.st.FillFromTemplate(cs.ID, be, tb.NBT)
-		e.setStructureBlock(c, pos, cs.ID, be)
+		e.setStructureBlock(c, pos, id, be)
 	}
 	for _, m := range structure.OrderMarkers(markers) {
 		switch m.Name {
@@ -242,7 +231,7 @@ func (e *End) setStructureBlock(c *Chunk, pos [3]int32, id uint32, be map[string
 		return b.X == pos[0] && b.Y == pos[1] && b.Z == pos[2]
 	})
 	if be != nil {
-		c.BlockEntities = append(c.BlockEntities, structure.BlockEntity{X: pos[0], Y: pos[1], Z: pos[2], Data: be})
+		c.BlockEntities = append(c.BlockEntities, structure.TemplateBlockEntity(pos, be))
 	}
 }
 

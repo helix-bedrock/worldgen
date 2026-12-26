@@ -374,7 +374,7 @@ func (b *scBuild) put(s uint32, x, y, z int32) bool {
 // position, and returns its data (nil if the block has none).
 func (b *scBuild) entity(x, y, z int32, table string) map[string]any {
 	wx, wy, wz := b.x0+x, b.y0+y, b.z0+z
-	d := b.o.st.BlockEntityFor(b.c.Block(int(wx&15), int(wy), int(wz&15)), "", wx, wy, wz)
+	d := b.o.st.BlockEntityFor(b.c.Block(int(wx&15), int(wy), int(wz&15)), wx, wy, wz)
 	if d == nil {
 		return nil
 	}
@@ -894,7 +894,7 @@ func (b *scBuild) swampHut() {
 	// update bit set.
 	if b.put(o.state(blockname.FlowerPot, map[string]any{statename.UpdateBit: true}), 1, 3, 5) {
 		if d := b.entity(1, 3, 5, ""); d != nil {
-			d["PlantBlock"] = map[string]any{nbtkey.BlockName: blockname.RedMushroom, nbtkey.States: map[string]any{}}
+			d[structure.PlantTag] = map[string]any{nbtkey.BlockName: blockname.RedMushroom, nbtkey.States: map[string]any{}}
 		}
 	}
 	b.put(planks, 4, 4, 2)
@@ -1053,9 +1053,8 @@ func (b *scBuild) template(path string, origin [3]int32, rot int) []structure.Ma
 		if !cs.OK {
 			continue
 		}
-		d := o.st.BlockEntityFor(cs.ID, st.Name, p[0], p[1], p[2])
-		cs.ID = o.st.FillFromTemplate(cs.ID, d, tb.NBT)
-		if !b.setWorld(p[0], p[1], p[2], cs.ID) {
+		id, d := o.st.TemplateEntity(cs.ID, st, tb.NBT, p)
+		if !b.setWorld(p[0], p[1], p[2], id) {
 			continue
 		}
 		if cs.Water {
@@ -1068,7 +1067,7 @@ func (b *scBuild) template(path string, origin [3]int32, rot int) []structure.Ma
 				// marker draws the one it keeps.
 				structure.LegacyLootSeed(&b.r)
 			}
-			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: p[0], Y: p[1], Z: p[2], Data: d})
+			b.c.BlockEntities = append(b.c.BlockEntities, structure.TemplateBlockEntity(p, d))
 		}
 	}
 	return markers

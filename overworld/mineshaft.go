@@ -957,7 +957,7 @@ func (b *msBuild) buildCorridor(p *msPiece) {
 		}
 		spiderPlaced = true
 		b.set(x, y, z, b.spawner)
-		if d := o.st.BlockEntityFor(b.spawner, "", x, y, z); d != nil {
+		if d := o.st.BlockEntityFor(b.spawner, x, y, z); d != nil {
 			d["EntityIdentifier"] = entityname.CaveSpider
 			b.c.BlockEntities = append(b.c.BlockEntities, structure.BlockEntity{X: x, Y: y, Z: z, Data: d})
 		}

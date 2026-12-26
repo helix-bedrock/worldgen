@@ -184,9 +184,9 @@ func blockEntityID(name string) (string, bool) {
 	return "", false
 }
 
-// bedColor is Bedrock's colour index for a bed block entity; an unknown
+// colorIndex is the index of a dye colour, white 0 to black 15; an unknown
 // colour is white.
-func bedColor(c string) uint8 {
+func colorIndex(c string) uint8 {
 	colors := [...]string{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
 		"light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"}
 	for i, n := range colors {
@@ -201,19 +201,10 @@ func bedColor(c string) uint8 {
 // Bedrock's dye order.
 const lastColor = 15
 
-// bannerBase is a Java banner's colour as Bedrock's banner Base, which counts
-// in dye order (black 0 ... white 15), the reverse of Java's colour order.
-// Without it a banner reads Base 0 and shows black. A name with no colour,
-// such as the outpost's ominous banner, is white.
-func bannerBase(javaName string) int32 {
-	n := strings.TrimPrefix(javaName, "minecraft:")
-	n = strings.TrimSuffix(strings.TrimSuffix(n, "_wall_banner"), "_banner")
-	return lastColor - int32(bedColor(n))
-}
-
-// BlockEntityFor returns the block entity data of a converted block placed
-// at (x, y, z), nil if it has none. javaName gives the bed colour.
-func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[string]any {
+// BlockEntityFor returns the block entity data of a block placed at
+// (x, y, z), nil if it has none. TemplateEntity is the same for a template's
+// block, with what the template says of it.
+func (l *Lib) BlockEntityFor(id uint32, x, y, z int32) map[string]any {
 	name := l.BlockName(id)
 	beID, ok := blockEntityID(name)
 	if !ok {
@@ -239,23 +230,10 @@ func (l *Lib) BlockEntityFor(id uint32, javaName string, x, y, z int32) map[stri
 		}
 	}
 	d := map[string]any{nbtkey.ID: beID, nbtkey.X: x, nbtkey.Y: y, nbtkey.Z: z, nbtkey.IsMovable: uint8(1)}
-	if beID == "Bed" {
-		color := strings.TrimSuffix(strings.TrimPrefix(javaName, "minecraft:"), "_bed")
-		d["color"] = bedColor(color)
-	}
 	if beID == nbtkey.BlockEntityCopperGolemStatue {
 		// BDS stands every generated statue up, whatever pose its template has. It also saves a
 		// golem without any data inside, which means the same as none.
 		d["Pose"] = int32(0)
-	}
-	if beID == "Banner" {
-		d["Base"] = bannerBase(javaName)
-	}
-	// Outpost templates name the ominous banner illager_captain_wall_banner;
-	// Bedrock keeps it as a banner of type 1 (illager_captain).
-	// VERIFY: against a BDS outpost's banner block entity.
-	if beID == "Banner" && strings.Contains(javaName, "illager_captain") {
-		d["Type"] = int32(1)
 	}
 	return d
 }

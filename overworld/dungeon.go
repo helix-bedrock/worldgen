@@ -271,7 +271,7 @@ func (o *Overworld) monsterRoom(w *featureWorld, x, y, z int32, r *rand.MT) {
 	if sp, ok := o.reg.Default(blockname.MobSpawner); ok {
 		w.set(x, y, z, sp)
 		mob := dungeonMobs[r.IntN(4)]
-		if d := o.st.BlockEntityFor(sp, "", x, y, z); d != nil {
+		if d := o.st.BlockEntityFor(sp, x, y, z); d != nil {
 			d["EntityIdentifier"] = mob
 			w.setEntity(structure.BlockEntity{X: x, Y: y, Z: z, Data: d})
 		}
@@ -289,7 +289,7 @@ func (o *Overworld) dungeonChest(w *featureWorld, x, y, z, dx, dz int32, r *rand
 	}
 	w.set(x, y, z, id)
 	seed := int32(r.Uint32() >> 1)
-	if d := o.st.BlockEntityFor(id, "", x, y, z); d != nil {
+	if d := o.st.BlockEntityFor(id, x, y, z); d != nil {
 		be := structure.BlockEntity{X: x, Y: y, Z: z, Data: d, LootTable: "loot_tables/chests/simple_dungeon.json"}
 		d[nbtkey.LootTable] = be.LootTable
 		d[nbtkey.LootTableSeed] = seed
