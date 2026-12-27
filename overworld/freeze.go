@@ -2,6 +2,7 @@ package overworld
 
 import (
 	"github.com/helix-bedrock/worldgen/blocks"
+	"github.com/helix-bedrock/worldgen/internal/packed"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 )
@@ -86,7 +87,7 @@ func (c *Chunk) emptyFrom(air uint32) int {
 
 // freeze freezes chunk (chunkX, chunkZ), whose biomes biomes gives: a stage of
 // the chunk holds only its blocks (see stageChunk). It returns the sub-chunks it changed.
-func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk, biomes interface{ Biome(x, y, z int) uint32 }) (changed subSet) {
+func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk, biomes interface{ Biome(x, y, z int) uint32 }) (changed packed.Set) {
 	snow, ok := o.reg.Default(blockname.SnowLayer)
 	if !ok {
 		return 0
@@ -102,13 +103,13 @@ func (o *Overworld) freeze(chunkX, chunkZ int32, c *Chunk, biomes interface{ Bio
 				// Only source water freezes; generated water is all source.
 				if b == o.ids.water && o.temperature(biomes.Biome(x, int(below), z), wx, below, wz) <= freezeTemperature {
 					c.set(x, int(below), z, o.ids.ice)
-					changed.add(int(below-MinY) * chunkLayer)
+					changed.Add(int(below-MinY) * chunkLayer)
 				}
 			}
 			if top >= MinY && top < MaxY && o.snowReplaces(c.Block(x, int(top), z)) &&
 				o.temperature(biomes.Biome(x, int(top), z), wx, top, wz) <= freezeTemperature && o.snowCanStand(c, x, int(top), z) {
 				c.set(x, int(top), z, snow)
-				changed.add(int(top-MinY) * chunkLayer)
+				changed.Add(int(top-MinY) * chunkLayer)
 			}
 		}
 	}

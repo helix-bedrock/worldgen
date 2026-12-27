@@ -2,15 +2,14 @@ package nether
 
 import (
 	"fmt"
-	"maps"
-	"slices"
+	"sync"
 
 	"github.com/helix-bedrock/helix-data/blocktable"
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/internal/lru"
+	"github.com/helix-bedrock/worldgen/internal/packed"
 	"github.com/helix-bedrock/worldgen/rand"
-	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 )
@@ -55,6 +54,8 @@ type region struct {
 	// minimum), the south-east column.
 	biome  uint32
 	blocks [regionSize * regionSize * Height]uint16
+	// chunk holds the blocks of one of the chunks while they are loaded.
+	chunk [16 * 16 * Height]uint16
 	// slots holds the placements in each of the 3x3 chunks, in order.
 	slots [9]writeList
 }
@@ -107,7 +108,7 @@ func (r *region) set(x, y, z int32, b uint32) {
 
 // load fills the region around origin (ox, oz) from the undecorated
 // terrain. A chunk neighbour cannot provide reads as air.
-func (r *region) load(ox, oz int32, neighbour func(cx, cz int32) *Chunk) {
+func (r *region) load(ox, oz int32, neighbour func(cx, cz int32) *packedChunk) {
 	r.x0, r.z0 = (ox-1)*16, (oz-1)*16
 	for i := range r.slots {
 		r.slots[i].pos = r.slots[i].pos[:0]
@@ -116,11 +117,14 @@ func (r *region) load(ox, oz int32, neighbour func(cx, cz int32) *Chunk) {
 	air := uint16(r.n.ids.air)
 	r.biome = ^uint32(0)
 	if c := neighbour(ox, oz); c != nil {
-		r.biome = c.Biome(15, 15)
+		r.biome = c.biome(15, 15)
 	}
 	for cx := range int32(3) {
 		for cz := range int32(3) {
 			c := neighbour(ox-1+cx, oz-1+cz)
+			if c != nil {
+				packed.Unpack(c.subs[:], r.chunk[:])
+			}
 			for y := range Height {
 				for z := range 16 {
 					row := (y*regionSize+int(cz)*16+z)*regionSize + int(cx)*16
@@ -130,7 +134,7 @@ func (r *region) load(ox, oz int32, neighbour func(cx, cz int32) *Chunk) {
 						}
 						continue
 					}
-					copy(r.blocks[row:row+16], c.Blocks[y<<8|z<<4:y<<8|z<<4+16])
+					copy(r.blocks[row:row+16], r.chunk[y<<8|z<<4:y<<8|z<<4+16])
 				}
 			}
 		}
@@ -507,7 +511,7 @@ func (n *Nether) debris(r *region, x, y, z, lo, hi int32, mt *rand.MT) {
 // originWrites runs origin (ox, oz)'s decoration on the undecorated terrain
 // neighbour provides and the placements of earlier phases' origins, which
 // writes provides.
-func (n *Nether) originWrites(ox, oz int32, neighbour func(cx, cz int32) *Chunk, writes func(ox, oz int32) *originWrites) *originWrites {
+func (n *Nether) originWrites(ox, oz int32, neighbour func(cx, cz int32) *packedChunk, writes func(ox, oz int32) *originWrites) *originWrites {
 	r, _ := n.regions.Get().(*region)
 	if r == nil {
 		r = &region{n: n}
@@ -529,7 +533,19 @@ func (n *Nether) originWrites(ox, oz int32, neighbour func(cx, cz int32) *Chunk,
 // around the chunk depend on those of earlier phases around them. Cache does
 // the same with the neighbours kept. It is safe to call from many goroutines if neighbour is.
 func (n *Nether) Decorate(chunkX, chunkZ int32, c *Chunk, neighbour func(cx, cz int32) *Chunk) {
-	w := originSource{n: n, neighbour: neighbour, made: map[[2]int32]*originWrites{}}
+	kept := map[[2]int32]*packedChunk{}
+	around := func(cx, cz int32) *packedChunk {
+		pos := [2]int32{cx, cz}
+		p, ok := kept[pos]
+		if !ok {
+			if t := neighbour(cx, cz); t != nil {
+				p = pack(t)
+			}
+			kept[pos] = p
+		}
+		return p
+	}
+	w := originSource{n: n, neighbour: around, made: map[[2]int32]*originWrites{}}
 	n.decorateWith(chunkX, chunkZ, c, w.writes)
 	n.connectFences(c, chunkX, chunkZ, w.decorated)
 	n.finishChunk(c)
@@ -539,7 +555,7 @@ func (n *Nether) Decorate(chunkX, chunkZ int32, c *Chunk, neighbour func(cx, cz 
 // neighbours for one Decorate call.
 type originSource struct {
 	n         *Nether
-	neighbour func(cx, cz int32) *Chunk
+	neighbour func(cx, cz int32) *packedChunk
 	// made holds the origins computed so far.
 	made map[[2]int32]*originWrites
 }
@@ -576,13 +592,13 @@ func (n *Nether) decorateWith(chunkX, chunkZ int32, c *Chunk, writes func(ox, oz
 
 // decorated is the decorated chunk (cx, cz), without its fences joined,
 // for joining a neighbour's fences; nil where terrain has none.
-func (n *Nether) decorated(cx, cz int32, terrain func(cx, cz int32) *Chunk, writes func(ox, oz int32) *originWrites) *Chunk {
+func (n *Nether) decorated(cx, cz int32, terrain func(cx, cz int32) *packedChunk, writes func(ox, oz int32) *originWrites) *Chunk {
 	t := terrain(cx, cz)
 	if t == nil {
 		return nil
 	}
 	c := new(Chunk)
-	c.Blocks = t.Blocks
+	packed.Unpack(t.subs[:], c.Blocks[:])
 	n.decorateWith(cx, cz, c, writes)
 	return c
 }
@@ -592,8 +608,10 @@ func (n *Nether) decorated(cx, cz int32, terrain func(cx, cz int32) *Chunk, writ
 // it. It is safe for concurrent use.
 type Cache struct {
 	n       *Nether
-	terrain lru.LRU[*Chunk]
+	terrain lru.LRU[*packedChunk]
 	writes  lru.LRU[*originWrites]
+	// chunks are Chunks to make terrain in before it is packed.
+	chunks sync.Pool
 }
 
 // writesScale widens a Cache for the origins earlier phases need: loading a
@@ -608,7 +626,7 @@ const writesScale = 4
 // cache should hold the ring of chunks being loaded around every player. How many of them it
 // keeps follows what is asked for (lru.NewForPlayers).
 func NewCache(n *Nether, size int) *Cache {
-	return &Cache{n: n, terrain: lru.NewForPlayers[*Chunk](size+size/2, lru.GrowCheap), writes: lru.NewForPlayers[*originWrites](size*writesScale, lru.GrowCheap)}
+	return &Cache{n: n, terrain: lru.NewForPlayers[*packedChunk](size+size/2, lru.GrowCheap), writes: lru.NewForPlayers[*originWrites](size*writesScale, lru.GrowCheap)}
 }
 
 // Shrink drops what players who stand still do not need to walk on: their views are across
@@ -618,40 +636,36 @@ func (c *Cache) Shrink(across int) {
 	c.writes.Shrink(across)
 }
 
-// Terrain returns the undecorated chunk at (chunkX, chunkZ). It is shared:
-// callers must not modify it.
-func (c *Cache) Terrain(chunkX, chunkZ int32) *Chunk {
-	return c.terrain.Get([2]int32{chunkX, chunkZ}, func() *Chunk {
-		ch := new(Chunk)
+// at returns the undecorated chunk at (chunkX, chunkZ).
+func (c *Cache) at(chunkX, chunkZ int32) *packedChunk {
+	return c.terrain.Get([2]int32{chunkX, chunkZ}, func() *packedChunk {
+		ch, _ := c.chunks.Get().(*Chunk)
+		if ch == nil {
+			ch = new(Chunk)
+		}
+		defer c.chunks.Put(ch)
+		*ch = Chunk{}
 		c.n.GenerateChunk(chunkX, chunkZ, ch)
-		return ch
+		return pack(ch)
 	})
 }
 
 // Generate writes the finished chunk at (chunkX, chunkZ), terrain and
 // decoration, into out.
 func (c *Cache) Generate(chunkX, chunkZ int32, out *Chunk) {
-	t := c.Terrain(chunkX, chunkZ)
-	*out = *t
-	// The terrain is shared: its block entities are copied, data too.
-	out.BlockEntities = make([]structure.BlockEntity, len(t.BlockEntities))
-	for i, be := range t.BlockEntities {
-		be.Data = maps.Clone(be.Data)
-		out.BlockEntities[i] = be
-	}
-	out.Entities = slices.Clone(t.Entities)
+	c.at(chunkX, chunkZ).unpack(out)
 	c.n.decorateWith(chunkX, chunkZ, out, c.origin)
 	// BDS joins the fences after the decoration: a fence joins the
 	// glowstone grown beside it.
 	c.n.connectFences(out, chunkX, chunkZ, func(cx, cz int32) *Chunk {
-		return c.n.decorated(cx, cz, c.Terrain, c.origin)
+		return c.n.decorated(cx, cz, c.at, c.origin)
 	})
 	c.n.finishChunk(out)
 }
 
 // origin returns the placements of origin (ox, oz).
 func (c *Cache) origin(ox, oz int32) *originWrites {
-	return c.writes.Get([2]int32{ox, oz}, func() *originWrites { return c.n.originWrites(ox, oz, c.Terrain, c.origin) })
+	return c.writes.Get([2]int32{ox, oz}, func() *originWrites { return c.n.originWrites(ox, oz, c.at, c.origin) })
 }
 
 // loadSupport reads, for every state, the faces that hold a block attached

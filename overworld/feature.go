@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/worldgen/biome"
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/feature"
+	"github.com/helix-bedrock/worldgen/internal/packed"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 )
@@ -785,7 +786,7 @@ type writeBuf struct {
 type featureWrites struct {
 	off    [17]int32      // slot i holds blocks[off[i]:off[i+1]]
 	count  [16]int32      // blocks placed, by slot
-	subs   [16]subSet     // the sub-chunks with a block placed, by slot
+	subs   [16]packed.Set // the sub-chunks with a block placed, by slot
 	blocks []byte         // column index and block of each, in their order (see appendDelta)
 	extras *featureExtras // nil for most origins
 }
@@ -877,7 +878,7 @@ func (o *Overworld) runOrigin(ox, oz int32, neighbour func(cx, cz int32) *Packed
 		var at, last uint32
 		for k, p := range s.pos {
 			list = appendDelta(list, columnIndex(p), uint32(s.blk[k]), &at, &last)
-			fw.subs[i].add(int(p))
+			fw.subs[i].Add(int(p))
 		}
 		fw.off[i+1] = int32(len(list))
 		buf.slots[i] = writeList{pos: s.pos[:0], blk: s.blk[:0]}
@@ -1175,7 +1176,7 @@ func (o *Overworld) decorate(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, 
 // applyOrigins applies to c the placements of the origins that reach chunk
 // (chunkX, chunkZ), phase by phase, for the first phases phases. All other sub-chunks than those
 // in changed are as they were.
-func (o *Overworld) applyOrigins(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, phases int, writes func(ox, oz int32) *featureWrites) (changed subSet) {
+func (o *Overworld) applyOrigins(chunkX, chunkZ int32, c *Chunk, base *PackedChunk, phases int, writes func(ox, oz int32) *featureWrites) (changed packed.Set) {
 	for phase := range phases {
 		for ox := chunkX - originsBefore; ox <= chunkX+originsAfter; ox++ {
 			for oz := chunkZ - originsBefore; oz <= chunkZ+originsAfter; oz++ {
@@ -1210,7 +1211,7 @@ func (o *Overworld) stageChunk(chunkX, chunkZ int32, phase int, base *PackedChun
 	if base == nil {
 		return nil
 	}
-	unpackSubs(&base.subs, scratch.Blocks[:])
+	packed.Unpack(base.subs[:], scratch.Blocks[:])
 	base.water.unpack(&scratch.Water)
 	changed := o.applyOrigins(chunkX, chunkZ, scratch, base, phase, writes)
 	clear(scratch.BlockEntities)
@@ -1218,7 +1219,7 @@ func (o *Overworld) stageChunk(chunkX, chunkZ int32, phase int, base *PackedChun
 	scratch.BlockEntities, scratch.Ticks = scratch.BlockEntities[:0], scratch.Ticks[:0]
 	// The second block layer goes along: features read waterlogged blocks.
 	p := &PackedChunk{biomes: base.biomes, biomeList: base.biomeList, base: base, water: packWater(&scratch.Water, base.water)}
-	packChanged(&p.subs, scratch.Blocks[:], &base.subs, changed)
+	packed.PackChanged(p.subs[:], scratch.Blocks[:], base.subs[:], changed)
 	return p
 }
 
@@ -1278,7 +1279,7 @@ func (o *Overworld) keepWater(c *Chunk, base *PackedChunk) {
 		return
 	}
 	for s := range base.subs {
-		if sub := &base.subs[s]; sub.isOne() && uint32(sub.one) != o.ids.water {
+		if sub := &base.subs[s]; sub.IsOne() && !sub.IsOnly(o.ids.water) {
 			continue
 		}
 		for i := s << 12; i < (s+1)<<12; i++ {

@@ -1,5 +1,7 @@
 package overworld
 
+import "github.com/helix-bedrock/worldgen/internal/packed"
+
 // Shared sizes of the chunk layout used by the terrain and feature code.
 const (
 	// chunkEdge is the width of a chunk in blocks along x and z.
@@ -9,10 +11,10 @@ const (
 	// subChunkBlocks is the number of blocks in a 16x16x16 sub-chunk, and
 	// subChunkShift its log2: the sub-chunk of a block index is index >>
 	// subChunkShift.
-	subChunkBlocks = 4096
-	subChunkShift  = 12
+	subChunkBlocks = packed.Blocks
+	subChunkShift  = packed.Shift
 	// subChunkHeight is the height of a sub-chunk in blocks.
-	subChunkHeight = 16
+	subChunkHeight = packed.Height
 )
 
 // Angle constants of BDS's float32 math and its 65536-entry sine table

@@ -19,9 +19,6 @@ func TestPackRoundTrip(t *testing.T) {
 		c.Blocks[5<<12+i*7] = uint16(i + 1)
 	}
 	p := Pack(c)
-	if p.subs[5].cells.wide == nil {
-		t.Fatal("sub-chunk with 300 states is not stored wide")
-	}
 	var u Chunk
 	p.Unpack(&u)
 	for i := range c.Blocks {
@@ -98,42 +95,6 @@ func TestDeltas(t *testing.T) {
 	}
 	if len(rd.b) != 0 {
 		t.Fatalf("%d bytes left over", len(rd.b))
-	}
-}
-
-// TestPackSubs checks that sub-chunks of every palette size read and unpack as they were, on
-// their own and over another one, and that an unchanged one shares its memory.
-func TestPackSubs(t *testing.T) {
-	r := rand.New(rand.NewPCG(3, 4))
-	for _, states := range []int{1, 2, 3, 4, 5, 16, 17, 256, 257} {
-		for _, changes := range []int{-1, 0, 1, maxOverlay / 2, subChunkBlocks} {
-			var src, got [16 * 16 * Height]uint16
-			for i := range src {
-				src[i] = uint16(100 + r.IntN(states))
-			}
-			var base, subs [Height / subChunkHeight]packedSub
-			packSubs(&base, src[:])
-			var changed subSet
-			for range changes {
-				i := r.IntN(subChunkBlocks)
-				src[i] = uint16(r.IntN(1000))
-				changed.add(i)
-			}
-			if changes < 0 {
-				packSubs(&subs, src[:])
-			} else {
-				packChanged(&subs, src[:], &base, changed)
-			}
-			unpackSubs(&subs, got[:])
-			for i, b := range src {
-				if v := subs[i>>subChunkShift].at(i); v != b || got[i] != b {
-					t.Fatalf("%d states, %d changes: block %d reads %d and unpacks as %d, want %d", states, changes, i, v, got[i], b)
-				}
-			}
-			if s := &subs[1]; changes >= 0 && (s.cells != base[1].cells || s.over != nil) {
-				t.Fatalf("%d states: an unchanged sub-chunk was packed again", states)
-			}
-		}
 	}
 }
 

@@ -3,6 +3,7 @@ package end
 import (
 	"maps"
 	"math"
+	"sync"
 
 	"github.com/helix-bedrock/worldgen/internal/mathx"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/helix-bedrock/worldgen/cube"
 	"github.com/helix-bedrock/worldgen/feature"
 	"github.com/helix-bedrock/worldgen/internal/lru"
+	"github.com/helix-bedrock/worldgen/internal/packed"
 	"github.com/helix-bedrock/worldgen/rand"
 	"github.com/helix-bedrock/worldgen/structure"
 
@@ -85,29 +87,43 @@ var gatewayExit = [3]int32{100, 50, 0}
 type groundMap [16 * 16]int16
 
 // builtChunk is a chunk's terrain with its End city pieces, before the
-// decoration.
+// decoration, its blocks packed: a Chunk takes 128 KB, and most of it is air. It is immutable
+// once made, so many goroutines may read it.
 type builtChunk struct {
-	Chunk
+	subs          [Height / packed.Height]packed.Sub
+	biomes        [16 * 16]uint16
+	blockEntities []structure.BlockEntity
+	entities      []structure.EntitySpawn
 	// ground is the terrain under the cities, nil in a chunk without one:
 	// there the blocks tell.
 	ground *groundMap
 }
 
-// build makes the built chunk (cx, cz) of its terrain t.
-func (e *End) build(cx, cz int32, t *builtChunk) {
-	if !e.cityReaches(cx, cz) {
-		return
+// build makes the built chunk (cx, cz) of its terrain t, which it adds the cities to and whose
+// block entities and entities it keeps.
+func (e *End) build(cx, cz int32, t *Chunk) *builtChunk {
+	b := &builtChunk{}
+	if e.cityReaches(cx, cz) {
+		b.ground = e.groundOf(t)
+		e.placeCities(cx, cz, t)
 	}
-	t.ground = new(groundMap)
-	for i := range t.ground {
+	packed.Pack(b.subs[:], t.Blocks[:])
+	b.biomes, b.blockEntities, b.entities = t.Biomes, t.BlockEntities, t.Entities
+	return b
+}
+
+// groundOf is the ground of a chunk's terrain t.
+func (e *End) groundOf(t *Chunk) *groundMap {
+	ground := new(groundMap)
+	for i := range ground {
 		for y := Height - 1; y >= 0; y-- {
 			if uint32(t.Blocks[y<<8|i]) != e.ids.air {
-				t.ground[i] = int16(y + 1)
+				ground[i] = int16(y + 1)
 				break
 			}
 		}
 	}
-	e.placeCities(cx, cz, &t.Chunk)
+	return ground
 }
 
 // originPhases is how many phases origin chunks are decorated in.
@@ -135,6 +151,8 @@ type region struct {
 	neighbour func(cx, cz int32) *builtChunk
 	writes    func(ox, oz int32) *originWrites
 	blocks    [regionSize * regionSize * Height]uint16
+	// chunk holds the blocks of one of the chunks while they are loaded.
+	chunk [16 * 16 * Height]uint16
 	// ground is the ground of each of the 3x3 chunks, as in builtChunk.
 	ground [9]*groundMap
 	// slots holds the placements in each of the 3x3 chunks, in order.
@@ -243,6 +261,7 @@ func (r *region) load() {
 			r.ground[cx*3+cz] = nil
 			if c != nil {
 				r.ground[cx*3+cz] = c.ground
+				packed.Unpack(c.subs[:], r.chunk[:])
 			}
 			for y := range Height {
 				for z := range 16 {
@@ -253,7 +272,7 @@ func (r *region) load() {
 						}
 						continue
 					}
-					copy(r.blocks[row:row+16], c.Blocks[y<<8|z<<4:y<<8|z<<4+16])
+					copy(r.blocks[row:row+16], r.chunk[y<<8|z<<4:y<<8|z<<4+16])
 				}
 			}
 		}
@@ -821,8 +840,7 @@ func (e *End) Decorate(chunkX, chunkZ int32, c *Chunk, neighbour func(cx, cz int
 		b, ok := built[pos]
 		if !ok {
 			if n := neighbour(cx, cz); n != nil {
-				b = &builtChunk{Chunk: Chunk{Blocks: n.Blocks}}
-				e.build(cx, cz, b)
+				b = e.build(cx, cz, &Chunk{Blocks: n.Blocks})
 			}
 			built[pos] = b
 		}
@@ -867,6 +885,8 @@ type Cache struct {
 	e      *End
 	built  lru.LRU[*builtChunk]
 	writes lru.LRU[*originWrites]
+	// chunks are Chunks to make terrain in before it is packed.
+	chunks sync.Pool
 }
 
 // writesScale widens a Cache for the origins earlier phases need.
@@ -891,10 +911,14 @@ func (c *Cache) Shrink(across int) {
 // it.
 func (c *Cache) at(cx, cz int32) *builtChunk {
 	return c.built.Get([2]int32{cx, cz}, func() *builtChunk {
-		b := new(builtChunk)
-		c.e.GenerateChunk(cx, cz, &b.Chunk)
-		c.e.build(cx, cz, b)
-		return b
+		t, _ := c.chunks.Get().(*Chunk)
+		if t == nil {
+			t = new(Chunk)
+		}
+		defer c.chunks.Put(t)
+		*t = Chunk{}
+		c.e.GenerateChunk(cx, cz, t)
+		return c.e.build(cx, cz, t)
 	})
 }
 
@@ -902,11 +926,11 @@ func (c *Cache) at(cx, cz int32) *builtChunk {
 // and decoration, into out.
 func (c *Cache) Generate(chunkX, chunkZ int32, out *Chunk) {
 	t := c.at(chunkX, chunkZ)
-	out.Blocks = t.Blocks
-	out.Biomes = t.Biomes
+	packed.Unpack(t.subs[:], out.Blocks[:])
+	out.Biomes = t.biomes
 	out.BlockEntities = out.BlockEntities[:0]
-	out.Entities = append(out.Entities[:0], t.Entities...)
-	for _, be := range t.BlockEntities {
+	out.Entities = append(out.Entities[:0], t.entities...)
+	for _, be := range t.blockEntities {
 		be.Data = maps.Clone(be.Data)
 		out.BlockEntities = append(out.BlockEntities, be)
 	}
