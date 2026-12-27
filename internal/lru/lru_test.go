@@ -50,6 +50,31 @@ func TestRangeGrows(t *testing.T) {
 	}
 }
 
+// TestExpect checks that players who come get their room at once, that it stays while they load
+// what they see and is given back after, and that it is never more than the most nor less than it had.
+func TestExpect(t *testing.T) {
+	const across = 5
+	l := NewRange[int32](16, 256)
+	l.Expect(across)
+	builds(&l, 0, loadTurns*across*loadRows)
+	if want := across * loadRows; l.size != want || l.order.Len() != want {
+		t.Errorf("size %d and %d values once they have loaded, want %d", l.size, l.order.Len(), want)
+	}
+	builds(&l, 1000, 256*shrinkEvery)
+	if l.size != 16 {
+		t.Errorf("size %d after only new ones, want 16", l.size)
+	}
+	if l.Expect(1000); l.size != 256 {
+		t.Errorf("size %d for wide views, want 256", l.size)
+	}
+	if l.Expect(across); l.size != 256 {
+		t.Errorf("size %d for narrower views, want 256 as before", l.size)
+	}
+	if n := l.order.Len() + l.gone.Len(); n > 256 || n != len(l.entries) {
+		t.Errorf("%d values and places in order, %d in the map, want the same and at most 256", n, len(l.entries))
+	}
+}
+
 // TestShrink checks that a cache of players who stand still goes back to what their views need, the
 // values used last, never to more than it had nor less than its least, and grows again after.
 func TestShrink(t *testing.T) {

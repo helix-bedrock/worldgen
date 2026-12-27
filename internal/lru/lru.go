@@ -31,6 +31,14 @@ const (
 	// and a rest, in views 17 chunks wide, 13 rows made 10% more terrain than keeping all of it,
 	// in 40 of 150 MB less; 10 rows made 34% more, and 7 rows 61%.
 	keptRows = 13
+	// loadRows is how many rows of chunks across a player's view Expect makes room for: the
+	// chunks a view loaded at once, by turns with others, goes back to. Ten players who joined and
+	// were taken to ten places made 12,300 chunks of terrain with that room from the start, and
+	// 13,800 in a cache that had to find out by making some again.
+	loadRows = 30
+	// loadTurns is how many times that room players fill before they have loaded what they see:
+	// so long it stays. Given back from the first new chunk on, half of what it saved was lost.
+	loadTurns = 2
 )
 
 // LRU is a least-recently-used cache of values made on first request. It
@@ -43,7 +51,7 @@ type LRU[V any] struct {
 	growBy      int // how many values more it keeps for each made again
 	mu          sync.Mutex
 	size        int // how many values it keeps now
-	fresh       int // the new values since it last grew or shrank
+	fresh       int // the new values since it last grew or shrank, below 0 while Expect's room stays
 	entries     map[[2]int32]*list.Element
 	order       *list.List // front = most recently used
 	// gone are the places of the values dropped last, front = dropped last,
@@ -124,11 +132,23 @@ func (l *LRU[V]) Shrink(across int) {
 	l.trim()
 }
 
+// Expect makes room for players who load all they see, their views across chunks wide together.
+// It never makes the cache smaller, nor larger than its most; once they have loaded it, what they
+// turned out not to need is given back as it is otherwise.
+func (l *LRU[V]) Expect(across int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if size := min(across*loadRows, l.most); size > l.size {
+		l.size, l.fresh = size, -loadTurns*size
+		l.trim() // the places remembered of dropped values
+	}
+}
+
 // resize counts a value about to be made: again is whether it was dropped
 // lately. Under mu.
 func (l *LRU[V]) resize(again bool) {
 	if again {
-		l.size, l.fresh = min(l.size+l.growBy, l.most), 0
+		l.size, l.fresh = min(l.size+l.growBy, l.most), min(l.fresh, 0)
 		return
 	}
 	if l.fresh++; l.fresh >= shrinkEvery {

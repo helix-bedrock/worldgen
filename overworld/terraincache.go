@@ -77,6 +77,19 @@ func (t *TerrainCache) Shrink(across int) {
 	}
 }
 
+// Expect makes room for players who come and load all they see: their views are across chunks
+// wide together. Without it the cache grows only by making chunks again.
+func (t *TerrainCache) Expect(across int) {
+	t.terrain.Expect(across)
+	t.structured.Expect(across)
+	t.features.Expect(across)
+	t.pieces.Expect(across)
+	t.stageOrigins.Expect(across)
+	for i := range t.stages {
+		t.stages[i].Expect(across)
+	}
+}
+
 // Get returns the undecorated chunk at (chunkX, chunkZ) with the structures
 // that reach it (villages) and their features placed: what decoration sees, as
 // in BDS, which places structures first. The chunk is shared: callers must not modify it.
