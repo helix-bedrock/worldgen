@@ -42,6 +42,9 @@ type TemplateEntity struct {
 	Pos      [3]float64
 	BlockPos [3]int32
 	NBT      map[string]any
+	// Origin is where the template's corner was when it was saved: the places in the
+	// NBT of a Bedrock template are the world's, not the template's. Zero for a Java one.
+	Origin [3]float64
 }
 
 // LoadTemplate reads a gzip-compressed Java structure template.
@@ -120,6 +123,28 @@ func LoadTemplate(r io.Reader) (*Template, error) {
 		t.Entities = append(t.Entities, te)
 	}
 	return t, nil
+}
+
+// floatList reads an NBT list of n numbers, whole ones or floats.
+func floatList(v any, n int) ([]float64, bool) {
+	l, ok := v.([]any)
+	if !ok || len(l) != n {
+		return nil, false
+	}
+	out := make([]float64, n)
+	for i, e := range l {
+		switch e := e.(type) {
+		case int32:
+			out[i] = float64(e)
+		case float32:
+			out[i] = float64(e)
+		case float64:
+			out[i] = e
+		default:
+			return nil, false
+		}
+	}
+	return out, true
 }
 
 // IntList reads an NBT list of n ints.

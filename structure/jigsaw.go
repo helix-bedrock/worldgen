@@ -1007,23 +1007,58 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 		}
 	}
 	for _, e := range t.Entities {
-		if m, ok := templateCushion(e, p, rot); ok && chunkBox.Contains([3]int32{int32(math.Floor(m.X)), int32(math.Floor(m.Y)), int32(math.Floor(m.Z))}) {
+		if m, ok := templateEntity(e, p, rot); ok && chunkBox.Contains([3]int32{int32(math.Floor(m.X)), int32(math.Floor(m.Y)), int32(math.Floor(m.Z))}) {
 			w.Mob(m)
 		}
 	}
 }
 
-// templateCushion is the cushion a template entity places, as BDS places the
-// abandoned camps' cushions (1.26.70): in the entity's block turned with the
-// piece, at the same spot inside it, its yaw turned a quarter turn per
-// quarter turn of the piece and its colour kept. ok is false for any other
-// entity: BDS's placement of those is not checked.
-func templateCushion(e TemplateEntity, p *Piece, rot int) (EntitySpawn, bool) {
-	if id, _ := e.NBT["id"].(string); id != entityname.Cushion {
+// templateEntity is what a template entity places: a cushion or, from a Bedrock template (the
+// bastions' piglins and hoglins), the saved mob with all it was saved with. ok is false for any
+// other entity: BDS's placement of those is not checked.
+func templateEntity(e TemplateEntity, p *Piece, rot int) (EntitySpawn, bool) {
+	at := p.turned(e.Pos, rot)
+	out := EntitySpawn{
+		X: at[0], Y: at[1], Z: at[2], Persistent: true, Source: SourceJigsaw,
+	}
+	turn, ok := floatList(e.NBT[nbtkey.Rotation], 2)
+	if ok {
+		out.Yaw, out.Pitch = turnYaw(float32(turn[0]), rot), float32(turn[1])
+	}
+	if id, _ := e.NBT["id"].(string); id == entityname.Cushion {
+		color, _ := e.NBT["color"].(string)
+		out.Identifier, out.Variant = id, lastColor-int32(colorIndex(color))
+		return out, true
+	}
+	out.Identifier, _ = e.NBT[nbtkey.Identifier].(string)
+	if out.Identifier == "" {
 		return EntitySpawn{}, false
 	}
-	bp := RotatePos(e.BlockPos, rot)
-	fx, fy, fz := e.Pos[0]-float64(e.BlockPos[0]), e.Pos[1]-float64(e.BlockPos[1]), e.Pos[2]-float64(e.BlockPos[2])
+	out.NBT = maps.Clone(e.NBT)
+	out.NBT[nbtkey.Pos] = saveFloats(at[:]...)
+	out.NBT[nbtkey.Rotation] = saveFloats(float64(out.Yaw), float64(out.Pitch))
+	if home, ok := floatList(e.NBT[nbtkey.HomePos], len(at)); ok {
+		// The home turns as a position and is only then floored, as BDS.
+		for i := range home {
+			home[i] -= e.Origin[i]
+		}
+		h := p.turned([3]float64(home), rot)
+		for i := range h {
+			h[i] = math.Floor(h[i])
+		}
+		out.NBT[nbtkey.HomePos] = saveFloats(h[:]...)
+	}
+	return out, true
+}
+
+// turned is the place in the world of a spot of the piece's template, turned with the piece:
+// in the block that spot's block turns to, at the same spot inside it.
+func (p *Piece) turned(at [3]float64, rot int) [3]float64 {
+	var b [3]int32
+	for i := range b {
+		b[i] = int32(math.Floor(at[i]))
+	}
+	fx, fy, fz := at[0]-float64(b[0]), at[1]-float64(b[1]), at[2]-float64(b[2])
 	switch rot & 3 {
 	case 1:
 		fx, fz = 1-fz, fx
@@ -1032,20 +1067,26 @@ func templateCushion(e TemplateEntity, p *Piece, rot int) (EntitySpawn, bool) {
 	case 3:
 		fx, fz = fz, 1-fx
 	}
-	var yaw float32
-	if r, ok := e.NBT["Rotation"].([]any); ok && len(r) == 2 {
-		yaw, _ = r[0].(float32)
-	}
+	b = RotatePos(b, rot)
+	return [3]float64{float64(b[0]+p.Pos[0]) + fx, float64(b[1]+p.Pos[1]) + fy, float64(b[2]+p.Pos[2]) + fz}
+}
+
+// turnYaw is a yaw turned a quarter turn per quarter turn of the piece, in [-180, 180).
+func turnYaw(yaw float32, rot int) float32 {
 	yaw += float32(rot&3) * quarterTurnDegrees
 	for yaw >= halfTurnDegrees {
 		yaw -= 2 * halfTurnDegrees
 	}
-	color, _ := e.NBT["color"].(string)
-	return EntitySpawn{
-		X: float64(bp[0]+p.Pos[0]) + fx, Y: float64(bp[1]+p.Pos[1]) + fy, Z: float64(bp[2]+p.Pos[2]) + fz,
-		Yaw: yaw, Identifier: entityname.Cushion, Persistent: true, Source: SourceJigsaw,
-		Variant: lastColor - int32(colorIndex(color)),
-	}, true
+	return yaw
+}
+
+// saveFloats is an NBT list of floats.
+func saveFloats(v ...float64) []any {
+	out := make([]any, len(v))
+	for i, f := range v {
+		out[i] = float32(f)
+	}
+	return out
 }
 
 // quarterTurnDegrees and halfTurnDegrees are a quarter and half turn of an

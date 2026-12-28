@@ -32,7 +32,9 @@ type EntitySpawn struct {
 	// structure places.
 	Persistent bool
 	// NBT holds the saved fields BDS gives the entity beyond the type and
-	// position ("ShowBottom" for an End crystal); nil for none.
+	// position ("ShowBottom" for an End crystal); nil for none. A mob a
+	// Bedrock template holds (Source jigsaw) has its whole save here, its
+	// places and turn already the world's, but its unique ID the template's.
 	NBT map[string]any
 	// Source names what placed it: one of the Source constants.
 	Source string

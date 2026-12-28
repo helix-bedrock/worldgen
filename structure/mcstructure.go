@@ -6,6 +6,7 @@ import (
 	"compress/zlib"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 
@@ -238,8 +239,7 @@ func mcJigsawFacing() [6]string { return [6]string{"down", "up", "north", "south
 
 // LoadMCTemplate reads an .mcstructure file as a jigsaw template, with its
 // block names and its jigsaws' block entity data, for pool elements BDS
-// keeps in that format (the bastion's mobs). The template's entities are
-// not read: worldgen places no mobs.
+// keeps in that format (the bastion's mobs), and the mobs saved in it.
 func LoadMCTemplate(path string) (*Template, error) { return (&Lib{}).loadMCTemplate(path) }
 
 // loadMCTemplate is LoadMCTemplate reading from the Lib's packs first.
@@ -279,11 +279,12 @@ func (l *Lib) loadMCTemplate(path string) (*Template, error) {
 		props, _ := m[nbtkey.States].(map[string]any)
 		ts := TemplateState{Name: name, Props: map[string]string{}}
 		if name == blockname.Jigsaw {
-			// VERIFY: the rotation state read as the top, north first;
-			// the bastion's mob jigsaws are rollable, so it is unused.
+			// The rotation state is the top, south first, clockwise: it turns the
+			// bastion's mobs whose spot is an aligned jigsaw, measured on BDS
+			// 1.26.70 for the one value they have.
 			f, r := NBTInt(props[statename.FacingDirection]), NBTInt(props[statename.Rotation])
 			if facings := mcJigsawFacing(); f >= 0 && f < int32(len(facings)) {
-				ts.Props["orientation"] = facings[f] + "_" + Horizontal()[r&3]
+				ts.Props["orientation"] = facings[f] + "_" + Opposite(Horizontal()[r&3])
 			}
 		}
 		t.Palette = append(t.Palette, ts)
@@ -302,6 +303,25 @@ func (l *Lib) loadMCTemplate(path string) (*Template, error) {
 			b.NBT, _ = d[nbtkey.BlockEntityData].(map[string]any)
 		}
 		t.Blocks = append(t.Blocks, b)
+	}
+	origin, _ := floatList(root[nbtkey.StructureWorldOrigin], len(t.Size))
+	ents, _ := st[nbtkey.Entities].([]any)
+	for i, e := range ents {
+		saved, ok := e.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("mcstructure %s: entity %d is not a compound", path, i)
+		}
+		pos, ok := floatList(saved[nbtkey.Pos], len(t.Size))
+		if !ok || origin == nil {
+			return nil, fmt.Errorf("mcstructure %s: entity %d has no place", path, i)
+		}
+		te := TemplateEntity{NBT: saved}
+		for k := range te.Pos {
+			te.Pos[k] = pos[k] - origin[k]
+			te.BlockPos[k] = int32(math.Floor(te.Pos[k]))
+			te.Origin[k] = origin[k]
+		}
+		t.Entities = append(t.Entities, te)
 	}
 	return t, nil
 }
