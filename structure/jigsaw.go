@@ -272,6 +272,12 @@ type Element struct {
 	// capped are capped processors run after the rules (data-driven
 	// structures).
 	Capped []CappedRule
+	// Markers are the actor rules: what a data marker with that metadata is
+	// read as instead; "" leaves it out.
+	Markers []TextRule
+	// Targets are the block tag rules: the pool a jigsaw of the element
+	// draws from instead of the one its template names.
+	Targets []TextRule
 }
 
 // JigsawTemplate is a template prepared for placement: its blocks converted
@@ -558,6 +564,26 @@ type jigsawDoc struct {
 	Elements   []jigsawDocElement
 	BlockRules map[string][]jigsawDocRule `json:"block_rules"`
 	BlockSets  map[string][]string        `json:"block_sets"`
+	ActorRules map[string][]TextRule      `json:"actor_rules"`
+	TagRules   map[string][]TextRule      `json:"block_tag_rules"`
+}
+
+// tagTargetPool is the tag of a jigsaw block that names the pool it draws from.
+const tagTargetPool = "target_pool"
+
+// TextRule turns a text equal to Input into Output: a rule of an actor rule
+// set, on a data marker's metadata, or of a block tag rule set, on the tag Tag
+// of a jigsaw.
+type TextRule struct{ Tag, Input, Output string }
+
+// applyTextRules runs s through rules in order.
+func applyTextRules(rules []TextRule, s string) string {
+	for _, r := range rules {
+		if s == r.Input {
+			s = r.Output
+		}
+	}
+	return s
 }
 
 // jigsawDocPool is a template pool in a jigsaw data file.
@@ -579,6 +605,8 @@ type jigsawDocElement struct {
 	Feature    string
 	Projection string
 	BlockRules string `json:"block_rules"`
+	ActorRules string `json:"actor_rules"`
+	TagRules   string `json:"block_tag_rules"`
 }
 
 // jigsawDocRule is one block rule in a jigsaw data file.
@@ -671,10 +699,18 @@ func LoadJigsawData(file string, reg BlockLookup) (*JigsawData, error) {
 			rules[name] = append(rules[name], br)
 		}
 	}
+	for name, rs := range doc.TagRules {
+		for _, r := range rs {
+			if r.Tag != tagTargetPool {
+				return nil, fmt.Errorf("worldgen: %s: rule %s reads unknown tag %s", file, name, r.Tag)
+			}
+		}
+	}
 	d := &JigsawData{Pools: map[string]*Pool{}, Elements: map[string]*Element{}}
 	for _, e := range doc.Elements {
 		d.Elements[e.ID] = &Element{ID: e.ID, Template: e.Template, Feature: e.Feature,
-			TerrainMatching: e.Projection == "terrain_matching", Rules: rules[e.BlockRules], Legacy: true}
+			TerrainMatching: e.Projection == "terrain_matching", Rules: rules[e.BlockRules], Legacy: true,
+			Markers: doc.ActorRules[e.ActorRules], Targets: doc.TagRules[e.TagRules]}
 	}
 	for _, p := range doc.Pools {
 		jp := &Pool{Name: p.Name, Fallback: p.Fallback}
@@ -784,7 +820,7 @@ func (l *Lib) Template(path string) *JigsawTemplate {
 			if n, ok := b.NBT["name"].(string); ok && jb.Attachment == "" {
 				jb.Attachment = n
 			}
-			jb.Pool, _ = b.NBT["target_pool"].(string)
+			jb.Pool, _ = b.NBT[tagTargetPool].(string)
 			if p, ok := b.NBT["pool"].(string); ok && jb.Pool == "" {
 				jb.Pool = p
 			}
@@ -826,11 +862,13 @@ type Piece struct {
 	capped     map[int]CappedRule
 }
 
-// PlacedJigsaws returns a piece's jigsaw blocks in world space.
+// PlacedJigsaws returns a piece's jigsaw blocks in world space, each with the
+// pool its element's rules give it.
 func (p *Piece) PlacedJigsaws() []JigsawBlock {
 	out := make([]JigsawBlock, len(p.Template.Jigsaws))
 	for i := range out {
 		out[i] = p.Template.PlacedJigsaw(i, p.Pos, p.Rotation)
+		out[i].Pool = applyTextRules(p.Element.Targets, out[i].Pool)
 	}
 	return out
 }
@@ -949,7 +987,7 @@ func (l *Lib) PlacePieceLoot(p *Piece, w World, chunkBox Box, height func(x, z i
 			// A data marker names the mob placed there (the village
 			// pieces' "minecraft:villager_v2:minecraft:spawn_from_village").
 			if md, _ := b.NBT["metadata"].(string); md != "" {
-				if id, ev, ok := MarkerMob(md); ok {
+				if id, ev, ok := MarkerMob(applyTextRules(p.Element.Markers, md)); ok {
 					w.Mob(MobAt(x, y, z, id, ev, SourceJigsaw))
 				}
 			}

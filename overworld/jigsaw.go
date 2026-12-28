@@ -234,6 +234,10 @@ func (a *jigsawAssembly) rotations() [4]int {
 	return r
 }
 
+// abandonedVillageChance is how many of the villages are abandoned, with zombie
+// villagers for villagers.
+const abandonedVillageChance = 0.02
+
 // village is an assembled village and the chunk range it covers.
 type village struct {
 	pieces []*structure.Piece
@@ -262,7 +266,7 @@ func (o *Overworld) villageAt(cx, cz int32) *village {
 			r.IntN(o.place[skVillage].spacing - o.place[skVillage].separation)
 		}
 		rotation := int(r.IntN(4))
-		abandoned := r.Float() < 0.02
+		abandoned := r.Float() < abandonedVillageChance
 		y := prelimSurface(o.column(cx*4, cz*4))
 		kind := o.villageKind(cx, cz)
 		name := "minecraft:village/" + kind + "/town_centers"
