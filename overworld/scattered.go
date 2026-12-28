@@ -954,12 +954,13 @@ func (b *scBuild) igloo(y int32) {
 	for _, m := range markers {
 		switch m.Name {
 		case "Villager":
-			// BDS's igloo still places the old villager and zombie
-			// villager (1.26.60: types, 0x30B2C).
-			b.mob(m.Pos, structureMob{entityname.Villager, ""})
+			// Measured on BDS 1.26.70: both are of the present kinds from the start.
+			// VERIFY: how often each profession comes; the code names the old kinds,
+			// whose odds differ.
+			b.mobMid(m.Pos, structureMob{entityname.VillagerV2, ""})
 			continue
 		case "Zombie Villager":
-			b.mob(m.Pos, structureMob{entityname.ZombieVillager, ""})
+			b.mobMid(m.Pos, structureMob{entityname.ZombieVillagerV2, ""})
 			continue
 		case "chest":
 		default:
