@@ -1,10 +1,11 @@
 <div align="center">
 
-<img src=".github/helix-mark.svg" alt="Helix" width="96">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/header-dark.svg">
+  <img src=".github/header-light.svg" alt="worldgen" height="140">
+</picture>
 
-# worldgen
-
-**Vanilla Minecraft: Bedrock Edition world generation in Go**
+Vanilla Minecraft: Bedrock Edition world generation in Go
 
 [![Minecraft](https://img.shields.io/badge/minecraft-1.26.70-black)](https://helixbedrock.com/progress/)
 [![License](https://img.shields.io/badge/license-noncommercial-orange)](LICENSE)
