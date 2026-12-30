@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync"
 
 	"github.com/helix-bedrock/worldgen/internal/lru"
 	"github.com/helix-bedrock/worldgen/rand"
@@ -88,11 +89,24 @@ func lerpDraw(r *rand.MT, v [2]float32) float32 {
 // when they are not among the last carveSources read.
 func (cv *caveCarver) nodes(seed uint32, a, b int32, sx, sz int32) []carveNode {
 	return cv.sources.Get([2]int32{sx, sz}, func() []carveNode {
-		var out []carveNode
-		cv.start(rand.NewMT(seed^uint32(a*sx+b*sz)), sx, sz, &out)
-		return slices.Clip(slices.Clone(out))
+		out, _ := carveScratch.Get().(*[]carveNode)
+		if out == nil {
+			out = new([]carveNode)
+		}
+		cv.start(rand.NewMT(seed^uint32(a*sx+b*sz)), sx, sz, out)
+		var nodes []carveNode // nil when none: an empty clone would keep the scratch slice
+		if len(*out) > 0 {
+			nodes = slices.Clip(slices.Clone(*out))
+		}
+		*out = (*out)[:0]
+		carveScratch.Put(out)
+		return nodes
 	})
 }
+
+// carveScratch pools the slices source chunks' nodes are laid out in before they are copied to
+// their exact size for the cache, so laying out many grows no new one each time.
+var carveScratch sync.Pool
 
 // start lays out the tunnels starting in source chunk (sx, sz).
 func (cv *caveCarver) start(r *rand.MT, sx, sz int32, out *[]carveNode) {
